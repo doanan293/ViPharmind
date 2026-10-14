@@ -66,16 +66,19 @@ def pull(
     ctx: typer.Context,
     kaggle_account: Annotated[str | None, typer.Option("--kaggle-account")] = None,
     force: Annotated[bool, typer.Option("--force")] = False,
-    dataset_slug: Annotated[
-        str, typer.Option("--dataset", help="Kaggle dataset slug of the archive")
-    ] = DATASET_SLUG,
+    version: Annotated[
+        int | None,
+        typer.Option(
+            "--version", min=1, help="Kaggle dataset version; latest if omitted."
+        ),
+    ] = None,
 ) -> None:
     def run() -> CommandResult:
         result = pull_data(
             project_root=PROJECT_ROOT,
             dataset=_dataset(kaggle_account),
             force=force,
-            slug=dataset_slug,
+            version=version,
         )
         return CommandResult(
             "data pull",
