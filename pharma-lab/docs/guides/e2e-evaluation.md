@@ -34,7 +34,7 @@ echo "863a67e28486f4c3ad7a30c49614a398d5a07caf8d0067a018d0e5f0abf79f2d  ai-model
 
 Kích thước và sha256 của file F16 được ghi trong catalog (`qwen3.5:9b-f16`). So từng tensor với file BF16: 250/427 tensor được đổi (8,95 tỉ giá trị, trọng số lớn nhất 1,07), sai lệch tuyệt đối lớn nhất 3,0×10⁻⁸, 17.320 giá trị nhỏ hơn khoảng 3×10⁻⁸ bị làm tròn về 0; các tensor F32 giữ nguyên. Chạy thử bằng `server-b10920` trên CPU cho output JSON đúng schema và không sinh phần suy luận khi `enable_thinking` là `false`. Lần chạy stage đầu tiên tự đưa file lên dataset Kaggle `vector-cache-gguf-qwen3-5-9b-f16`. Bản llama.cpp trên Kaggle (b9637) đã hỗ trợ kiến trúc `qwen35`.
 
-*Chạy trên Kaggle.* Setting Qwen chạy trọn trong một kernel: Qwen3.5-9B Q8_0 trên GPU0, reranker Q8_0 và embedding F16 trên GPU1, Postgres và Qdrant trong kernel, harness như ở máy. Kernel chỉ bật internet để tải về, không mở cổng nào; câu trả lời được tải về thư mục run, còn judge và report chạy ở máy.
+*Phục vụ trên Kaggle.* Model 17,9 GB được chia đôi trên hai T4 (4 slot, mỗi slot 32.768 token). Hai GPU dành cho LLM, nên reranker chạy ở một kernel khác:
 
 ```bash
 uv run pharma-lab e2e run --backend kaggle --run e2e-qwen35-9b-cr --config no-rerank --config no-guard-no-rerank --category injection --category out_of_scope --category unanswerable --kaggle-account acc1
