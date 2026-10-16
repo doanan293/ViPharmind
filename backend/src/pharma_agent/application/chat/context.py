@@ -26,8 +26,7 @@ class PipelineOptions:
     guard: bool = True
     rephrase: bool = True
     judge_refine: bool = True
-    # The first search uses the earlier user questions plus this one (a baseline without rephrase).
-    history_query: bool = False
+    guard: bool = True
 
 
 @dataclass(frozen=True)
