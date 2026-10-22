@@ -1,7 +1,7 @@
 """Run the e2e harness inside the kernel's venv: every configuration and category of
 one e2e-run job, then one retry pass for failed turns.
 
-Usage: python -m pharma_lab.integrations.kaggle.workers.e2e_harness JOB GOLDEN RUN_ROOT
+Usage: python -m pharma_lab.e2e.kernel_harness JOB GOLDEN RUN_ROOT
 """
 
 from __future__ import annotations

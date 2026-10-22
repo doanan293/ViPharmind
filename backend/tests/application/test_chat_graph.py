@@ -68,6 +68,7 @@ async def run_turn(
     pipeline: PipelineOptions | None = None,
     decisions: Mapping[LlmRole, DecisionPort] | None = None,
     guard_decision: FakeDecision | None = None,
+    conversation: ConversationContext | None = None,
 ):
     graph = build_chat_graph()
     runner = ChatTurnRunner(
@@ -454,9 +455,14 @@ async def test_history_query_leaves_refine_queries_unchanged() -> None:
     llm.script(
         LlmRole.JUDGE,
         JudgeDecision(
-            decision=JudgeOutcome.SEARCH_MORE, gaps=["liều trẻ em"], reason="thiếu"
+            decision=JudgeOutcome.SEARCH_MORE,
+            gaps=["liều trẻ em"],
+            reason="thiếu",
+            confidence=0.0,
         ),
-        JudgeDecision(decision=JudgeOutcome.ANSWER, gaps=[], reason="đủ"),
+        JudgeDecision(
+            decision=JudgeOutcome.ANSWER, gaps=[], reason="đủ", confidence=1.0
+        ),
     )
     llm.script(LlmRole.REFINE, RefineResult(queries=["liều paracetamol trẻ em"]))
     retriever = FakeRetriever(

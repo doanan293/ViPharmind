@@ -42,6 +42,7 @@ from pharma_agent.domain.agent.schemas import (
     RefineResult,
     RephraseResult,
 )
+from pharma_agent.domain.conversation.context import query_with_history
 from pharma_agent.domain.conversation.models import Citation
 from pharma_agent.domain.guardrail.models import Verdict, VerdictSource
 from pharma_agent.domain.llm.decision import Decision

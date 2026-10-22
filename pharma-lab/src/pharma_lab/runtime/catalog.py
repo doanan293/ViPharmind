@@ -324,25 +324,6 @@ CHAT_MODELS = {
             physical_batch_size=512,
         ),
     ),
-    # Q8_0 of the same model, served like the F16 file; used by the camera-ready runs.
-    "qwen3.5:9b-q8_0": ModelSpec(
-        name="qwen3.5:9b-q8_0",
-        kind=ModelKind.CHAT,
-        canonical_filename="qwen3.5-9b-q8_0.gguf",
-        byte_size=9_527_502_048,
-        sha256="809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4",
-        topology=ModelTopology.SHARDED_1X2,
-        kaggle_parallel=1,
-        kaggle_request_batch_size=1,
-        serve_runtime=RuntimeCandidate(
-            server_slots=4,
-            concurrency=4,
-            request_batch_size=1,
-            context_per_slot=16384,
-            logical_batch_size=2048,
-            physical_batch_size=512,
-        ),
-    ),
 }
 
 MODEL_CATALOG = {**EMBEDDING_MODELS, **RERANKER_MODELS, **CHAT_MODELS}

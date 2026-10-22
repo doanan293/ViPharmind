@@ -41,7 +41,7 @@ def test_retrieval_points_at_the_kernel_servers_and_stores() -> None:
     assert values["PHARMA_RETRIEVAL__EMBEDDING__BASE_URL"] == (
         "http://127.0.0.1:11436/v1"
     )
-    assert values["PHARMA_RETRIEVAL__EMBEDDING__MODEL"] == "qwen3-embedding:4b-fp16"
+    assert values["PHARMA_RETRIEVAL__EMBEDDING__MODEL"] == "qwen3-embedding:4b-q8_0"
     assert values["PHARMA_RETRIEVAL__EMBEDDING__DIMENSION"] == "2560"
     assert values["PHARMA_POSTGRES__DSN"].endswith("@127.0.0.1:5432/v")
     assert values["PHARMA_QDRANT__URL"] == "http://127.0.0.1:6333"

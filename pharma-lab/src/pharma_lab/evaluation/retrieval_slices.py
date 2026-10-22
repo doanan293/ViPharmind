@@ -24,9 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pharma_lab.artifacts.jsonl import iter_jsonl_objects
-from pharma_lab.e2e.corpus_text import CorpusText, load_corpus_text
-from pharma_lab.evaluation.artifact_contracts import write_json
+from pharma_lab.artifacts.manifest import iter_jsonl_objects, write_json
+from pharma_lab.bundle.corpus_text import CorpusText, load_corpus_text
 from pharma_lab.evaluation.metric_comparison import load_query_metric
 
 RARE_TERM_SECTIONS = 10

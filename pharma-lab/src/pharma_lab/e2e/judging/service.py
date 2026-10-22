@@ -285,12 +285,20 @@ def run_citation_rejudge(request: JudgeRequest) -> JudgeSummary:
     """Re-run only the citation-support judgement of one configuration."""
     directory = config_dir(request.run_root, request.config)
     settings = Settings(_env_file=request.backend_env_file)
-    pin_judge(directory, model=request.judge_model, force=False)
+    pin_judge(
+        directory,
+        model=request.judge_model,
+        reasoning=request.judge_reasoning,
+        base_url=settings.llm.default.base_url or "",
+        force=False,
+    )
     return asyncio.run(
         rejudge_citations(
             JsonlStore(directory / ANSWERS_FILE, AnswerRecord),
             JsonlStore(directory / JUDGMENTS_FILE, Judgement),
-            StructuredJudge(judge_llm(settings, request.judge_model)),
+            StructuredJudge(
+                judge_llm(settings, request.judge_model, request.judge_reasoning)
+            ),
             concurrency=request.concurrency,
         )
     )

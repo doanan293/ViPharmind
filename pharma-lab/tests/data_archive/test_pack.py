@@ -95,7 +95,7 @@ def test_manifest_accepts_the_part_names_of_a_renamed_dataset(tmp_path: Path) ->
         "2026-10-14T00:00:00+00:00",
         "c" * 40,
         (ArchiveFile("cache/a.jsonl", 3, "a" * 64),),
-        (ArchivePart("vipharmind-data.tar.zst.part-0001", 10, "b" * 64),),
+        (ArchivePart("vipharmind-data-v2.tar.zst.part-0001", 10, "b" * 64),),
     )
     path = tmp_path / "archive-manifest.json"
     write_archive_manifest(path, manifest)

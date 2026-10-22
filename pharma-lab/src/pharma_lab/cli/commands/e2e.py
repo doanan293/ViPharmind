@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -14,6 +15,12 @@ from pharma_agent.infrastructure.settings import Settings
 from pydantic import TypeAdapter
 
 from pharma_lab.artifacts.manifest import sha256_file
+from pharma_lab.bundle.corpus_text import (
+    chunk_texts,
+    corpus_text,
+    load_corpus_text,
+    section_chunks,
+)
 from pharma_lab.cli.runtime import (
     CommandResult,
     CommandStatus,
@@ -36,14 +43,9 @@ from pharma_lab.e2e.calibration import (
     refresh_calibration,
     score_calibration,
 )
+from pharma_lab.e2e.citation_analysis import REPORT_FILE, write_citation_report
 from pharma_lab.e2e.compare import SIGNIFICANCE, compare_runs
 from pharma_lab.e2e.configs import E2EConfig, config_label
-from pharma_lab.e2e.corpus_text import (
-    chunk_texts,
-    corpus_text,
-    load_corpus_text,
-    section_chunks,
-)
 from pharma_lab.e2e.decision_calibration import (
     build_judge_set,
     draft_guard_set,
@@ -91,13 +93,17 @@ from pharma_lab.e2e.golden_draft import (
 )
 from pharma_lab.e2e.golden_generate import generate
 from pharma_lab.e2e.harness import E2ERunRequest, run_e2e
-from pharma_lab.e2e.judging.service import JudgeRequest, run_judge
+from pharma_lab.e2e.judging.service import (
+    JudgeRequest,
+    run_citation_rejudge,
+    run_judge,
+)
 from pharma_lab.e2e.judging.structured import (
     DEFAULT_JUDGE_REASONING,
     JUDGE_MODEL,
     judge_llm,
 )
-from pharma_lab.e2e.model_server import attach_model, env_path, serve_model
+from pharma_lab.e2e.kaggle_run import KaggleE2ERequest, run_on_kaggle
 from pharma_lab.e2e.one_round import load_one_round
 from pharma_lab.e2e.report import write_report
 from pharma_lab.e2e.sampling import (
@@ -554,6 +560,13 @@ def run(
         typer.Option("--limit", min=1, help="Only N items spread across the set"),
     ] = None,
     concurrency: Annotated[int, typer.Option("--concurrency", min=1)] = 8,
+    category: Annotated[
+        list[Category] | None,
+        typer.Option(
+            "--category",
+            help="Only the items of this golden category; repeatable with kaggle",
+        ),
+    ] = None,
     retry_errors: Annotated[bool, typer.Option("--retry-errors")] = False,
     deadline_seconds: Annotated[
         float | None,
@@ -586,6 +599,8 @@ def run(
     """Answer the golden set with one configuration; re-run to resume."""
     categories = list(category or [])
     if backend is RunBackend.KAGGLE:
+        if pipeline_option:
+            raise typer.BadParameter("--pipeline-option is not sent to a Kaggle run")
         kaggle_request = KaggleE2ERequest(
             run_name=run_name,
             configs=tuple(config),
@@ -628,7 +643,7 @@ def run(
         return CommandResult(
             "e2e run",
             CommandStatus.INCOMPLETE if summary.errors else CommandStatus.COMPLETE,
-            request.run_root / config_label(config, request.pipeline_options),
+            request.run_root / config_label(config[0], request.pipeline_options),
             {"items": summary.total, "ran": summary.ran, "errors": summary.errors},
         )
 
@@ -1013,7 +1028,8 @@ def decision_set_score(
     run_handler(state_from_context(ctx), handler)
 
 
-def _serve(
+@e2e_app.command("citations")
+def citations(
     ctx: typer.Context,
     run_name: Annotated[str, typer.Option("--run")],
     config: Annotated[E2EConfig, typer.Option("--config")] = E2EConfig.FULL,
@@ -1036,10 +1052,25 @@ def _serve(
 @e2e_app.command("rejudge-citations")
 def rejudge_citations(
     ctx: typer.Context,
-    model: Annotated[str, typer.Option("--model")] = "qwen3-reranker:4b-q8_0",
-    hours: HoursOption = 8.0,
-    kaggle_account: AccountOption = "auto",
-    attach: Annotated[str | None, _attach_option("rerank-serve")] = None,
+    run_name: Annotated[str, typer.Option("--run")],
+    config: Annotated[E2EConfig, typer.Option("--config")],
+    concurrency: Annotated[int, typer.Option("--concurrency", min=1)] = 4,
+    judge_model: Annotated[
+        str,
+        typer.Option(
+            "--judge-model", help="Must be the model the configuration was judged with"
+        ),
+    ] = JUDGE_MODEL,
+    judge_reasoning: Annotated[
+        str,
+        typer.Option(
+            "--judge-reasoning",
+            help="Must be the reasoning the configuration was judged at",
+        ),
+    ] = DEFAULT_JUDGE_REASONING or "medium",
+    backend_env_file: Annotated[
+        Path, typer.Option("--backend-env-file", dir_okay=False)
+    ] = BACKEND_ENV_FILE,
 ) -> None:
     """Judge citation support again (after a citation-parser fix); other fields stay."""
     request = JudgeRequest(
@@ -1049,6 +1080,7 @@ def rejudge_citations(
         backend_env_file=backend_env_file,
         concurrency=concurrency,
         judge_model=judge_model,
+        judge_reasoning=TypeAdapter(ReasoningEffort).validate_python(judge_reasoning),
     )
 
     def handler() -> CommandResult:
@@ -1060,44 +1092,4 @@ def rejudge_citations(
             {"judged": summary.judged, "errors": summary.errors},
         )
 
-@e2e_app.command("embed-server")
-def embed_server(
-    ctx: typer.Context,
-    model: Annotated[
-        str,
-        typer.Option(
-            "--model", help="The agent's embedding model, e.g. qwen3-embedding:8b-q8_0"
-        ),
-    ],
-    hours: HoursOption = 8.0,
-    kaggle_account: AccountOption = "auto",
-    attach: Annotated[str | None, _attach_option("embed-serve")] = None,
-) -> None:
-    """Serve the query embedding model from a Kaggle GPU; E2E runs source the env file."""
-    _serve(
-        ctx,
-        "embed-server",
-        model=model,
-        hours=hours,
-        kaggle_account=kaggle_account,
-        attach=attach,
-    )
-
-
-@e2e_app.command("llm-server")
-def llm_server(
-    ctx: typer.Context,
-    model: Annotated[str, typer.Option("--model")] = "qwen3.5:9b-q8_0",
-    hours: HoursOption = 8.0,
-    kaggle_account: AccountOption = "auto",
-    attach: Annotated[str | None, _attach_option("llm-serve")] = None,
-) -> None:
-    """Serve an open-weight chat model from two Kaggle T4s for every pipeline role."""
-    _serve(
-        ctx,
-        "llm-server",
-        model=model,
-        hours=hours,
-        kaggle_account=kaggle_account,
-        attach=attach,
-    )
+    run_handler(state_from_context(ctx), handler)

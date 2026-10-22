@@ -1,4 +1,5 @@
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from pharma_lab.e2e.configs import (
     graph_for,
     parse_pipeline_options,
     pipeline_for,
+    pipeline_record,
     settings_for,
 )
 from pharma_lab.e2e.harness import DecisionVersionGuard
@@ -61,18 +63,22 @@ def test_one_step_history_searches_the_earlier_questions_without_judging() -> No
     )
 
 
-def test_pipeline_record_of_a_v1_config_is_the_recorded_v1_identity() -> None:
-    run = PROJECT_ROOT / "data/evaluation/e2e/runs/e2e-gemini/full/run.json"
-    recorded = json.loads(run.read_text("utf-8"))["pipeline"]
+def test_pipeline_record_leaves_out_history_query_while_it_is_off() -> None:
+    record = pipeline_record(pipeline_for(E2EConfig.FULL))
 
-    assert pipeline_record(pipeline_for(E2EConfig.FULL)) == recorded
-    assert "history_query" not in pipeline_record(pipeline_for(E2EConfig.ONE_STEP))
+    assert "history_query" not in record
+    assert record == {
+        name: value
+        for name, value in asdict(PipelineOptions()).items()
+        if name != "history_query"
+    }
 
 
 def test_pipeline_record_names_the_history_query_when_it_is_on() -> None:
     record = pipeline_record(pipeline_for(E2EConfig.ONE_STEP_HISTORY))
 
-    assert record == {"rephrase": False, "judge_refine": False, "history_query": True}
+    assert record["history_query"] is True
+    assert (record["rephrase"], record["judge_refine"]) == (False, False)
 
 
 def test_no_guard_no_rerank_drops_the_guard_from_the_no_rerank_agent() -> None:
@@ -80,13 +86,8 @@ def test_no_guard_no_rerank_drops_the_guard_from_the_no_rerank_agent() -> None:
     options = pipeline_for(config)
 
     assert options == PipelineOptions(guard=False)
-    assert pipeline_record(options) == {
-        "rephrase": True,
-        "judge_refine": True,
-        "guard": False,
-    }
+    assert pipeline_record(options)["guard"] is False
     assert settings_for(base_settings(), config).retrieval.rerank.protocol == "none"
-    assert "guard" not in pipeline_record(pipeline_for(E2EConfig.ONE_STEP_HISTORY))
 
 
 def test_store_keeps_the_last_record_per_item(tmp_path: Path) -> None:

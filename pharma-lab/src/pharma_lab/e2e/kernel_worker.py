@@ -232,7 +232,7 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
                 [
                     str(python),
                     "-m",
-                    "pharma_lab.integrations.kaggle.workers.e2e_harness",
+                    "pharma_lab.e2e.kernel_harness",
                     str(job_dir / "e2e_job.json"),
                     str(job_dir / "golden_e2e.jsonl"),
                     str(run_root),

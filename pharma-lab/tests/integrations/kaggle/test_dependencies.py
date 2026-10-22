@@ -116,7 +116,7 @@ def test_corpus_embed_input_is_a_pipeline_input_like_every_stage(tmp_path):
 
 def test_a_job_with_several_models_gets_one_model_dataset_each(tmp_path, monkeypatch):
     job, _, _ = _job(tmp_path)
-    models = ["qwen3.5:9b-q8_0", "qwen3-reranker:4b-q8_0", "qwen3-embedding:4b-fp16"]
+    models = ["qwen3.5:9b-q8_0", "qwen3-reranker:4b-q8_0", "qwen3-embedding:4b-q8_0"]
     job = replace(job, worker_config=job.worker_config | {"models": models})
     monkeypatch.setattr(
         dependencies,

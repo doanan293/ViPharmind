@@ -10,10 +10,18 @@ import json
 
 LLM_MODEL = "qwen3.5:9b-q8_0"
 RERANK_MODEL = "qwen3-reranker:4b-q8_0"
-EMBEDDING_MODEL = "qwen3-embedding:4b-fp16"
+EMBEDDING_MODEL = "qwen3-embedding:4b-q8_0"
 EMBEDDING_DIMENSION = 2560
 # Every role of the agent (LlmRole names); a test keeps the two in step.
-LLM_ROLES = ("GUARDRAIL", "REPHRASE", "JUDGE", "REFINE", "ANSWER", "SUMMARIZER")
+LLM_ROLES = (
+    "GUARDRAIL",
+    "REPHRASE",
+    "JUDGE",
+    "REFINE",
+    "ANSWER",
+    "SUMMARIZER",
+    "AGENT",
+)
 # Qwen3.5 thinks by default; the pipeline wants one structured decision per call.
 CHAT_EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": False}}
 # A 9B model on a T4 generates a long answer in well over the backend's 60 s default.

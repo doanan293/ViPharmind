@@ -186,7 +186,7 @@ def _bundle_names(tmp_path: Path, *, bundle_backend: bool) -> set[str]:
     job = RerankStage().build_job(
         stage_request(
             StageName.RERANK,
-            "qwen3-reranker:0.6b-fp16",
+            "qwen3-reranker:0.6b-q8_0",
             candidates,
             runtime_profile=rerank_runtime_profile(),
         )

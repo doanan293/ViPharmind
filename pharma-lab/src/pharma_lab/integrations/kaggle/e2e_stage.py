@@ -41,12 +41,12 @@ class E2EModels:
     embedding: str
 
 
-# Q8_0 so that the LLM fits one T4 and the reranker the other; the F16 embedder, which
+# Q8_0 so that the LLM fits one T4 and the reranker the other; the embedder, which
 # only embeds a few short queries per turn, runs on the CPU (no visible GPU).
 E2E_MODELS = E2EModels(
     llm="qwen3.5:9b-q8_0",
     reranker="qwen3-reranker:4b-q8_0",
-    embedding="qwen3-embedding:4b-fp16",
+    embedding="qwen3-embedding:4b-q8_0",
 )
 # Queries are short, so two slots of 4,096 tokens embed every search of a turn.
 EMBEDDING_RUNTIME = RuntimeCandidate(
@@ -142,7 +142,7 @@ class E2ERunStage:
             output_dir / OUTPUT_FILE,
             OUTPUT_FILE,
             len(job["item_ids"]) * len(job["configs"]),
-            "pharma_lab.integrations.kaggle.workers.e2e",
+            "pharma_lab.e2e.kernel_worker",
             {
                 "models": list(models),
                 "servers": servers,

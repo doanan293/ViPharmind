@@ -3,7 +3,7 @@ import json
 import tarfile
 from pathlib import Path
 
-from pharma_lab.integrations.kaggle.workers.e2e import (
+from pharma_lab.e2e.kernel_worker import (
     completed_answers,
     pack_outputs,
     restore_inputs,

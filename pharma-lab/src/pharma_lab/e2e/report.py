@@ -389,6 +389,7 @@ CONFIG_LABELS: Mapping[str, str] = {
     E2EConfig.BM25.value: "BM25 retriever",
     E2EConfig.DENSE.value: "Dense retriever",
     E2EConfig.HYBRID_K60.value: "Hybrid, RRF $k$=60",
+    E2EConfig.NO_GUARD_NO_RERANK.value: "w/o guard and rerank",
     E2EConfig.CLOSED_BOOK.value: "Closed-book LLM",
     E2EConfig.REACT.value: "ReAct agent",
 }
@@ -891,7 +892,7 @@ def _group_ablation(
     directory: Path,
     configs: Sequence[str],
     items: Mapping[str, GoldenItem],
-    loaded: Mapping[str, tuple[dict[str, AnswerRecord], dict[str, Judgement]]],
+    loaded: Mapping[str, LoadedConfig],
     values: Mapping[str, dict[str, Values]],
 ) -> Path:
     """Each configuration against the full agent within each group: the means on the
@@ -899,7 +900,7 @@ def _group_ablation(
     full = values[E2EConfig.FULL.value]
     others = [config for config in configs if config != E2EConfig.FULL.value]
     rows: list[list[object]] = []
-    full_answers, full_judgments = loaded[E2EConfig.FULL.value]
+    full_answers, full_judgments, _identity = loaded[E2EConfig.FULL.value]
     groups = _item_groups(items, full_judgments, full_answers)
     for (kind, name), keys in sorted(groups.items()):
         for metric in METRICS:
@@ -935,7 +936,7 @@ def _group_ablation(
                     ]
                 )
     path = directory / "group_ablation.csv"
-    _write_csv(
+    write_csv(
         path,
         [
             "group_type",
@@ -1121,6 +1122,8 @@ def write_report(
     react = _react_table(directory, configs, values)
     if react is not None:
         written.append(react)
+    if E2EConfig.FULL.value in values:
+        written.append(_group_ablation(directory, configs, items, loaded, values))
     written += _calibration_tables(directory, run_root)
     if E2EConfig.FULL.value in loaded:
         answers, judgments, _identity = loaded[E2EConfig.FULL.value]

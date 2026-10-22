@@ -170,6 +170,8 @@ class E2ERunRequest:
     deadline_seconds: float | None = None
     # key=value overrides of the configuration's PipelineOptions (--pipeline-option).
     pipeline_options: tuple[str, ...] = ()
+    # The commit of a run made outside the checkout (a Kaggle kernel has no git).
+    commit: str | None = None
 
 
 def with_deadline(settings: Settings, seconds: float | None) -> Settings:
@@ -222,10 +224,10 @@ def run_e2e(request: E2ERunRequest) -> RunSummary:
                     settings,
                     golden_sha256=sha256_file(request.golden_path),
                     config=label,
-                    pipeline=asdict(pipeline),
+                    pipeline=pipeline_record(pipeline),
                     release_id=release_id,
                 ),
-                commit=git_commit(Path(__file__).resolve().parent),
+                commit=request.commit or git_commit(Path(__file__).resolve().parent),
                 extra={"concurrency": request.concurrency},
             )
             executor: TurnExecutor = (

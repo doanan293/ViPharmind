@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 from pharma_agent.domain.corpus.bundle import BundleValidationError, read_bundle
 
+from pharma_lab.bundle.corpus_text import corpus_text, section_chunks
 from pharma_lab.bundle.evaluation_chunks import write_evaluation_chunks
 from pharma_lab.cli.commands.bundle import invalid_bundle
 from pharma_lab.cli.runtime import (
@@ -26,7 +27,6 @@ from pharma_lab.config.paths import (
 )
 from pharma_lab.e2e.benchmark_extension import MULTI_HOP_ROWS, assemble_benchmark
 from pharma_lab.e2e.benchmark_repair import repair_rows
-from pharma_lab.e2e.corpus_text import corpus_text, section_chunks
 from pharma_lab.e2e.golden_generate import generate
 from pharma_lab.evaluation.build_dataset import (
     EvaluationBuildRequest,
@@ -262,3 +262,75 @@ def _interleave(rows: list[dict[str, object]]) -> list[dict[str, object]]:
             if queue:
                 out.append(queue.pop(0))
     return out
+
+
+DEV_TEST_DIR = EVALUATION_DIR / "dev-test"
+
+
+@evaluation_app.command("dev-test")
+def evaluation_dev_test(
+    ctx: typer.Context,
+    seed: Annotated[int, typer.Option("--seed")] = 0,
+    evaluation: Annotated[
+        Path, typer.Option("--evaluation", dir_okay=False)
+    ] = GOLD_EVALUATION_PATH,
+    output: Annotated[Path, typer.Option("--output", file_okay=False)] = DEV_TEST_DIR,
+) -> None:
+    """Choose k and the rerank instruction on a dev half of the benchmark, report on the test half."""
+
+    def run() -> CommandResult:
+        report = run_dev_test(
+            DevTestRequest(
+                runs_root=RUNS_DIR,
+                evaluation_path=evaluation,
+                output_dir=output,
+                seed=seed,
+            )
+        )
+        return CommandResult(
+            command="evaluation dev-test",
+            status=CommandStatus.COMPLETE,
+            artifact=output,
+            details={
+                "k_chosen": report["fusion_constant"]["chosen"],
+                "instruction_chosen": report["rerank_instruction"]["chosen"],
+            },
+        )
+
+    run_handler(state_from_context(ctx), run)
+
+
+SLICES_DIR = EVALUATION_DIR / "slices"
+
+
+@evaluation_app.command("slices")
+def evaluation_slices(
+    ctx: typer.Context,
+    evaluation: Annotated[
+        Path, typer.Option("--evaluation", dir_okay=False)
+    ] = GOLD_EVALUATION_PATH,
+    bundle: Annotated[Path, typer.Option("--bundle", file_okay=False)] = BUNDLE_DIR,
+    output: Annotated[Path, typer.Option("--output", file_okay=False)] = SLICES_DIR,
+) -> None:
+    """Where BM25 and the reranker help: win rates inside and outside two slices."""
+
+    def run() -> CommandResult:
+        report = run_slices(
+            SlicesRequest(
+                runs_root=RUNS_DIR,
+                evaluation_path=evaluation,
+                bundle_dir=bundle,
+                output_dir=output,
+            )
+        )
+        return CommandResult(
+            command="evaluation slices",
+            status=CommandStatus.COMPLETE,
+            artifact=output,
+            details={
+                "rare_term": report["rare_term"]["size"],
+                "sibling_products": report["sibling_products"]["size"],
+            },
+        )
+
+    run_handler(state_from_context(ctx), run)

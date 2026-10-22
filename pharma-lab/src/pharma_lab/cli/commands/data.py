@@ -72,6 +72,9 @@ def pull(
             "--version", min=1, help="Kaggle dataset version; latest if omitted."
         ),
     ] = None,
+    dataset_slug: Annotated[
+        str, typer.Option("--dataset", help="Kaggle dataset slug of the archive")
+    ] = DATASET_SLUG,
 ) -> None:
     def run() -> CommandResult:
         result = pull_data(
@@ -79,6 +82,7 @@ def pull(
             dataset=_dataset(kaggle_account),
             force=force,
             version=version,
+            slug=dataset_slug,
         )
         return CommandResult(
             "data pull",

@@ -1,4 +1,4 @@
-from pharma_lab.e2e.corpus_text import CorpusText
+from pharma_lab.bundle.corpus_text import CorpusText
 from pharma_lab.evaluation.retrieval_slices import (
     rare_terms,
     sibling_products,

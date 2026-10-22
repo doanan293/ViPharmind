@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pharma_lab.config.environment import PROJECT_ENV_FILE, load_project_env
-from pharma_lab.config.paths import GGUF_ROOT, SOURCE_ROOT
+from pharma_lab.config.paths import BACKEND_SOURCE_ROOT, GGUF_ROOT, SOURCE_ROOT
 from pharma_lab.hashing import canonical_sha256
 from pharma_lab.integrations.kaggle.api import (
     KaggleCommandRunner,
