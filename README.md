@@ -187,28 +187,6 @@ Mọi project Python trong repo dùng cùng một chuẩn, không project nào �
 
 Lỗi lint hoặc lỗi kiểu được sửa trong code, không dùng `# noqa`, `# type: ignore` hay tắt rule.
 
-## Paper, slide và poster SoICT 2026
-
-Mọi đầu vào đều nằm trong git: `docs/presentation/template.pptx`, `assets-src/` (ảnh) và `fonts/`
-(Poppins, IBM Plex Mono, Montserrat; giấy phép SIL OFL ở `fonts/OFL-*.txt`). Bản cuối gắn ở GitHub
-Release, không nằm trong git.
-
-- Paper: `cd docs/report && latexmk`, cần TeX Live (xem `docs/report/README.md`).
-- Slide và poster dùng script của skill `ppt-master`, pin commit trong `skills-lock.json`. Cài từ lock
-  một lần ở root: `npx skills install -a claude-code` (vào `.agents/skills/`, link ở `.claude/skills/`).
-  Lệnh này ghi lại `skills-lock.json` (thứ tự key, commit của skill chưa pin): bỏ thay đổi đó bằng
-  `git checkout skills-lock.json`. Mạng chậm thì tăng timeout clone: `SKILLS_CLONE_TIMEOUT_MS=1200000`.
-- Python 3.12 có `python-pptx lxml fonttools pillow numpy pymupdf playwright opencv-python-headless`
-  rồi `playwright install chromium`. Script mặc định dùng `/usr/bin/python3`; dùng venv khác thì đặt
-  `PYTHON=/đường/dẫn/venv/bin/python`.
-- Render PNG (tham số `render_dir`, không bắt buộc) cần `soffice` và `pdftoppm`
-  (`sudo apt install libreoffice-impress poppler-utils`).
-
-```bash
-docs/presentation/build/make.sh [render_dir]   # docs/presentation/SoICT2026_ViPharmInd_talk.pptx
-docs/poster/build/make.sh [render_dir]         # docs/poster/SoICT2026_ViPharmInd_poster.{pptx,pdf}, kèm test
-```
-
 ## Kiểm tra
 
 Quy tắc bố cục, vị trí test và ranh giới import của cả ba project tóm tắt ở `AGENTS.md`.
@@ -230,5 +208,5 @@ uv run pre-commit run --all-files
 
 GitHub Actions (`.github/workflows/ci.yml`) chạy lại các kiểm tra này trên server khi push lên
 `v2.0.0`, `camera-ready`, `main` và trên mọi pull request: job Python và frontend chỉ chạy khi
-file của project đổi, job report chỉ khi `docs/report/` đổi, gitleaks luôn quét các commit được
+file của project đổi, gitleaks luôn quét các commit được
 push. Test `integration` (cần Docker) và e2e Playwright (cần Postgres, Qdrant) không chạy trên CI.
