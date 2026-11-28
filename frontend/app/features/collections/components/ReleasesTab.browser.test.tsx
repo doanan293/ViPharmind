@@ -16,15 +16,18 @@ const ROLLBACK = `*/api/v1/collections/${ID}/rollback`
 const HTTP_CONFLICT = 409
 const FIRST = 1
 const SECOND = 2
+/** A release that was built but never published. */
+const DRAFT = 3
 
 function release(number: number, overrides: Partial<ReleaseView> = {}) {
   return {
     id: `r${number}`,
     number,
-    status: "retired",
+    status: "ready",
     current: false,
     created_at: "2026-10-11T09:00:00Z",
-    published_at: "2026-10-11T09:05:00Z",
+    // a later release was published later, as on the server
+    published_at: `2026-10-11T09:0${number}:00Z`,
     ...overrides,
   } satisfies ReleaseView
 }
@@ -103,5 +106,34 @@ describe("ReleasesTab", () => {
     await expect
       .element(page.getByText("Không tìm thấy bộ tài liệu."))
       .toBeVisible()
+  })
+})
+
+describe("ReleasesTab roll-back availability", () => {
+  test("after a second publish the first release can be rolled back to", async () => {
+    // What publishing really leaves behind: the earlier release stays ready, it is not retired.
+    const first = release(FIRST, {
+      status: "ready",
+      published_at: "2026-10-11T09:01:00Z",
+    })
+    await open([CURRENT, first])
+    await expect
+      .element(page.getByRole("button", { name: "Quay lại bản trước" }))
+      .toBeVisible()
+  })
+
+  test("a retired or never published older release cannot be rolled back to", async () => {
+    await open([
+      CURRENT,
+      release(FIRST, {
+        status: "retired",
+        published_at: "2026-10-11T09:01:00Z",
+      }),
+      release(DRAFT, { status: "ready", published_at: null }),
+    ])
+    await expect.element(page.getByText("Bản 1")).toBeVisible()
+    await expect
+      .element(page.getByRole("button", { name: "Quay lại bản trước" }))
+      .not.toBeInTheDocument()
   })
 })

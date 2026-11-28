@@ -56,12 +56,18 @@ export function ReleasesTab({
     )
   }
   const current = releases.data.find((release) => release.current)
+  // Mirrors the server's rule: roll back to a ready release published before the current one
+  // (publishing a new release leaves the earlier one ready, it does not retire it).
+  const currentPublished = current?.published_at ?? null
   const canRollBack =
     editable &&
-    current !== undefined &&
+    currentPublished !== null &&
     releases.data.some(
       (release) =>
-        release.status === "retired" && release.number < current.number
+        !release.current &&
+        release.status === "ready" &&
+        release.published_at !== null &&
+        release.published_at < currentPublished
     )
 
   return (
