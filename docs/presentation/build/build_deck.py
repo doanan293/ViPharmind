@@ -174,6 +174,35 @@ def p01():
     )
 
 
+# ====================================================================== outline
+def p_outline():
+    items = [
+        ("Introduction", "Motivation and contributions"),
+        ("Resources", "Corpus, enrichment and evaluation sets"),
+        ("Method", "Agentic RAG pipeline"),
+        ("Results", "Retrieval, end to end, ablations and cost"),
+        ("Conclusion", "Takeaways, limits and future work"),
+    ]
+    gs = []
+    y = 118
+    for i, (t, d) in enumerate(items):
+        gs.append(
+            group(
+                f"outline-{i + 1}",
+                (56, y, 848, 66),
+                [
+                    card(60, y, 840, 58),
+                    text(84, y + 39, f"0{i + 1}", 24, ORA, "bold", MONO),
+                    text(150, y + 37, t, 17, IND, "bold", MONO),
+                    text(360, y + 36, d, 13.5, MUT),
+                ],
+            )
+        )
+        y += 74
+    g = [header("INTRODUCTION · OUTLINE", "Outline"), *gs]
+    page(27, "p01b_outline", g)
+
+
 # ====================================================================== 02 motivation
 def p02():
     x0, w = 60, 430
@@ -268,10 +297,10 @@ def p02():
         ),
         (
             "03",
-            "Agentic RAG assumes a capable model",
+            "Agentic RAG is costly to deploy",
             [
-                "…and reports one aggregate score: no view of",
-                "each step, unanswerable or adversarial input.",
+                "Our pipeline runs on a small model,",
+                "with every step evaluated separately.",
             ],
         ),
     ]
@@ -306,11 +335,11 @@ def p03():
             "Resource",
             [
                 "Drug-information corpus:",
-                "3,120 documents, 24,946 chunks",
-                "10,000-question benchmark,",
+                "formulary + real leaflets",
+                "Retrieval benchmark,",
                 "answer locations known",
-                "500-item end-to-end",
-                "golden set",
+                "End-to-end golden set,",
+                "written with a pharmacist",
             ],
         ),
         (
@@ -1101,7 +1130,7 @@ def p08():
         ),
     ]
     g = [
-        header("RESULTS · RETRIEVAL", "Retrieval: 14 methods on 10,000 questions"),
+        header("RESULTS · RETRIEVAL", "Retrieval: 14 methods compared"),
         t,
         group("retrieval-lessons", (700, 106, 204, 396), right),
         group(
@@ -1137,6 +1166,10 @@ def p09():
             ["RRF constant used in the pipeline"],
             [
                 ["Default k = 60 falls below", "dense alone (0.747 vs 0.820)"],
+                [
+                    "BM25 finds what dense misses",
+                    "2.2× as often on rare words",
+                ],
             ],
         ),
         (
@@ -1145,6 +1178,11 @@ def p09():
             ["Qwen3-Reranker-4B over the", "hybrid input (90.7 → 94.4)"],
             [
                 ["Within 0.8 Hit@5 of the 8B, at", "2.7× its throughput"],
+                [
+                    "Lifts the right chunk into",
+                    "the top 5 1.4× as often on",
+                    "sibling leaflets",
+                ],
             ],
         ),
     ]
@@ -1152,53 +1190,20 @@ def p09():
     for i, (title, big, cap, bullets) in enumerate(cols):
         x = 60 + i * 284
         k = [
-            card(x, 108, 272, 250),
-            text(x + 16, 138, str(i + 1), 22, ORA, "bold", MONO),
-            text(x + 42, 136, title, 14, IND, "bold", MONO),
-            text(x + 16, 184, big, 26, ORA if i != 1 else IND, "bold", MONO),
-            mtext(x + 16, 206, cap, 11, 1.4, MUT),
+            card(x, 108, 272, 310),
+            text(x + 16, 140, str(i + 1), 24, ORA, "bold", MONO),
+            text(x + 42, 138, title, 15, IND, "bold", MONO),
+            text(x + 16, 192, big, 28, ORA if i != 1 else IND, "bold", MONO),
+            mtext(x + 16, 216, cap, 12, 1.4, MUT),
         ]
-        y = 254
+        y = 280
         for bl in bullets:
-            k += [circle(x + 20, y - 5, 3, ORA), mtext(x + 33, y, bl, 14, 1.4, INK)]
-            y += 18 * len(bl) + 10
-        gs.append(group(f"lesson-{i + 1}", (x - 2, 106, 276, 254), k))
-    band = [
-        rect(60, 376, 840, 130, LAV2, None, 1, 8),
-        text(
-            80, 404, "Each part pays off where it is designed to", 15, IND, "bold", MONO
-        ),
-        text(80, 466, "2.2×", 32, ORA, "bold", MONO),
-        mtext(
-            170,
-            438,
-            [
-                "BM25 finds a chunk dense retrieval misses",
-                "2.2× as often on the 3,657 questions that",
-                "share a rare word with their gold section",
-            ],
-            13,
-            1.4,
-            INK,
-        ),
-        text(490, 466, "1.4×", 32, ORA, "bold", MONO),
-        mtext(
-            580,
-            438,
-            [
-                "The 4B reranker lifts a relevant chunk into the",
-                "top 5 1.4× as often on the 846 leaflet questions",
-                "with a same-brand, same-ingredient sibling",
-            ],
-            13,
-            1.4,
-            INK,
-        ),
-    ]
+            k += [circle(x + 20, y - 5, 3, ORA), mtext(x + 33, y, bl, 14, 1.45, INK)]
+            y += 20 * len(bl) + 22
+        gs.append(group(f"lesson-{i + 1}", (x - 2, 106, 276, 314), k))
     g = [
-        header("RESULTS · RETRIEVAL", "Three lessons from the retrieval benchmark"),
+        header("RESULTS · RETRIEVAL", "Each retrieval component earns its place"),
         *gs,
-        group("retrieval-slices", (56, 372, 848, 138), band),
     ]
     page(27, "p09_retrieval_lessons", g)
 
@@ -1541,8 +1546,8 @@ def g_steps():
     g = [
         header(
             "RESULTS · ABLATIONS",
-            "Averages hide what each step does",
-            "Each step removed and scored on the questions it targets",
+            "Each step is strong on its target questions",
+            "The steps complement each other: remove one and the questions it covers drop",
         ),
         group("step-rows", (56, 112, 610, 370), kids + leg),
         group("step-takeaway", (680, 112, 224, 380), right),
@@ -1694,11 +1699,11 @@ def g_judge():
         ),
     ]
     g = [
-        header("RESULTS · EVALUATION", "Can we trust the automatic judge?"),
+        header("BACKUP · EVALUATION", "Can we trust the automatic judge?"),
         group("agreement", (56, 112, 372, 386), k),
         group("citations", (462, 112, 442, 386), c),
     ]
-    page(9, "p15_judge", g)
+    page(9, "b8_judge", g)
 
 
 # ====================================================================== 13 limitations
@@ -1777,7 +1782,7 @@ def p16():
     items = [
         (
             "A public Vietnamese drug resource",
-            "Formulary + 2,406 real leaflets with colloquial names, and a 10,000-question benchmark.",
+            "Formulary and real leaflets with colloquial names, a retrieval benchmark and a golden set.",
         ),
         (
             "Self-hosted retrieval is enough",
@@ -1810,18 +1815,26 @@ def p16():
                 ],
             )
         )
-        y += 64
+        y += 58
     gs.append(
         group(
             "limits",
-            (56, 438, 848, 66),
+            (56, 408, 848, 96),
             [
-                rect(60, 440, 840, 62, LAV2, None, 1, 8),
-                text(76, 476, "Limits", 12.5, IND, "bold", MONO),
+                rect(60, 410, 840, 92, LAV2, None, 1, 8),
+                text(76, 442, "Limits", 12.5, IND, "bold", MONO),
                 text(
-                    140,
+                    190,
+                    442,
+                    "Template-generated questions · One pharmacist for golden set and calibration",
+                    12,
+                    INK,
+                ),
+                text(76, 476, "Future work", 12.5, IND, "bold", MONO),
+                text(
+                    190,
                     476,
-                    "Template-generated questions · one pharmacist for golden set and calibration · 10 items per safety case",
+                    "Extend and improve the datasets · A decision model for guard and judge, compared on cost, latency and tokens",
                     12,
                     INK,
                 ),
@@ -2696,6 +2709,7 @@ def main():
         old.unlink()
     for f in [
         p01,
+        p_outline,
         p02,
         p03,
         p04,
@@ -2708,7 +2722,6 @@ def main():
         p12,
         g_steps,
         g_concat,
-        g_judge,
         p16,
         p17,
         b0,
@@ -2718,6 +2731,7 @@ def main():
         b3,
         b4,
         b5,
+        g_judge,
         b7,
         b6,
     ]:
