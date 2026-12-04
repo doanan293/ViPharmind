@@ -315,6 +315,16 @@ git, code, tài liệu, report và file nhỏ. Không thí nghiệm nào phải 
 - **Volume Docker:** đã xoá `vipharmind-d2`, `vipharmind-d7`, `vipharmind-v1`; giữ `vipharmind`, `vipharmind-demo`,
   `vipharmind-eval`. Collection Qdrant dựng lại bằng `pharma-agent corpus import` từ bundle.
 
+- **Golden e2e v4:** bảng mục 2 ghi file golden "chưa `data push`", nhưng manifest archive (2026-11-15) có
+  `evaluation/e2e/golden_e2e.jsonl` sha256 `1dae2820…` (đúng bản v4) và `calibration/judge_set.jsonl`; `data pull`
+  trả lại cả hai. `authoring/` còn ở máy (file trên 1 MB trong archive được tải lại cùng lúc).
+- **Volume `vipharmind-demo`** còn nguyên Postgres và Qdrant đã nạp corpus, nên không phải index lại.
+- **Việc còn dở cần tải trước:** Task đo hiệu năng của plan `2026-11-26-clean-and-optimize` (golden e2e, gold
+  retrieval, `corpus/formulary`, GGUF embedding 4B và reranker 0.6B/4B), plan `2026-11-15-rerank-cpu-defaults`
+  (reranker 4B `-vimed`, `candidates.jsonl`), e2e `e2e-accept-judge` của plan `kaggle-runs-followups` (chạy trên
+  Kaggle, cần golden). Không thí nghiệm nào đã xong phải chạy lại; `work/retired-runs` là các run đã bỏ (mục 5),
+  không phải nguồn số của paper v1, camera-ready hay v2.
+
 Khôi phục trước khi chạy demo, rescore hay thí nghiệm mới:
 
 ```bash

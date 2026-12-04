@@ -25,6 +25,8 @@ Playwright, Docker Compose, llama.cpp, CLIProxyAPI; pharma-lab cho đo chất l�
   `~/personal/vipharmind-camera-ready`.
 - Không push khi chưa được chủ dự án đồng ý ngay lúc đó.
 - Compose project demo: `vipharmind-demo`; không đụng volume `vipharmind_*`.
+- Từ 2026-12-04 máy không giữ GGUF và data lớn: tải lại theo spec `2026-11-15-evaluation-design.md` mục 8
+  trước Task đo hiệu năng hay khi dựng lại stack demo.
 - `GGUF_DIR` mặc định `~/personal/vipharmind/ai-models/gguf`; `PHARMA_DATA_DIR` mặc định
   `~/personal/vipharmind/pharma-lab/data`.
 - Embedding `qwen3-embedding-4b-q8_0.gguf` (`qwen3-embedding:4b-q8_0`, 2560 chiều), không đổi; không index lại.
