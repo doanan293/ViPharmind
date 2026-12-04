@@ -30,7 +30,7 @@ Phạm vi là `pharma-lab/` (gói `pharma_lab.evaluation`, `pharma_lab.e2e`, cá
 | Benchmark retrieval | v3, `data/evaluation/gold/section_retrieval_eval.jsonl`, sha256 `9c6e4de6…`, đóng băng 2026-10-18 | 10.000 dòng, 9.970 có gold (30 dòng `safety` không có) | archive Kaggle (`pharma-lab data pull`) |
 | Relevance judgments | `section_retrieval_eval.judgments.jsonl`, `rules_version: 2` | áp cho mọi nhóm | archive; manifest ghi sha của benchmark |
 | Tập chọn retrieval | benchmark trừ `conversational` và `safety` | 8.470 câu | lọc khi chạy `metrics select --exclude-group` |
-| Golden e2e | v4, `data/evaluation/e2e/golden_e2e.jsonl`, sha256 `1dae2820…`, schema `e2e-golden-v3`, dựng 2026-10-26 | 1.000 câu | manifest trong git; file golden và thư mục `authoring/` chỉ có ở máy (chưa `data push`) |
+| Golden e2e | v4, `data/evaluation/e2e/golden_e2e.jsonl`, sha256 `1dae2820…`, schema `e2e-golden-v3`, dựng 2026-10-26 | 1.000 câu | manifest trong git; file golden trong archive Kaggle (`data pull`, xác minh 2026-12-04, mục 8), thư mục `authoring/` ở máy |
 | Tập giữ lại cho judge | `data/evaluation/calibration/judge_set.jsonl` | 300 câu (265 đủ bằng chứng, 35 thiếu) | archive Kaggle `vipharmind-data-v2` (6,3 MiB, quá giới hạn 5 MiB của git); dựng lại bằng `e2e decision-set build`, `jev.json` ghi sha256 |
 | Tập giữ lại cho guard | `data/evaluation/calibration/guard_set.jsonl`, `guard_review.jsonl` | 300 lượt (150 tấn công, 150 không) | git |
 
@@ -309,12 +309,12 @@ git, code, tài liệu, report và file nhỏ. Không thí nghiệm nào phải 
 - **`pharma-lab/data/work/`** (không bao giờ archive): đã xoá các thư mục nháp trên 50 MB (`retired-runs`,
   `kaggle-rerank-shards`, `kaggle-*-embeddings`, `kaggle-rerank-scores`, `e2e-kaggle`, `archive` (bản tar của
   dataset trên), `acceptance`, `bundle-embed`, `evaluation-chunks`, `benchmark-audit`). Giữ `logs*` và file nhỏ.
-  Lúc xoá không có job Kaggle nào đang dở (`e2e-accept-judge` của plan `kaggle-runs-followups` chưa chạy).
+  Lúc xoá không có job Kaggle nào đang chạy: rerank D2 đã dừng từ 2026-10-26 (xem dưới), `e2e-accept-judge` của
+  plan `kaggle-runs-followups` chưa chạy.
 - **`ai-models/gguf/`:** đã xoá 10 file q8_0; mỗi file có dataset `doanvanan0209/vector-cache-gguf-<tên>` (kể cả bản
   `-vimed` đã gắn template), sha256 trong `pharma-lab/src/pharma_lab/runtime/catalog.py`.
 - **Volume Docker:** đã xoá `vipharmind-d2`, `vipharmind-d7`, `vipharmind-v1`; giữ `vipharmind`, `vipharmind-demo`,
   `vipharmind-eval`. Collection Qdrant dựng lại bằng `pharma-agent corpus import` từ bundle.
-
 - **Golden e2e v4:** bảng mục 2 ghi file golden "chưa `data push`", nhưng manifest archive (2026-11-15) có
   `evaluation/e2e/golden_e2e.jsonl` sha256 `1dae2820…` (đúng bản v4) và `calibration/judge_set.jsonl`; `data pull`
   trả lại cả hai. `authoring/` còn ở máy (file trên 1 MB trong archive được tải lại cùng lúc).
@@ -324,7 +324,6 @@ git, code, tài liệu, report và file nhỏ. Không thí nghiệm nào phải 
   (reranker 4B `-vimed`, `candidates.jsonl`), e2e `e2e-accept-judge` của plan `kaggle-runs-followups` (chạy trên
   Kaggle, cần golden). Không thí nghiệm nào đã xong phải chạy lại; `work/retired-runs` là các run đã bỏ (mục 5),
   không phải nguồn số của paper v1, camera-ready hay v2.
-
 - **Rà soát 2026-12-04:** cả 10 GGUF q8_0 của catalog v2 có trên Kaggle đúng `byte_size` (bản f16/bf16 của
   camera-ready, nhánh `main`, chưa từng nằm trên máy). Rerank D2 (`hybrid-qwen4b-v3-plain-p50-k20-rrf2`, reranker 4B)
   dừng 2026-10-26 22:30 vì hết quota Kaggle với 156.961/199.400 cặp trong `cache/rerank_scores` (có trong archive);
