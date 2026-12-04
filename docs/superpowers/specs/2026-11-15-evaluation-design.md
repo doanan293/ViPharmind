@@ -275,6 +275,7 @@ Trên `v2.0.0` chưa có run e2e nào trên golden v4. Các run v2 trước đó
 | 2026-10-26 | Bỏ các run e2e v2 (`e2e-v2-qwen9b`, `e2e-v2-qwen9b-c1-c1`, `e2e-v2-gemini`) | Run e2e trên golden v3 | Golden đổi; run e2e chỉ bắt đầu khi S1, S2 chốt và golden v4 build xong | `730b9e4` |
 | 2026-10-26 | Thiết kế nháp D5 (Q0, Q1, Q2-gemini, Q2-qwen, Q3-gemini, Q5, Q6); rewriter Qwen chạy trên Kaggle, OpenRouter chỉ cho Jev | Q1b, Q3a, Q3b, Q4 bị bỏ | Biến thể không thêm kết luận | `9732e8e:docs/superpowers/specs/2026-10-26-d5-conversational-rewrite-design.md`, `1b73f5b` |
 | 2026-11-15 | Không chạy tiếp D2, D4, D5 | Plan ablation còn dở | Các ablation phục vụ paper v2; bài báo của repo dừng ở camera-ready (spec `soict-paper`) | file này |
+| 2026-12-04 | Máy chỉ giữ code, report và kết quả nhỏ; model GGUF và data lớn chỉ còn trên Kaggle (mục 8) | Bản đầy đủ trên máy ở `~/personal/vipharmind` | Ổ đĩa không đủ cho thực nghiệm khác; mọi file xoá đều có bản giống hệt trên Kaggle | mục 8 |
 
 ## 6. Nguồn đã gom
 
@@ -295,3 +296,32 @@ Spec: `2026-09-15-facet-aware-retrieval-evaluation-design`, `2026-09-16-e2e-gold
 - `2026-11-15-backend-agent-api-design.md`: pipeline agent, `PipelineOptions`, decision model.
 - `2026-11-15-architecture-rules-design.md`: tầng của `pharma-lab`.
 - Plan còn mở: `docs/superpowers/plans/2026-11-15-evaluation-remaining.md`.
+
+## 8. Dữ liệu và model trên máy (2026-12-04)
+
+Chủ dự án dọn máy ngày 2026-12-04. Trong `~/personal/vipharmind` (`PHARMA_DATA_DIR`, `GGUF_DIR` mặc định) chỉ còn
+git, code, tài liệu, report và file nhỏ. Không thí nghiệm nào phải chạy lại: phần đã xoá chỉ cần tải về.
+
+- **Data dưới `pharma-lab/data/` (trừ `work/`):** đã xoá mọi file trên 1 MB có trong dataset Kaggle private
+  `doanvanan0209/vipharmind-data-v2` (manifest 2026-11-15, 3.036 file) với đúng đường dẫn và kích thước; file chưa có
+  trong archive (120 file sinh sau 2026-11-15: report, `run.json`, manifest của 37 run retrieval và các run e2e
+  `e2e-gemini`, `e2e-gemini-cr`, `e2e-qwen35-9b`, `e2e-qwen35-9b-cr`) và file Git theo dõi được giữ.
+- **`pharma-lab/data/work/`** (không bao giờ archive): đã xoá các thư mục nháp trên 50 MB (`retired-runs`,
+  `kaggle-rerank-shards`, `kaggle-*-embeddings`, `kaggle-rerank-scores`, `e2e-kaggle`, `archive` (bản tar của
+  dataset trên), `acceptance`, `bundle-embed`, `evaluation-chunks`, `benchmark-audit`). Giữ `logs*` và file nhỏ.
+  Lúc xoá không có job Kaggle nào đang dở (`e2e-accept-judge` của plan `kaggle-runs-followups` chưa chạy).
+- **`ai-models/gguf/`:** đã xoá 10 file q8_0; mỗi file có dataset `doanvanan0209/vector-cache-gguf-<tên>` (kể cả bản
+  `-vimed` đã gắn template), sha256 trong `pharma-lab/src/pharma_lab/runtime/catalog.py`.
+- **Volume Docker:** đã xoá `vipharmind-d2`, `vipharmind-d7`, `vipharmind-v1`; giữ `vipharmind`, `vipharmind-demo`,
+  `vipharmind-eval`. Collection Qdrant dựng lại bằng `pharma-agent corpus import` từ bundle.
+
+Khôi phục trước khi chạy demo, rescore hay thí nghiệm mới:
+
+```bash
+cd ~/personal/vipharmind/pharma-lab
+uv run pharma-lab data pull --kaggle-account acc1   # ~7 GB, kiểm sha256 từng phần và từng file
+# chỉ các model cần dùng, ví dụ cặp mặc định của demo (embedding 4B, reranker 4B -vimed):
+kaggle datasets download doanvanan0209/vector-cache-gguf-qwen3-embedding-4b-q8-0 -p ../ai-models/gguf --unzip
+kaggle datasets download doanvanan0209/vector-cache-gguf-qwen3-reranker-4b-q8-0-vimed -p ../ai-models/gguf --unzip
+sha256sum ../ai-models/gguf/*.gguf                    # so với catalog
+```

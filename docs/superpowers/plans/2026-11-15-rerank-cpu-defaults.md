@@ -32,7 +32,7 @@
 - Tạo (không commit, Git bỏ qua): `pharma-lab/data/cache/local_profiles/rerank/qwen3_reranker_4b_q8_0.json`
 
 - [ ] **Step 1: Hỏi An có muốn chạy không.** Phép đo trước mất nhiều giờ (p95 448,7 giây mỗi request); máy phải rảnh. Production dùng OpenRouter nên đây chỉ là cấu hình cho dev chạy model trên CPU. Không chạy khi chưa được đồng ý.
-- [ ] **Step 2: Kiểm điều kiện.** Có `ai-models/gguf/qwen3-reranker-4b-q8_0-vimed.gguf` (sha256 khớp catalog `424c3a97…`); `pharma-lab data pull` đã khôi phục `data/evaluation/runs/hybrid-qwen4b-v3-p50-k20-rrf2/candidates/candidates.jsonl`.
+- [ ] **Step 2: Kiểm điều kiện.** Từ 2026-12-04 máy không giữ GGUF và data lớn: tải theo spec `2026-11-15-evaluation-design.md` mục 8. Có `ai-models/gguf/qwen3-reranker-4b-q8_0-vimed.gguf` (sha256 khớp catalog `424c3a97…`); `pharma-lab data pull` đã khôi phục `data/evaluation/runs/hybrid-qwen4b-v3-p50-k20-rrf2/candidates/candidates.jsonl`.
 - [ ] **Step 3: Chạy benchmark trong tmux.**
 
 Run (từ `pharma-lab/`): `uv run pharma-lab rerank --backend local --benchmark --model qwen3-reranker:4b-q8_0 --run hybrid-qwen4b-v3-p50-k20-rrf2`
