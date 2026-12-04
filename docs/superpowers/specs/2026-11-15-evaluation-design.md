@@ -325,6 +325,12 @@ git, code, tài liệu, report và file nhỏ. Không thí nghiệm nào phải 
   Kaggle, cần golden). Không thí nghiệm nào đã xong phải chạy lại; `work/retired-runs` là các run đã bỏ (mục 5),
   không phải nguồn số của paper v1, camera-ready hay v2.
 
+- **Rà soát 2026-12-04:** cả 10 GGUF q8_0 của catalog v2 có trên Kaggle đúng `byte_size` (bản f16/bf16 của
+  camera-ready, nhánh `main`, chưa từng nằm trên máy). Rerank D2 (`hybrid-qwen4b-v3-plain-p50-k20-rrf2`, reranker 4B)
+  dừng 2026-10-26 22:30 vì hết quota Kaggle với 156.961/199.400 cặp trong `cache/rerank_scores` (có trong archive);
+  phiên cuối không đẩy shard nào lên, nên mất `jobs.json` không mất kết quả: chạy lại lệnh rerank chỉ tính 42.439 cặp
+  còn thiếu.
+
 Khôi phục trước khi chạy demo, rescore hay thí nghiệm mới:
 
 ```bash
