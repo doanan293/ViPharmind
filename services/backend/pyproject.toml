@@ -145,6 +145,25 @@ modules = [
     "pharma_agent.application.organizations",
 ]
 
+[[tool.importlinter.contracts]]
+name = "api reaches infra and domain only through api.composition"
+type = "forbidden"
+source_modules = [
+    "pharma_agent.api.app",
+    "pharma_agent.api.asgi",
+    "pharma_agent.api.auth",
+    "pharma_agent.api.csrf",
+    "pharma_agent.api.dependencies",
+    "pharma_agent.api.errors",
+    "pharma_agent.api.openapi",
+    "pharma_agent.api.problems",
+    "pharma_agent.api.routers",
+    "pharma_agent.api.schemas",
+    "pharma_agent.api.ui_stream",
+]
+forbidden_modules = ["pharma_agent.infra", "pharma_agent.domain"]
+allow_indirect_imports = true
+
 [tool.vercel]
 # Vercel Functions import this FastAPI instance; `pharma-agent serve` stays the way to run
 # the API anywhere else.

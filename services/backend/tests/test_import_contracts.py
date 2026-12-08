@@ -54,3 +54,16 @@ def test_no_contract_ignores_imports() -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     contracts = config["tool"]["importlinter"]["contracts"]
     assert not [c["name"] for c in contracts if "ignore_imports" in c]
+
+
+def test_every_api_module_outside_composition_is_in_the_contract() -> None:
+    api = ROOT / "src" / "pharma_agent" / "api"
+    expected = sorted(
+        f"pharma_agent.api.{path.stem if path.is_file() else path.name}"
+        for path in api.iterdir()
+        if path.name not in {"composition", "__init__.py", "__pycache__"}
+    )
+    modules = _contract_modules(
+        "api reaches infra and domain only through api.composition", "source_modules"
+    )
+    assert sorted(modules) == expected
