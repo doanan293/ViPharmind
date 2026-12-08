@@ -86,6 +86,7 @@ include_external_packages = true
 name = "api > application | infra > domain > shared"
 type = "layers"
 layers = [
+    "pharma_agent.main",
     "pharma_agent.api",
     "pharma_agent.application | pharma_agent.infra",
     "pharma_agent.domain",

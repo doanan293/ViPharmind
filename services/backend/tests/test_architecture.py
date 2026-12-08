@@ -8,12 +8,17 @@
 """
 
 import ast
+import re
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "pharma_agent"
 STATE_FREE_LAYERS = ("domain", "application", "infra")
 # Module-level calls allowed under a lowercase name: they hold no mutable state.
 STATELESS_FACTORIES = frozenset({"logging.getLogger", "getLogger"})
+# A constant name does not excuse a client, engine, pool or cache built at import time.
+STATEFUL_BUILDERS = re.compile(
+    r"(Client|Engine|Session|Pool|Connection|Cache|Registry)$|create_\w*engine$|^(dict|list|set)$"
+)
 
 
 def _features() -> list[Path]:
@@ -58,7 +63,15 @@ def _module_state(module: Path, root: Path = PACKAGE) -> list[str]:
         else:
             continue
         names = [t.id for t in targets if isinstance(t, ast.Name)]
-        if not names or all(n.isupper() or n.startswith("__") for n in names):
+        if names and all(n.isupper() for n in names):
+            if isinstance(value, ast.Call) and STATEFUL_BUILDERS.search(
+                ast.unparse(value.func)
+            ):
+                bad.append(
+                    f"{module.relative_to(root)}:{node.lineno} {', '.join(names)}"
+                )
+            continue
+        if not names or all(n.startswith("__") for n in names):
             continue
         if any(
             n[:1].isupper() for n in names
@@ -98,3 +111,23 @@ def test_module_state_check_catches_globals(tmp_path: Path) -> None:
     )
     found = _module_state(module, root=tmp_path)
     assert [entry.split(" ")[1] for entry in found] == ["client", "cache"]
+
+
+def test_module_state_check_catches_clients_hidden_behind_an_upper_case_name(
+    tmp_path: Path,
+) -> None:
+    module = tmp_path / "probe.py"
+    module.write_text(
+        "import httpx\n"
+        "from sqlalchemy import create_engine\n"
+        "PATTERN = frozenset({'a'})\n"
+        "CLIENT = httpx.AsyncClient()\n"
+        "ENGINE = create_engine('sqlite://')\n"
+        "SESSION_CACHE = dict()\n"
+    )
+    found = _module_state(module, root=tmp_path)
+    assert [entry.split(" ")[1] for entry in found] == [
+        "CLIENT",
+        "ENGINE",
+        "SESSION_CACHE",
+    ]

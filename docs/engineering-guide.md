@@ -38,8 +38,9 @@ api | scripts ──► application | infra ──► domain ──► shared
 - `domain` has no framework, SDK or driver; `application` reaches databases, SDKs and HTTP
   through ports declared in `domain` [import-linter]
 - `application/<A>` never imports `application/<B>`; compose features in `api` [import-linter]
-- The package has no CLI: operations are `services/backend/scripts/*.py`, which wire for
-  themselves; the lab wires the agent in `runtime/agent_wiring.py` [test_layout]
+- The package has no CLI: operations are `services/backend/scripts/*.py`, which take their
+  wiring from `api.composition`; the lab wires the agent itself in `runtime/agent_wiring.py`,
+  kept in step with the backend by a test [test_layout, test_agent_wiring_matches_backend]
 - Fix a broken contract by fixing the import; no contract uses `ignore_imports`
   [test_import_contracts]
 - Adapters are built only in `api/composition/`, scripts and the lab wiring; ports travel
@@ -88,14 +89,16 @@ entities = EntityService(PostgresEntityRepository(sessions))
 
 ## Frontend
 
-- `app/routes/` is thin and composes features; `app/features/<feature>/{components,hooks,lib}`
-  [architecture.test]
+- `app/routes/` is thin and composes features [review]
+- Each feature is `app/features/<feature>/{components,hooks,lib}` [architecture.test]
 - Shared code (`api`, `components`, `hooks`, `i18n`, `lib`) never imports features or routes;
   features never import routes [architecture.test, biome]
 - Call the backend only through `app/api/gen/`; after an API change run `npm run api:openapi`
-  then `npx orval` [CI]
-- Every user-visible string goes through i18n (`vi` and `en`); error text comes from the
-  problem+json `code` [resources.test]
+  then `npx orval` [review]
+- `npm run api:check` fails when the generated client differs from `openapi.json` [CI]
+- `vi` and `en` define the same i18n keys [resources.test]
+- Every user-visible string goes through i18n; error text comes from the problem+json `code`
+  [review]
 - TypeScript strict, no `any`, no `!` [tsc, biome]
 - JSDoc on every exported function, hook and type in `lib/` and `hooks/` [jsdoc.test]
 - Complexity ≤ 15 and ≤ 4 parameters per function [biome]

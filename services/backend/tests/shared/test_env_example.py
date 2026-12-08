@@ -62,3 +62,25 @@ def test_example_lists_no_field_owned_by_settings_yaml() -> None:
         if _is_owned_by_yaml(_field_path(name) or "no-such-field")
     ]
     assert owned == []
+
+
+def _secret_paths(model: type[BaseModel], prefix: str = "") -> list[str]:
+    """Dotted paths of every SecretStr field, descending into nested models."""
+    paths: list[str] = []
+    for name, field in model.model_fields.items():
+        annotation = field.annotation
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            paths.extend(_secret_paths(annotation, f"{prefix}{name}."))
+        elif "SecretStr" in str(annotation):
+            paths.append(f"{prefix}{name}")
+    return paths
+
+
+def test_example_lists_every_secret_field() -> None:
+    listed = {_field_path(name) for name in _backend_names()}
+    # CRON_SECRET is the one setting Vercel Cron fixes without the PHARMA_ prefix.
+    if re.search(r"^#?\s*CRON_SECRET=", EXAMPLE.read_text(encoding="utf-8"), re.M):
+        listed.add("cron_secret")
+    secrets = _secret_paths(Settings)
+    assert secrets
+    assert [path for path in secrets if path not in listed] == []

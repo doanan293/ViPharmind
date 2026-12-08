@@ -12,14 +12,17 @@ const APP_VARIABLES = [
   "THEME_COOKIE_SECRET",
 ]
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, ENV_DIR, "")
+// No such mode: loadEnv then reads only `.env` and `.env.local`, never the root
+// `.env.production`, which holds the production secrets that `sync_env.py` pushes to Vercel.
+const ENV_MODE = "repository"
+
+export default defineConfig(() => {
+  const env = loadEnv(ENV_MODE, ENV_DIR, "")
   for (const name of APP_VARIABLES) {
     const value = env[name]
     if (value !== undefined) process.env[name] ??= value
   }
   return {
-    envDir: ENV_DIR,
     resolve: { tsconfigPaths: true },
     plugins: [tailwindcss(), reactRouter()],
     server: {

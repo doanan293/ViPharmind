@@ -147,3 +147,22 @@ def test_env_file_values_beat_yaml(
     env_file = tmp_path / ".env"
     env_file.write_text("PHARMA_RETRIEVAL__PREFETCH_K=9\n", encoding="utf-8")
     assert Settings(_env_file=env_file).retrieval.prefetch_k == 9
+
+
+def test_an_explicit_settings_file_that_does_not_exist_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("PHARMA_SETTINGS_FILE", str(tmp_path / "typo.yaml"))
+    with pytest.raises(FileNotFoundError, match="PHARMA_SETTINGS_FILE"):
+        settings_yaml_path()
+
+
+def test_code_defaults_equal_the_yaml_where_the_yaml_is_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A process that cannot see settings.yaml (a zipped kernel) behaves the same."""
+    monkeypatch.delenv("PHARMA_SETTINGS_FILE", raising=False)
+    with_yaml = Settings(_env_file=None).model_dump(mode="json")
+    monkeypatch.setattr(settings_module, "_PACKAGE_DIR", tmp_path)
+    without_yaml = Settings(_env_file=None).model_dump(mode="json")
+    assert without_yaml == with_yaml

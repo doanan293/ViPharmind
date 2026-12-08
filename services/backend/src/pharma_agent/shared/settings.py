@@ -36,11 +36,17 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 def settings_yaml_path() -> Path:
     """The YAML with the values shared by every deployment.
 
-    `PHARMA_SETTINGS_FILE` replaces it; otherwise it is `settings.yaml` inside the package,
+    `PHARMA_SETTINGS_FILE` replaces it (a path that is not a file is an error, so a typo
+    cannot fall back to the code defaults); otherwise it is `settings.yaml` inside the package,
     so it is found wherever the process starts.
     """
     override = os.environ.get(SETTINGS_FILE_VARIABLE)
-    return Path(override) if override else _PACKAGE_DIR / "settings.yaml"
+    if not override:
+        return _PACKAGE_DIR / "settings.yaml"
+    path = Path(override)
+    if not path.is_file():
+        raise FileNotFoundError(f"{SETTINGS_FILE_VARIABLE} is not a file: {override}")
+    return path
 
 
 def repo_env_file() -> Path | None:

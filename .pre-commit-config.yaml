@@ -59,18 +59,11 @@ repos:
 
   - repo: local
     hooks:
-      - id: frontend-lint
-        name: biome lint (frontend)
-        entry: npm --prefix services/frontend run lint
+      - id: frontend-check
+        name: biome check (frontend)
+        entry: npm --prefix services/frontend run check
         language: system
-        files: ^services/frontend/.*\.(ts|tsx|js|mjs|json)$
-        pass_filenames: false
-        require_serial: true
-      - id: frontend-format
-        name: biome format (frontend)
-        entry: npm --prefix services/frontend run format
-        language: system
-        files: ^services/frontend/
+        files: ^services/frontend/.*\.(ts|tsx|js|mjs|json|css)$
         pass_filenames: false
         require_serial: true
       - id: frontend-typecheck

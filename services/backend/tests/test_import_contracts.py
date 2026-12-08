@@ -43,6 +43,7 @@ def test_layers_contract_matches_the_template() -> None:
     contracts = config["tool"]["importlinter"]["contracts"]
     layers = next(c for c in contracts if c["type"] == "layers")
     assert layers["layers"] == [
+        "pharma_agent.main",
         "pharma_agent.api",
         "pharma_agent.application | pharma_agent.infra",
         "pharma_agent.domain",

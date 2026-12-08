@@ -23,8 +23,10 @@ x-backend: &backend
     dockerfile: devops/docker/backend.Dockerfile
   image: vipharmind-pharma-agent:local
   env_file:
+    # Required: run compose with `--project-directory .` from the repository root, or this
+    # path (and the nginx mount below) points at the wrong folder and compose says so.
     - path: ./.env
-      required: false
+      required: true
   environment:
     PHARMA_API__HOST: "0.0.0.0"
     PHARMA_API__PORT: "8000"
