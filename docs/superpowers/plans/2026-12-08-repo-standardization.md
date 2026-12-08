@@ -225,36 +225,25 @@ All paths below are under `services/backend/`; package root `src/pharma_agent/`.
 
 **Files:** Modify: `pyproject.toml` `[tool.importlinter]`, `tests/test_import_contracts.py`
 
-Contracts (replace the first and the last two existing ones; keep "domain is framework-free", "application reaches … through domain ports", "application features are independent"):
+Contracts: replace the first and the last two existing ones; keep "domain is framework-free",
+"application reaches … through domain ports", "application features are independent". The
+layers contract is encoded exactly like the template (`services/order-service/pyproject.toml`):
 
 ```toml
 [[tool.importlinter.contracts]]
-name = "api > application > domain > shared"
+name = "Dependencies point inward: api -> application | infra -> domain -> shared"
 type = "layers"
-layers = ["pharma_agent.api", "pharma_agent.application", "pharma_agent.domain", "pharma_agent.shared"]
-
-[[tool.importlinter.contracts]]
-name = "infra depends only on domain and shared"
-type = "forbidden"
-source_modules = ["pharma_agent.infra"]
-forbidden_modules = ["pharma_agent.application", "pharma_agent.api", "pharma_agent.main"]
-
-[[tool.importlinter.contracts]]
-name = "inner layers never reach infra"
-type = "forbidden"
-source_modules = ["pharma_agent.domain", "pharma_agent.application", "pharma_agent.shared"]
-forbidden_modules = ["pharma_agent.infra"]
-
-[[tool.importlinter.contracts]]
-name = "shared imports no other layer"
-type = "forbidden"
-source_modules = ["pharma_agent.shared"]
-forbidden_modules = ["pharma_agent.domain", "pharma_agent.application", "pharma_agent.infra", "pharma_agent.api"]
+containers = ["pharma_agent"]
+layers = ["api", "application | infra", "domain", "shared"]
 ```
 
-  The contract "api outside api.composition imports neither infra nor domain" is added in Part 4 (needs the auth split).
+`application | infra` are independent siblings, so neither may import the other; `main` sits
+outside the layers (entry point).
 
-- [ ] **Step 1: Failing tests** in `tests/test_import_contracts.py`: `test_infra_may_not_import_application_or_api` (contract exists with those forbidden modules), `test_inner_layers_never_reach_infra`, `test_shared_imports_no_other_layer`. Run: FAIL.
+The contract "api outside api.composition imports neither infra nor domain" is added in Part 4
+(needs the auth split).
+
+- [ ] **Step 1: Failing tests** in `tests/test_import_contracts.py`: `test_layers_contract_matches_the_template` (the contract above, exact layers list). Run: FAIL.
 - [ ] **Step 2:** Write the contracts; run `uv run lint-imports`. Any break is fixed by moving code (never by an ignore): expected only `infra/auth/users.py → application` — move `users.py` temporarily to `api/composition/auth.py` (Part 4 splits it).
 - [ ] **Step 3:** `uv run lint-imports && uv run pytest -q` pass. Commit `refactor(backend): import contracts for inward dependencies`.
 
