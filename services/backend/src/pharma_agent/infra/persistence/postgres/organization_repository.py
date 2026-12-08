@@ -168,12 +168,12 @@ class PostgresOrganizationRepository:
         """Delete the organization inside `tx`, cascading to its members and invitations.
 
         Its live collections are only marked deleted (with the database time) and lose their
-        current release, so cited chunks survive; `pharma-agent corpus purge-deleted` cleans
+        current release, so cited chunks survive; `python scripts/corpus.py purge-deleted` cleans
         them up afterwards.
         """
         session = session_of(tx)
         # Collections are deleted softly: cited chunks must survive (spec §4.6).
-        # `pharma-agent corpus purge-deleted` retires and unindexes them afterwards.
+        # `python scripts/corpus.py purge-deleted` retires and unindexes them afterwards.
         await session.execute(
             update(CollectionTable)
             .where(

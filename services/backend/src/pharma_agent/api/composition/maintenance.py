@@ -1,6 +1,6 @@
 """Daily upkeep that Vercel Cron triggers through the API.
 
-It runs the same code as `pharma-agent cleanup-sessions` and `pharma-agent corpus
+It runs the same code as `python scripts/cleanup_sessions.py` and `python scripts/corpus.py
 purge-deleted`, inside one function call, so the purge gets a time budget well under the
 function's maxDuration (300 s); collections it does not reach wait for the next day.
 """

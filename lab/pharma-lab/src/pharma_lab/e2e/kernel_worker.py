@@ -337,16 +337,9 @@ def start_qdrant(version: str, work: Path) -> subprocess.Popen:
     return process
 
 
-def _backend(python: Path, env: Mapping[str, str], *args: str) -> None:
-    _run(
-        [
-            str(python),
-            "-c",
-            "from pharma_agent.cli import app; app(prog_name='pharma-agent')",
-            *args,
-        ],
-        env=env,
-    )
+def _backend(python: Path, env: Mapping[str, str], script: Path, *args: str) -> None:
+    """Run one of the backend's operations scripts with the kernel's own interpreter."""
+    _run([str(python), str(script), *args], env=env)
 
 
 def _server_config(server: Mapping, config: Mapping) -> dict:
@@ -498,11 +491,11 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
                     )
             log("model servers are healthy")
             with phases.phase("corpus_import"):
-                _backend(python, env, "migrate")
+                _backend(python, env, source / "scripts" / "migrate.py")
                 _backend(
                     python,
                     env,
-                    "corpus",
+                    source / "scripts" / "corpus.py",
                     "import",
                     str(job_dir / "corpus"),
                     "--collection",

@@ -6,4 +6,5 @@
 !services/backend/pyproject.toml
 !services/backend/README.md
 !services/backend/src
+!services/backend/scripts
 **/__pycache__

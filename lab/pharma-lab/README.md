@@ -1,6 +1,6 @@
 # pharma-lab
 
-Công cụ offline tạo dữ liệu gốc cho backend `pharma-agent` từ nguồn nội bộ: **Dược thư Quốc gia Việt Nam** (PDF) và tờ hướng dẫn sử dụng thuốc (HTML đã crawl). Đầu ra là một knowledge bundle `knowledge-bundle/v1`; backend nạp bundle bằng `pharma-agent corpus import`. pharma-lab không ghi thẳng vào Postgres hay Qdrant.
+Công cụ offline tạo dữ liệu gốc cho backend `pharma-agent` từ nguồn nội bộ: **Dược thư Quốc gia Việt Nam** (PDF) và tờ hướng dẫn sử dụng thuốc (HTML đã crawl). Đầu ra là một knowledge bundle `knowledge-bundle/v1`; backend nạp bundle bằng `python scripts/corpus.py import`. pharma-lab không ghi thẳng vào Postgres hay Qdrant.
 
 ## Bắt đầu
 
@@ -25,7 +25,7 @@ pharma-lab build             PDF + HTML tờ hướng dẫn -> data/corpus/rag-f
 pharma-lab validate          kiểm tra contract rag-final-v3
 pharma-lab bundle export     rag-final -> data/corpus/formulary/ (knowledge-bundle/v1)
 pharma-lab bundle embed      chunk_section của backend -> embeddings/<model_slug>.jsonl (Kaggle hoặc local)
-pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish   (chạy trong services/backend/)
+python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish   (chạy trong services/backend/)
 pharma-lab evaluation build  bundle -> bộ câu hỏi gold data/evaluation/gold/ (section key)
 pharma-lab embed queries     bộ gold -> cache vector query (Kaggle hoặc local)
 pharma-lab retrieve          RetrievalService của backend -> data/evaluation/runs/<run>/candidates/
@@ -46,7 +46,7 @@ pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rera
 - `uv`, Docker và Docker Compose.
 - PDF Dược thư, HTML tờ hướng dẫn và các file nguồn nhỏ (mappings, glossary, curated tables, danh sách âm tiết) dưới `data/sources/`; lần crawl đầu cần `pharma-lab source crawl --sitemap-url`.
 - GGUF dưới `../ai-models/gguf/`.
-- `backend/.env` cho `pharma-lab retrieve` và `pharma-agent corpus import`; `.env` của pharma-lab cho Kaggle và OpenRouter.
+- `backend/.env` cho `pharma-lab retrieve` và `python scripts/corpus.py import`; `.env` của pharma-lab cho Kaggle và OpenRouter.
 
 ## Đầu ra
 

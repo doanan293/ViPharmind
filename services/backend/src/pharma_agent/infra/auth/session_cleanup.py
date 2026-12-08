@@ -58,7 +58,7 @@ class AccountCleanup:
 async def clean_account_tables(
     conninfo: str, *, session_lifetime_seconds: int
 ) -> AccountCleanup:
-    """Everything above in one call: `pharma-agent cleanup-sessions` and daily maintenance."""
+    """Everything above in one call: `python scripts/cleanup_sessions.py` and daily maintenance."""
     sessions = await delete_expired_access_tokens(
         conninfo, lifetime_seconds=session_lifetime_seconds
     )

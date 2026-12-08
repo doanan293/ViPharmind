@@ -1,7 +1,7 @@
 # DevOps
 
-Compose files, Dockerfiles and deployment tooling. Part 1 keeps today's `pharma-agent …`
-commands; they are rewritten to the operations scripts when the CLI is removed.
+Compose files, Dockerfiles and deployment tooling. Runtime operations are scripts in `services/backend/scripts/`
+(`uv run python scripts/<name>.py`; inside the image `python scripts/<name>.py`).
 
 ## Local stack
 
@@ -48,7 +48,7 @@ your machine before pushing a change that has one.
 
 ```bash
 cd services/backend
-uv run pharma-agent --env-file .env.production migrate
+uv run python scripts/migrate.py --env-file .env.production
 ```
 
 Environment changes: edit `services/backend/.env.production`, then from the repo root run
@@ -61,8 +61,8 @@ The production database starts empty.
 
 ```bash
 cd services/backend
-uv run pharma-agent --env-file .env.production corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
-uv run pharma-agent --env-file .env.production check
+uv run python scripts/corpus.py --env-file .env.production import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
+uv run python scripts/check.py --env-file .env.production
 ```
 
 The bundle carries its embeddings, so nothing is embedded again.
@@ -71,7 +71,7 @@ The bundle carries its embeddings, so nothing is embedded again.
 
 - `curl https://vipharmind.vercel.app/api/v1/health` returns `"status": "ok"`.
 - Register by email, receive the code, ask one question, open citation `[1]`.
-- Grant yourself admin: `uv run pharma-agent --env-file .env.production superadmin grant <email>`.
+- Grant yourself admin: `uv run python scripts/superadmin.py --env-file .env.production grant <email>`.
 - Create a collection, add a document, publish: the job runs inside the publish request (up to
   300 s) and ends at "Đã xuất bản bản 1.".
 - Settings → Sessions shows your real `ip_address`; the Vercel IP means `API_PROXY_SECRET` and

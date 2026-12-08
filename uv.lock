@@ -2657,7 +2657,6 @@ dependencies = [
     { name = "qdrant-client" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "starlette-csrf" },
-    { name = "typer" },
     { name = "typesafe-sdk" },
     { name = "uvicorn" },
 ]
@@ -2688,7 +2687,6 @@ requires-dist = [
     { name = "qdrant-client", specifier = ">=1.19,<2" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.52,<2.1" },
     { name = "starlette-csrf", specifier = ">=3.0,<4" },
-    { name = "typer", specifier = ">=0.21" },
     { name = "typesafe-sdk", specifier = ">=0.7,<1" },
     { name = "uvicorn", specifier = ">=0.52,<1" },
 ]
@@ -2734,7 +2732,7 @@ dev = [
     { name = "requests", specifier = "==2.34.2" },
     { name = "scipy", specifier = "==1.18.1" },
     { name = "scipy-stubs", specifier = "==1.18.1.0" },
-    { name = "typer", specifier = ">=0.21" },
+    { name = "typer", specifier = "==0.26.8" },
     { name = "zstandard", specifier = "==0.25.0" },
 ]
 

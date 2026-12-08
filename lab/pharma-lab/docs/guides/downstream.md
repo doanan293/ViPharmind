@@ -10,7 +10,7 @@
 6. Chạy `uv run pharma-lab validate` trước `pharma-lab bundle export`. Export ghi bundle vào thư mục tạm, validate bằng `read_bundle`, rồi mới thay thư mục đích. Embed ghi vector của một model theo từng dòng vào file tạm (`write_bundle_embeddings`), chỉ thay `embeddings/<model_slug>.jsonl` và manifest khi mọi dòng hợp lệ, không đọc lại file của model khác. Backend import cũng chỉ nạp vector của model đang cấu hình (`read_bundle_embeddings`), nên RAM không tăng theo số model trong bundle.
 7. Đổi thuật toán chunk trong backend thì backend tăng `CHUNKER_VERSION`; import lại bundle tạo release mới.
 8. Evaluation retrieval chạy qua `RetrievalService` của backend nên đo đúng retrieval lúc chạy; vector query lấy từ cache của `pharma-lab embed queries`, không embed lại; gold label vẫn theo section key.
-9. Corpus lúc chạy nằm trong schema `corpus` của backend (Postgres là nguồn chính, Qdrant là index dẫn xuất), nạp bằng `pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish`. pharma-lab không ghi thẳng vào Postgres hay Qdrant.
+9. Corpus lúc chạy nằm trong schema `corpus` của backend (Postgres là nguồn chính, Qdrant là index dẫn xuất), nạp bằng `python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish`. pharma-lab không ghi thẳng vào Postgres hay Qdrant.
 
 ## 2. Data Artifact Policy
 

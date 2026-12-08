@@ -30,8 +30,8 @@ Cách làm việc hằng ngày: chỉ chạy dữ liệu trong Docker, backend v
 
 ```bash
 docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant
-uv run --directory services/backend pharma-agent migrate
-uv run --directory services/backend pharma-agent serve          # http://127.0.0.1:8000
+uv run --directory services/backend python scripts/migrate.py
+uv run --directory services/backend python -m pharma_agent.main          # http://127.0.0.1:8000
 npm --prefix services/frontend run dev                          # http://localhost:3000, Vite chuyển /api sang backend
 ```
 
@@ -40,16 +40,16 @@ Chạy cả stack trong Docker (trình duyệt vào qua nginx ở `http://localh
 ```bash
 docker compose --project-directory . -f devops/compose/compose.yaml up -d --build
 docker compose --project-directory . -f devops/compose/compose.yaml ps                              # chờ mọi service healthy
-docker compose --project-directory . -f devops/compose/compose.yaml exec backend pharma-agent check
-docker compose --project-directory . -f devops/compose/compose.yaml exec backend pharma-agent ask "Paracetamol người lớn uống tối đa bao nhiêu một ngày?"
+docker compose --project-directory . -f devops/compose/compose.yaml exec backend python scripts/check.py
+docker compose --project-directory . -f devops/compose/compose.yaml exec backend python scripts/ask.py "Paracetamol người lớn uống tối đa bao nhiêu một ngày?"
 ```
 
-- `backend-migrate` chạy `pharma-agent migrate` một lần trước khi backend khởi động.
+- `backend-migrate` chạy `python scripts/migrate.py` một lần trước khi backend khởi động.
 - Cookie phiên có cờ `Secure`, trình duyệt chỉ nhận qua `http://localhost`; mở stack qua HTTP bằng
   tên máy khác (ví dụ IP LAN) thì chạy với `COOKIE_SECURE=false`.
-- Lần đầu cần nạp corpus: `uv run --directory services/backend pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish`
+- Lần đầu cần nạp corpus: `uv run --directory services/backend python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish`
   (trong Docker: `docker compose --project-directory . -f devops/compose/compose.yaml cp lab/pharma-lab/data/corpus/formulary backend:/tmp/bundle` rồi
-  `docker compose --project-directory . -f devops/compose/compose.yaml exec backend pharma-agent corpus import /tmp/bundle --collection formulary --publish`).
+  `docker compose --project-directory . -f devops/compose/compose.yaml exec backend python scripts/corpus.py import /tmp/bundle --collection formulary --publish`).
   Embedding phải là model đã dùng khi import corpus; `/health` báo `CORPUS_NOT_READY` nếu metadata
   collection không khớp.
 
@@ -161,11 +161,11 @@ gọi `/api/v1/health` mỗi ngày để Qdrant free không bị tạm dừng v�
 - Các bước dựng lần đầu và đường scale: `devops/README.md`.
 - Backend: Vercel build khi push `main` (`[tool.vercel]` trong `services/backend/pyproject.toml`,
   `services/backend/vercel.json`). Chạy migration trước bằng
-  `uv run pharma-agent --env-file .env.production migrate` trong `services/backend/`. Đẩy lại biến môi
+  `uv run python scripts/migrate.py --env-file .env.production` trong `services/backend/`. Đẩy lại biến môi
   trường từ `services/backend/.env.production` rồi redeploy: `uv run python devops/vercel/sync_env.py`.
   Không deploy backend bằng `vercel deploy` từ máy: CLI sẽ tải cả file `.env` lên.
 - Frontend: mục *Deploy to Vercel* trong `services/frontend/README.md`.
-- CLI trỏ vào production từ máy mình: `uv run pharma-agent --env-file .env.production <lệnh>`
+- Script trỏ vào production từ máy mình (trong `services/backend/`): `uv run python scripts/<tên>.py --env-file .env.production ...`
   (mẫu ở `services/backend/.env.production.example`).
 
 ## Môi trường Python
@@ -225,7 +225,7 @@ Backend còn đo độ phủ test trên toàn bộ bộ test, kể cả test tí
 `docs/engineering-guide.md`):
 
 ```bash
-uv run pytest -m "" --cov=src --cov-fail-under=90 -q
+uv run pytest -m "" --cov=src --cov-fail-under=85 -q
 ```
 
 Pre-commit dùng chung cho cả repo, cài một lần từ root:

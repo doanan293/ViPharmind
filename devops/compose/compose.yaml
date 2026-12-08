@@ -74,7 +74,7 @@ services:
 
   backend-migrate:
     <<: *backend
-    command: ["pharma-agent", "migrate"]
+    command: ["python", "scripts/migrate.py"]
     restart: "no"
     depends_on:
       postgres:

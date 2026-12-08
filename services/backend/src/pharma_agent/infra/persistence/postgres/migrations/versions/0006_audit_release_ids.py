@@ -2,7 +2,7 @@
 
 Existing audit rows and stored citations point at position-based chunk ids that no longer
 exist, so they are discarded (development data only). There is deliberately no foreign key
-into schema `corpus`: audit must never block `pharma-agent corpus gc`.
+into schema `corpus`: audit must never block `python scripts/corpus.py gc`.
 
 Revision ID: 0006
 Create Date: 2026-09-13 10:00:00

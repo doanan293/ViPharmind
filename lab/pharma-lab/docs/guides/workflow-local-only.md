@@ -19,14 +19,14 @@ uv run pharma-lab bundle export --output data/corpus/formulary --force
 uv run pharma-lab bundle embed --bundle data/corpus/formulary --backend local --model qwen3-embedding:4b-q8_0
 ```
 
-Embed local chạy trên CPU nên chậm; lệnh ghi cache sau mỗi lô, chạy lại để tiếp tục. Có thể bỏ bước embed: `pharma-agent corpus import` tự embed phần thiếu qua endpoint của backend.
+Embed local chạy trên CPU nên chậm; lệnh ghi cache sau mỗi lô, chạy lại để tiếp tục. Có thể bỏ bước embed: `python scripts/corpus.py import` tự embed phần thiếu qua endpoint của backend.
 
 ## 3. Import vào backend
 
 ```bash
 cd ../../services/backend
-uv run pharma-agent migrate
-uv run pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
+uv run python scripts/migrate.py
+uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
 cd ../../lab/pharma-lab
 ```
 

@@ -1,6 +1,6 @@
-project-includes = ["src", "tests"]
+project-includes = ["src", "scripts", "tests"]
 project-excludes = ["**/.venv/**", "**/__pycache__/**", "**/*.pyc"]
-search-path = ["src", ".", "typings"]
+search-path = ["src", "scripts", ".", "typings"]
 python-version = "3.12"
 ignore-errors-in-generated-code = true
 

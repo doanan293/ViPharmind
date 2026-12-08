@@ -51,12 +51,15 @@ class PipelineKernelService:
         owner: str,
         source_root: Path,
         backend_source_root: Path | None = None,
+        backend_scripts_root: Path | None = None,
     ):
         self.service = service
         self.owner = owner
         self.source_root = Path(source_root)
         # The backend package, bundled only for jobs that run the agent (e2e).
         self.backend_source_root = backend_source_root
+        # The backend's operations scripts (migrate, corpus import) run inside the kernel.
+        self.backend_scripts_root = backend_scripts_root
 
     def prepare_bundle(
         self,
@@ -135,6 +138,10 @@ class PipelineKernelService:
                 for path in sorted(root.rglob("*")):
                     if path.is_file() and "__pycache__" not in path.parts:
                         archive.write(path, arcname=str(path.relative_to(root)))
+                if self.backend_scripts_root is not None:
+                    scripts = Path(self.backend_scripts_root)
+                    for path in sorted(scripts.glob("*.py")):
+                        archive.write(path, arcname=f"scripts/{path.name}")
         return base64.b64encode(buffer.getvalue()).decode("ascii")
 
     def reference(self, job: StageJob) -> str:

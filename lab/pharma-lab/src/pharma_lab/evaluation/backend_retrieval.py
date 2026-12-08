@@ -168,7 +168,7 @@ async def current_release_id(service: SearchService, probe_query: str) -> str:
     if len(releases) != 1:
         raise RuntimeError(
             "Expected hits from exactly one published release, found "
-            f"{sorted(releases)}; run `pharma-agent corpus import ... --publish` first"
+            f"{sorted(releases)}; run `python scripts/corpus.py import ... --publish` first"
         )
     return releases.pop()
 

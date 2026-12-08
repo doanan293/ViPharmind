@@ -1,18 +1,12 @@
 import asyncio
 import shutil
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner, Result
-
-from pharma_agent import cli
-from pharma_agent.api.composition.corpus import CorpusServices
-from pharma_agent.domain.corpus.models import build_snapshot
-from pharma_agent.shared.settings import Settings
 from tests.collection_fakes import build_collection_service
 from tests.corpus_fixtures import (
     DOSAGE_SECTION,
@@ -28,6 +22,11 @@ from tests.corpus_memory import (
     build_release_service,
 )
 from tests.fakes import FakeEmbedder
+
+import corpus as corpus_script
+from pharma_agent.api.composition.corpus import CorpusServices
+from pharma_agent.domain.corpus.models import build_snapshot
+from pharma_agent.shared.settings import Settings
 
 
 @dataclass
@@ -57,15 +56,29 @@ class FakeCorpus:
 @pytest.fixture
 def corpus(monkeypatch: pytest.MonkeyPatch) -> FakeCorpus:
     fake = FakeCorpus()
-    monkeypatch.setattr(cli, "open_corpus_services", fake.open)
+    monkeypatch.setattr(corpus_script, "open_corpus_services", fake.open)
     return fake
 
 
-def invoke(*args: str) -> Result:
-    return CliRunner().invoke(cli.app, ["corpus", *args])
+@dataclass
+class Result:
+    exit_code: int
+    output: str
 
 
-def test_import_publishes_then_reports_no_change(corpus: FakeCorpus) -> None:
+@pytest.fixture
+def invoke(capsys: pytest.CaptureFixture[str]) -> Callable[..., Result]:
+    def run(*args: str) -> Result:
+        code = corpus_script.main(list(args))
+        captured = capsys.readouterr()
+        return Result(code, captured.out + captured.err)
+
+    return run
+
+
+def test_import_publishes_then_reports_no_change(
+    corpus: FakeCorpus, invoke: Callable[..., Result]
+) -> None:
     args = ("import", str(FIXTURE_DIR), "--collection", "formulary", "--publish")
 
     first = invoke(*args)
@@ -81,7 +94,7 @@ def test_import_publishes_then_reports_no_change(corpus: FakeCorpus) -> None:
 
 
 def test_import_rejects_wrong_collection_and_invalid_bundle(
-    corpus: FakeCorpus, tmp_path: Path
+    corpus: FakeCorpus, invoke: Callable[..., Result], tmp_path: Path
 ) -> None:
     mismatch = invoke("import", str(FIXTURE_DIR), "--collection", "other")
     assert mismatch.exit_code == 2
@@ -97,12 +110,16 @@ def test_import_rejects_wrong_collection_and_invalid_bundle(
     assert corpus.opened == []
 
 
-def test_release_commands(corpus: FakeCorpus, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_release_commands(
+    corpus: FakeCorpus,
+    invoke: Callable[..., Result],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     imported = invoke(
         "import", str(FIXTURE_DIR), "--collection", "formulary", "--publish"
     )
     assert imported.exit_code == 0, imported.output
-    edited = with_section_text(small_bundle(), DOSAGE_SECTION, "Ghi chú từ CLI.")
+    edited = with_section_text(small_bundle(), DOSAGE_SECTION, "Ghi chú từ script.")
     second = asyncio.run(
         build_importer(corpus.adapters, corpus.embedder, clock=corpus.clock)(
             edited, embeddings=small_bundle_embeddings, publish=True
@@ -144,7 +161,9 @@ def test_release_commands(corpus: FakeCorpus, monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.usefixtures("corpus")
-def test_purge_deleted_reports_how_many_collections_it_cleaned() -> None:
+def test_purge_deleted_reports_how_many_collections_it_cleaned(
+    invoke: Callable[..., Result],
+) -> None:
     result = invoke("purge-deleted")
     assert result.exit_code == 0, result.output
     assert "purged 0 deleted collections" in result.output

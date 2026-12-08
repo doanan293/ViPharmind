@@ -18,17 +18,17 @@ root. Corpus nằm trong schema `corpus` của Postgres; Qdrant chỉ là
 index (alias `chunks_current`). Nạp một knowledge bundle và publish trước khi hỏi:
 
 ```bash
-uv run pharma-agent migrate
-uv run pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
+uv run python scripts/migrate.py
+uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
 ```
 
 LLM, embedding và reranker đổi được sang OpenAI cloud hoặc server tự host chỉ bằng
 `base_url`, `api_key`, `model` trong `.env`.
 
 ```bash
-uv run pharma-agent check                      # kiểm tra kết nối
-uv run pharma-agent ask "Paracetamol người lớn uống bao nhiêu?"
-uv run pharma-agent ask "..." --json           # kèm trace đầy đủ
+uv run python scripts/check.py                      # kiểm tra kết nối
+uv run python scripts/ask.py "Paracetamol người lớn uống bao nhiêu?"
+uv run python scripts/ask.py "..." --json           # kèm trace đầy đủ
 ```
 
 ## Chạy toàn bộ bằng Docker
@@ -41,8 +41,8 @@ mục *Chạy local* trong README ở root.
 ```bash
 docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant     # chạy từ repo root
 cd services/backend
-uv run pharma-agent migrate
-uv run pharma-agent serve            # http://127.0.0.1:8000/docs
+uv run python scripts/migrate.py
+uv run python -m pharma_agent.main            # http://127.0.0.1:8000/docs
 ```
 
 Cần `PHARMA_AUTH__JWT_SECRET` và `PHARMA_AUTH__CSRF_SECRET` (mỗi giá trị ít nhất 32 ký tự) trong
@@ -137,7 +137,7 @@ Mọi lỗi REST và lỗi trước khi stream bắt đầu trả `application/p
 | `POST /messages/{message_id}/feedback` | Đánh giá câu trả lời (`up`/`down`), gửi score sang Langfuse |
 | `GET /health` | Postgres, `corpus` (collection Qdrant khớp model embedding và mọi collection trong `PHARMA_RETRIEVAL__COLLECTIONS` có release hiện hành; nếu không, `reasons.corpus = "CORPUS_NOT_READY"`), trạng thái agent |
 
-Schema OpenAPI cho frontend: `uv run pharma-agent export-openapi --output ../frontend/openapi.json`.
+Schema OpenAPI cho frontend: `uv run python scripts/export_openapi.py --output ../frontend/openapi.json`.
 
 ## Quan sát và dọn dẹp
 
@@ -155,14 +155,14 @@ Endpoint chỉ nhận header `Authorization: Bearer <CRON_SECRET>` (Vercel tự 
 `CRON_SECRET`, không có tiền tố `PHARMA_`) và không nằm trong tài liệu OpenAPI. Chạy tay:
 
 ```bash
-uv run pharma-agent cleanup-sessions
-uv run pharma-agent corpus purge-deleted
+uv run python scripts/cleanup_sessions.py
+uv run python scripts/corpus.py purge-deleted
 ```
 
 Quyền superadmin chỉ cấp trên server:
 
 ```bash
-uv run pharma-agent superadmin grant ban@example.com   # revoke, list
+uv run python scripts/superadmin.py grant ban@example.com   # revoke, list
 ```
 
 ## Tổ chức, collection và xuất bản
@@ -218,20 +218,19 @@ uv run pytest -q -m integration  # cần Docker (Qdrant thật)
   reranker giữ 5 chunk (`rerank.top_n`); tối đa 3 vòng, evidence tối đa 60.000 ký tự.
 - `src/pharma_agent/application`: use case theo từng feature (`chat`, `conversation`,
   `feedback`, `memory`, `corpus`), gồm cả vòng lặp agentic RAG trên LangGraph và progress events.
-- `src/pharma_agent/infra`: OpenAI, Qdrant, llama.cpp, Postgres, settings, composition root.
-- `src/pharma_agent/api`: router FastAPI, chỉ gọi xuống `application`.
+- `src/pharma_agent/infra`: adapter cho các port của `domain` (OpenAI, Qdrant, llama.cpp, Postgres).
+- `src/pharma_agent/shared`: settings và vài kiểu dùng chung, không import tầng nào khác.
+- `src/pharma_agent/api`: router FastAPI và `api/composition/` (nơi duy nhất ghép adapter vào service).
+- `src/pharma_agent/main.py`: chạy API. Không có CLI trong package; việc vận hành là script trong `scripts/`.
 
 Quy tắc phụ thuộc được ép bằng import-linter, contract trong `[tool.importlinter]` của `pyproject.toml`, chạy `uv run lint-imports`:
 
-- `domain` không import tầng nào khác và không dùng framework.
-- `application` không import `infrastructure` hay `api`. Ngoài LangGraph, nó chỉ chạm tới DB,
-  SDK hay HTTP qua các port của `domain`.
+- Thứ tự `api` → `application | infra` → `domain` → `shared`; `application` và `infra` không import nhau.
+- `domain` không dùng framework. `application` chỉ chạm tới DB, SDK hay HTTP qua các port của `domain`.
 - Mỗi feature trong `application/` chỉ import chính nó và các module chung ở gốc
-  `application/` (`errors`, `progress`, `pagination`, `tracing`). Use case của nhiều feature
-  được ghép ở `api` hoặc `infrastructure`.
-- `infrastructure` không import `api`.
-- `api` không gọi thẳng `domain`. Router chỉ gọi service của `application`, còn việc lắp
-  dependency từ `infrastructure` nằm ở `api/deps.py` và `api/app.py`.
+  `application/` (`errors`, `progress`, `pagination`). Use case của nhiều feature được ghép ở `api`.
+- `scripts/` (check, ask, migrate, corpus, superadmin, cleanup_sessions, export_openapi) tự ghép
+  dependency qua `api/composition`, rồi gọi `application`.
 
 Mỗi feature trong `application/<feature>/` có một `service.py` với class `<Feature>Service`.
 Mỗi method công khai là một use case. Một use case chỉ tách thành class riêng trong file

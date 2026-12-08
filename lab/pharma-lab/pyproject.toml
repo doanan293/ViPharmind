@@ -22,7 +22,7 @@ dev = [
     "scipy==1.18.1",
     "scipy-stubs==1.18.1.0",
     # Same specifier as the backend: a pin would hold the backend CLI back in the shared lock.
-    "typer>=0.21",
+    "typer==0.26.8",
     "zstandard==0.25.0",
 ]
 

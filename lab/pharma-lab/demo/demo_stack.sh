@@ -5,7 +5,7 @@
 #   lab/pharma-lab/demo/demo_stack.sh up        build, start, wait until healthy, import the corpus if missing
 #   lab/pharma-lab/demo/demo_stack.sh status    service health
 #   lab/pharma-lab/demo/demo_stack.sh logs [S]  logs of every service or of S (e.g. backend)
-#   lab/pharma-lab/demo/demo_stack.sh exec S CMD run CMD in service S (e.g. exec backend pharma-agent check)
+#   lab/pharma-lab/demo/demo_stack.sh exec S CMD run CMD in service S (e.g. exec backend python scripts/check.py)
 #   lab/pharma-lab/demo/demo_stack.sh reset-db  drop user data: fresh Postgres and Qdrant, corpus imported again
 #   lab/pharma-lab/demo/demo_stack.sh down      stop and remove the containers (volumes stay)
 #
@@ -54,13 +54,13 @@ backend_once() {
 up() {
   compose build
   compose up -d --wait postgres qdrant llama-embedding llama-reranker cli-proxy-api
-  backend_once pharma-agent migrate
-  if ! backend_once pharma-agent check >/dev/null 2>&1; then
+  backend_once python scripts/migrate.py
+  if ! backend_once python scripts/check.py >/dev/null 2>&1; then
     echo "importing the corpus (precomputed vectors only)"
-    backend_once pharma-agent corpus import /data/corpus/formulary --collection formulary --publish
+    backend_once python scripts/corpus.py import /data/corpus/formulary --collection formulary --publish
   fi
   compose up -d --wait
-  compose exec -T backend pharma-agent check
+  compose exec -T backend python scripts/check.py
   echo "ready: http://localhost:${WEB_PORT:-8080}"
 }
 

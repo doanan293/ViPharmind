@@ -4,9 +4,8 @@ import uuid
 import pytest
 from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import create_async_engine
-from typer.testing import CliRunner
 
-from pharma_agent import cli
+import superadmin
 from pharma_agent.infra.persistence.postgres.tables import UserTable
 
 pytestmark = pytest.mark.integration
@@ -43,21 +42,20 @@ async def superuser_flag(dsn: str, user_id: uuid.UUID) -> bool:
 
 
 def test_grant_and_revoke_superadmin_by_email(
-    migrated_dsn: str, monkeypatch: pytest.MonkeyPatch
+    migrated_dsn: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Sync on purpose: the CLI runs its own event loop with asyncio.run.
+    # Sync on purpose: the script runs its own event loop with asyncio.run.
     user_id = uuid.uuid4()
     email = f"{user_id.hex[:8]}@example.com"
     asyncio.run(add_user(migrated_dsn, user_id, email))
     monkeypatch.setenv("PHARMA_POSTGRES__DSN", migrated_dsn)
-    runner = CliRunner()
 
-    granted = runner.invoke(cli.app, ["superadmin", "grant", email.upper()])
-    assert granted.exit_code == 0, granted.output
+    assert superadmin.main(["grant", email.upper()]) == 0
     assert asyncio.run(superuser_flag(migrated_dsn, user_id)) is True
-    assert email in runner.invoke(cli.app, ["superadmin", "list"]).output
-    missing = runner.invoke(cli.app, ["superadmin", "grant", "nobody@example.com"])
-    assert missing.exit_code == 1
-    revoked = runner.invoke(cli.app, ["superadmin", "revoke", email])
-    assert revoked.exit_code == 0, revoked.output
+    assert superadmin.main(["list"]) == 0
+    assert email in capsys.readouterr().out
+    assert superadmin.main(["grant", "nobody@example.com"]) == 1
+    assert superadmin.main(["revoke", email]) == 0
     assert asyncio.run(superuser_flag(migrated_dsn, user_id)) is False

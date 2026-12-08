@@ -168,6 +168,9 @@ def _bundle_names(tmp_path: Path, *, bundle_backend: bool) -> set[str]:
     migrations.mkdir(parents=True)
     (backend / "pharma_agent/__init__.py").write_text("", encoding="utf-8")
     (migrations / "script.py.mako").write_text("", encoding="utf-8")
+    scripts = tmp_path / "backend-scripts"
+    scripts.mkdir()
+    (scripts / "migrate.py").write_text("", encoding="utf-8")
     (backend / "pharma_agent/__pycache__").mkdir()
     (backend / "pharma_agent/__pycache__/x.pyc").write_bytes(b"")
     candidates = tmp_path / "candidates.jsonl"
@@ -199,6 +202,7 @@ def _bundle_names(tmp_path: Path, *, bundle_backend: bool) -> set[str]:
         owner="owner",
         source_root=lab,
         backend_source_root=backend,
+        backend_scripts_root=scripts,
     ).prepare_bundle(
         job,
         root=tmp_path / "bundle",
@@ -218,6 +222,7 @@ def test_bundle_carries_the_backend_only_when_the_job_asks(tmp_path):
         "pharma_lab/__init__.py",
         "pharma_agent/__init__.py",
         "pharma_agent/migrations/script.py.mako",
+        "scripts/migrate.py",
     } <= with_backend
     assert not any("__pycache__" in name for name in with_backend)
     assert without == {"pharma_lab/__init__.py"}

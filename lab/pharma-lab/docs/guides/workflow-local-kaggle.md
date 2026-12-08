@@ -48,9 +48,9 @@ Lệnh stream log kernel, tải artifact về và merge vào `data/cache/text_em
 
 ```bash
 cd ../../services/backend
-uv run pharma-agent migrate
-uv run pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
-uv run pharma-agent corpus releases --collection formulary
+uv run python scripts/migrate.py
+uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
+uv run python scripts/corpus.py releases --collection formulary
 cd ../../lab/pharma-lab
 ```
 

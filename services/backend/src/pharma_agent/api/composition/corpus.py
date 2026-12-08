@@ -1,6 +1,6 @@
 """Builds the corpus import and release services with resources they own.
 
-Used by `pharma-agent corpus ...`, which runs outside the HTTP container: it opens its own
+Used by `python scripts/corpus.py ...`, which runs outside the HTTP container: it opens its own
 database engine, Qdrant client and embedding client from Settings and closes them on exit.
 """
 

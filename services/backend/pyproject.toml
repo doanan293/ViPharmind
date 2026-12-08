@@ -23,13 +23,9 @@ dependencies = [
     "qdrant-client>=1.19,<2",
     "sqlalchemy[asyncio]>=2.0.52,<2.1",
     "starlette-csrf>=3.0,<4",
-    "typer>=0.21",
     "typesafe-sdk>=0.7,<1",
     "uvicorn>=0.52,<1",
 ]
-
-[project.scripts]
-pharma-agent = "pharma_agent.cli:app"
 
 [dependency-groups]
 dev = [
@@ -43,7 +39,7 @@ build-backend = "uv_build"
 
 [tool.ruff]
 extend = "../../ruff.toml"
-src = ["src", "tests"]
+src = ["src", "scripts", "tests"]
 
 # docs/engineering-guide.md, section "Code": function size and docstrings on top of the shared
 # rules. Complexity and statement count stand in for "keep functions short".
@@ -77,6 +73,7 @@ convention = "google"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 markers = ["integration: needs Docker (run with -m integration)"]
 addopts = ["--import-mode=importlib", "-m", "not integration"]
 filterwarnings = ["error"]
@@ -129,7 +126,6 @@ forbidden_modules = [
     "langfuse",
     "httpx",
     "typesafe_sdk",
-    "typer",
     "uvicorn",
 ]
 

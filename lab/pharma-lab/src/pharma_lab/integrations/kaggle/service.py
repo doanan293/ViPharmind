@@ -5,7 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pharma_lab.config.environment import PROJECT_ENV_FILE, load_project_env
-from pharma_lab.config.paths import BACKEND_SOURCE_ROOT, GGUF_ROOT, SOURCE_ROOT
+from pharma_lab.config.paths import (
+    BACKEND_SCRIPTS_ROOT,
+    BACKEND_SOURCE_ROOT,
+    GGUF_ROOT,
+    SOURCE_ROOT,
+)
 from pharma_lab.hashing import canonical_sha256
 from pharma_lab.integrations.kaggle.api import (
     KaggleCommandRunner,
@@ -191,6 +196,7 @@ def make_orchestrator(
         owner=owners.execution,
         source_root=SOURCE_ROOT,
         backend_source_root=BACKEND_SOURCE_ROOT,
+        backend_scripts_root=BACKEND_SCRIPTS_ROOT,
     )
     checkpoints = CheckpointService(datasets, owners.checkpoint)
     inheritance = None

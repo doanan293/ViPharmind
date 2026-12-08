@@ -234,7 +234,7 @@ def build_e2e_app(config: E2EConfig) -> FastAPI:
 
     @app.post("/api/v1/__e2e/superadmin", status_code=204, include_in_schema=False)
     async def grant_superadmin(body: SuperadminRequest) -> Response:
-        """E2E only: what `pharma-agent superadmin grant` does on a real server."""
+        """E2E only: what `python scripts/superadmin.py grant` does on a real server."""
         if not await set_superadmin(
             settings.postgres.conninfo, body.email, granted=True
         ):

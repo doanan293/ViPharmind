@@ -1,6 +1,6 @@
 # Đánh giá retrieval
 
-Guide này dựng lại các số liệu retrieval của luận văn từ dữ liệu trong archive. Lệnh `uv run pharma-lab` chạy trong `pharma-lab/`, lệnh `uv run pharma-agent` chạy trong `backend/`, lệnh `docker compose` chạy ở thư mục gốc repo.
+Guide này dựng lại các số liệu retrieval của luận văn từ dữ liệu trong archive. Lệnh `uv run pharma-lab` chạy trong `pharma-lab/`, lệnh `uv run python scripts/<tên>.py` chạy trong `services/backend/`, lệnh `docker compose` chạy ở thư mục gốc repo.
 
 ## 1. Dữ liệu
 
@@ -31,7 +31,7 @@ Stack `vipharmind-eval` tách khỏi stack của app (cổng 5433 và 6333). Kh�
 
 ## 3. Chạy một model
 
-Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `PHARMA_RETRIEVAL__QDRANT_COLLECTION`. `pharma-agent corpus import` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Import và publish model trước khi retrieve, vì `pharma-lab retrieve` đọc release đang publish.
+Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `PHARMA_RETRIEVAL__QDRANT_COLLECTION`. `python scripts/corpus.py import` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Import và publish model trước khi retrieve, vì `pharma-lab retrieve` đọc release đang publish.
 
 ```bash
 export PHARMA_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
@@ -42,7 +42,7 @@ export PHARMA_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0
 Trong `backend/`:
 
 ```bash
-uv run pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
+uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
 ```
 
 Trong `pharma-lab/`:
@@ -106,7 +106,7 @@ export PHARMA_QDRANT__URL=http://localhost:6335
 export PHARMA_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
 export PHARMA_RETRIEVAL__EMBEDDING__DIMENSION=2560
 export PHARMA_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0_sections
-uv run pharma-agent corpus import ../../lab/pharma-lab/data/corpus/formulary-sections --collection formulary_sections --publish
+uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary-sections --collection formulary_sections --publish
 
 cd ../../lab/pharma-lab
 uv run pharma-lab retrieve --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --collection formulary_sections --retriever hybrid --prefetch-k 50 --candidate-k 20 --rrf-k 2
