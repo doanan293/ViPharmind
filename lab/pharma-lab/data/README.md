@@ -6,7 +6,7 @@ data/
 │                 html/<category>/<slug>.html), curation/, colloquial_mappings.json,
 │                 term_glossary.json, vietnamese_valid_syllables.json
 ├── corpus/       rag-final/ (output of `pharma-lab build`) and formulary/ (the knowledge bundle
-│                 that `pharma-agent corpus import` loads)
+│                 that `python scripts/corpus.py import` loads)
 ├── evaluation/   gold/ (evaluation set) and runs/<run>/ (run.json, candidates/,
 │                 rerank/<model>/, reports/)
 ├── cache/        text_embeddings/<model>.jsonl, query_embeddings/<model>.jsonl,

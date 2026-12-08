@@ -13,12 +13,20 @@ def say(text: str = "", *, err: bool = False) -> None:
     stream.write(f"{text}\n")
 
 
+def _existing_file(value: str) -> Path:
+    """An argparse type: a path that must be a file, so a typo cannot fall back to defaults."""
+    path = Path(value)
+    if not path.is_file():
+        raise argparse.ArgumentTypeError(f"{value} is not a file")
+    return path
+
+
 def build_parser(description: str) -> argparse.ArgumentParser:
     """An argument parser that already knows `--env-file`."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
         "--env-file",
-        type=Path,
+        type=_existing_file,
         default=None,
         help="Read PHARMA_* from this file instead of .env (for example .env.production)",
     )

@@ -67,3 +67,35 @@ def test_every_api_module_outside_composition_is_in_the_contract() -> None:
         "api reaches infra and domain only through api.composition", "source_modules"
     )
     assert sorted(modules) == expected
+
+
+FRAMEWORKS = {
+    "alembic",
+    "fastapi",
+    "fastapi_users",
+    "fastembed",
+    "httpx",
+    "langchain",
+    "langchain_core",
+    "langchain_openai",
+    "langfuse",
+    "langgraph",
+    "openai",
+    "psycopg",
+    "pydantic_settings",
+    "qdrant_client",
+    "sqlalchemy",
+    "starlette",
+    "typesafe_sdk",
+    "uvicorn",
+}
+
+
+def test_domain_forbids_every_driver_and_framework_the_package_depends_on() -> None:
+    forbidden = set(_contract_modules("domain is framework-free", "forbidden_modules"))
+    assert forbidden >= FRAMEWORKS
+
+
+def test_shared_imports_no_driver_or_framework_but_pydantic_settings() -> None:
+    forbidden = set(_contract_modules("shared stays light", "forbidden_modules"))
+    assert FRAMEWORKS - {"pydantic_settings"} <= forbidden

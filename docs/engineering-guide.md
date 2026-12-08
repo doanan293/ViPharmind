@@ -26,7 +26,7 @@ api | scripts ──► application | infra ──► domain ──► shared
 
 | Layer | Holds | May import | Check |
 |---|---|---|---|
-| `shared` | `Settings`, small types used by every layer | stdlib, pydantic | [import-linter] |
+| `shared` | `Settings`, small types used by every layer | stdlib, pydantic, pydantic-settings | [import-linter] |
 | `domain` | entities, rules, ports (`Protocol`), domain errors; no I/O | `shared` | [import-linter] |
 | `application/<feature>/` | `<Feature>Service`, one public method per use case | `domain`, `shared` | [import-linter] |
 | `infra` | adapters for ports (Postgres, Qdrant, LLM, email, SMS) | `domain`, `shared`, drivers | [import-linter] |

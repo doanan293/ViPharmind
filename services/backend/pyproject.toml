@@ -108,6 +108,37 @@ forbidden_modules = [
     "httpx",
     "fastembed",
     "typesafe_sdk",
+    "psycopg",
+    "alembic",
+    "starlette",
+    "fastapi_users",
+    "langchain_openai",
+    "uvicorn",
+    "pydantic_settings",
+]
+
+[[tool.importlinter.contracts]]
+name = "shared stays light"
+type = "forbidden"
+source_modules = ["pharma_agent.shared"]
+forbidden_modules = [
+    "alembic",
+    "fastapi",
+    "fastapi_users",
+    "fastembed",
+    "httpx",
+    "langchain",
+    "langchain_core",
+    "langchain_openai",
+    "langfuse",
+    "langgraph",
+    "openai",
+    "psycopg",
+    "qdrant_client",
+    "sqlalchemy",
+    "starlette",
+    "typesafe_sdk",
+    "uvicorn",
 ]
 
 [[tool.importlinter.contracts]]
@@ -165,6 +196,6 @@ forbidden_modules = ["pharma_agent.infra", "pharma_agent.domain"]
 allow_indirect_imports = true
 
 [tool.vercel]
-# Vercel Functions import this FastAPI instance; `pharma-agent serve` stays the way to run
-# the API anywhere else.
+# Vercel Functions import this FastAPI instance; `python -m pharma_agent.main` runs the API
+# anywhere else.
 entrypoint = "src.pharma_agent.api.asgi:app"

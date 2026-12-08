@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 from typing import Any, Literal, override
 
-from openai.types import ReasoningEffort
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -25,6 +24,10 @@ from pharma_agent.shared.roles import LlmRole
 MIN_SECRET_LENGTH = 32
 
 Provider = Literal["openai", "systemone"]
+# The reasoning levels an OpenAI-compatible chat server accepts; `None` leaves it unset.
+ReasoningEffort = (
+    Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
+)
 
 SETTINGS_FILE_VARIABLE = "PHARMA_SETTINGS_FILE"
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent

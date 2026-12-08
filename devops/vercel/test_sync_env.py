@@ -40,3 +40,9 @@ def test_reports_yaml_owned_variables_still_set_on_vercel() -> None:
     assert "PHARMA_RETRIEVAL__PREFETCH_K" in owned
     assert "PHARMA_BUDGET__MAX_TOKENS" in owned
     assert "PHARMA_POSTGRES__DSN" not in owned
+
+
+def test_each_target_redeploys_its_own_deployment() -> None:
+    sync_env = _load()
+    assert sync_env.production_url("backend") == "https://vipharmind-api.vercel.app"
+    assert sync_env.production_url("frontend") == "https://vipharmind.vercel.app"

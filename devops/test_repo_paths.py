@@ -6,6 +6,7 @@ so every such file is checked here.
 """
 
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,5 +50,27 @@ def test_config_files_use_the_new_project_paths() -> None:
         for path in _files()
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
         if BARE_PATH.search(line) or BARE_ARGUMENT.search(line)
+    ]
+    assert offenders == []
+
+
+REMOVED_CLI = re.compile(
+    r"pharma-agent[\"',\s]+(?:serve|superadmin|corpus|migrate|ask|check|cleanup)\b"
+)
+HISTORICAL = ("docs/superpowers/", "devops/history/", "uv.lock")
+
+
+def test_nothing_calls_the_removed_pharma_agent_command() -> None:
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    offenders = [
+        f"{name}:{number}: {line.strip()}"
+        for name in tracked
+        if not name.startswith(HISTORICAL) and (ROOT / name).is_file()
+        for number, line in enumerate(
+            (ROOT / name).read_text(encoding="utf-8", errors="ignore").splitlines(), 1
+        )
+        if REMOVED_CLI.search(line)
     ]
     assert offenders == []

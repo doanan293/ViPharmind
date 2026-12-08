@@ -32,7 +32,10 @@ FRONTEND_VARIABLES = (
 )
 # The CLI selects a project by id, not by name, through VERCEL_PROJECT_ID.
 PROJECT_ID = "prj_SskPeExKM3zehi0Vr3f4Lt1TKjW4"  # vipharmind-api
-PRODUCTION_URL = "https://vipharmind-api.vercel.app"
+PRODUCTION_URLS = {
+    BACKEND: "https://vipharmind-api.vercel.app",
+    FRONTEND: "https://vipharmind.vercel.app",
+}
 
 # Vercel overwrites X-Forwarded-For with the caller's address, and the frontend proxy adds one
 # more hop through the shared secret (measured on 2026-10-12). A function may freeze once it
@@ -100,6 +103,11 @@ def project_of(target: Literal["backend", "frontend"]) -> str:
     return json.loads(link.read_text())["projectId"]
 
 
+def production_url(target: Literal["backend", "frontend"]) -> str:
+    """The production deployment of `target`, the one a redeploy must rebuild."""
+    return PRODUCTION_URLS[target]
+
+
 def vercel(*args: str, project: str) -> None:
     # VERCEL_PROJECT_ID selects the project without a .vercel link in the repository.
     env = os.environ | {"VERCEL_PROJECT_ID": project}
@@ -139,7 +147,7 @@ def main() -> None:
     print(f"{len(variables)} variables set on {project}")
     if not args.no_redeploy:
         vercel(
-            "redeploy", PRODUCTION_URL, "--target", "production",
+            "redeploy", production_url(args.target), "--target", "production",
             project=project,
         )  # fmt: skip
 

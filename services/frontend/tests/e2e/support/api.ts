@@ -153,7 +153,7 @@ const InvitationResponse = z.object({
   path: z.string().startsWith("/invitations/"),
 })
 
-/** What `pharma-agent superadmin grant <email>` does on a real server. */
+/** What `scripts/superadmin.py grant <email>` does on a real server. */
 export async function makeSuperadmin(
   request: APIRequestContext,
   email: string

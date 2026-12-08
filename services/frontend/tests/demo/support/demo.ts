@@ -249,7 +249,7 @@ export async function latestInvitationPath(
 export function makeSuperadmin(email: string): void {
   execFileSync(
     STACK,
-    ["exec", "backend", "pharma-agent", "superadmin", "grant", email],
+    ["exec", "backend", "python", "scripts/superadmin.py", "grant", email],
     {
       encoding: "utf8",
     }
