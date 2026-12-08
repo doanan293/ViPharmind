@@ -14,10 +14,10 @@ Chủ dự án muốn tối ưu **hết mức có thể**: chạy được, đú
 
 - Nhánh làm việc `clean` = `v2.0.0` + merge `camera-ready` (chỉ tài liệu poster và thuyết trình), worktree
   `~/personal/vipharmind-clean`. Mã giống hệt `v2.0.0`. Paper, poster, slide SoICT và spec, plan của chúng chỉ ở
-  `main` và các tag (chủ dự án, 2026-11-26); `clean` chỉ giữ bản nháp Methods v2 ở `docs/paper-v2/`.
+  `main` và các tag (chủ dự án, 2026-11-26); `clean` chỉ giữ bản nháp Methods v2 ở `docs/report/drafts/`.
 - `v2.0.0` đã gộp `camera-ready` ở `9732e8e`, có corpus dựng lại bằng pharma-lab 0.4.0 (3.120 tài liệu, 34.552
-  mục), embedding tính sẵn trên Kaggle cho 5 model, golden v4, ablation D1 và D7. Paper v2 dừng từ 2026-11-15
-  (D2, D4, D5 bỏ). Phần mã thí nghiệm của paper v2 (ReAct agent, decision model Jev qua OpenRouter, cấu hình e2e
+  mục), embedding tính sẵn trên Kaggle cho 5 model, golden v4, ablation D1 và D7. Bài mở rộng dừng từ 2026-11-15
+  (D2, D4, D5 bỏ). Phần mã thí nghiệm của bài mở rộng (ReAct agent, decision model Jev qua OpenRouter, cấu hình e2e
   cho ablation) vẫn nằm trong repo.
 - Tag `archive/main-2026-11-10` giữ `main` cũ.
 - Đo nhanh ngày 2026-11-25 trên `camera-ready`: e2e Playwright 16/16 đạt (backend e2e với LLM và embedding giả).
@@ -70,8 +70,8 @@ không quay.
   `--all-files` đạt.
 - Review từng tính năng ở 3.2 theo spec hiện hành (`2026-11-15-*-design.md`). Mỗi lỗi: test tái hiện trước, sửa
   sau, commit `fix(<phạm vi>): ...`.
-- Mã thí nghiệm của paper v2 **giữ nguyên toàn bộ** (chủ dự án, 2026-11-26: paper v2 chỉ tạm dừng, sẽ làm tiếp): decision
-  model Jev, agent ReAct, công tắc enrichment, cấu hình e2e. Chỉ gỡ mã chết không thuộc paper v2; tài liệu sửa cho khớp mã.
+- Mã thí nghiệm của bài mở rộng **giữ nguyên toàn bộ** (chủ dự án, 2026-11-26: bài mở rộng chỉ tạm dừng, sẽ làm tiếp): decision
+  model Jev, agent ReAct, công tắc enrichment, cấu hình e2e. Chỉ gỡ mã chết không thuộc bài mở rộng; tài liệu sửa cho khớp mã.
 
 ### 3.4 Nhanh
 
@@ -151,7 +151,7 @@ và GitHub (chủ dự án).
 - Không đổi model embedding hay dựng lại corpus. Không chạy lại pipeline Kaggle.
 - Không triển khai lại production (Vercel, Neon, Qdrant Cloud, DeepInfra).
 - Không sửa nội dung bài SoICT, poster, slide.
-- Không tiếp tục paper v2 trong giai đoạn này, nhưng không gỡ mã của nó.
+- Không tiếp tục bài mở rộng trong giai đoạn này, nhưng không gỡ mã của nó.
 
 ## 5. Ràng buộc
 

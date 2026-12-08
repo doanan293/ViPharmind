@@ -2,8 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Trạng thái (2026-11-15):** chưa bắt đầu. Các ablation còn dở (D2, D4, D5) phục vụ paper v2, đã bỏ
-cùng paper v2; thiết kế của chúng còn ở mục lịch sử của spec.
+**Trạng thái (2026-11-15):** chưa bắt đầu. Các ablation còn dở (D2, D4, D5) phục vụ bài mở rộng, đã bỏ
+cùng bài mở rộng; thiết kế của chúng còn ở mục lịch sử của spec.
 
 **Goal:** Hai guide của pharma-lab mô tả đúng golden v4 đang dùng.
 

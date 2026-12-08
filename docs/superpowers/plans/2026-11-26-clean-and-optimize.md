@@ -46,7 +46,7 @@ Playwright, Docker Compose, llama.cpp, CLIProxyAPI; pharma-lab cho đo chất l�
 - Chạy lại video demo lần hai trên cùng database (email, tên tổ chức trùng) vẫn đạt: dữ liệu demo dùng hậu tố ngẫu nhiên.
 - Mã OTP đọc từ log: hai mã cho cùng một email trong log thì lấy mã mới nhất; log của lần chạy trước không được làm sai.
 - `/health` không được báo `CORPUS_NOT_READY` sau `reset-db` (reset chỉ xóa dữ liệu người dùng, không xóa corpus).
-- Gỡ mã thí nghiệm paper v2 không được làm hỏng cấu hình mặc định của agent và các test e2e của pharma-lab còn dùng.
+- Gỡ mã thí nghiệm bài mở rộng không được làm hỏng cấu hình mặc định của agent và các test e2e của pharma-lab còn dùng.
 
 ---
 
@@ -168,7 +168,7 @@ Thứ tự: `auth` (6), `chat` (7), `history` (8), `orgs` (9), `collections` (10
 
 ### Task 15: Gọn
 
-- [ ] **Step 1: Liệt kê mã thí nghiệm paper v2 (ReAct agent, Jev/systemone, cấu hình e2e ablation, enrichment switch); với mỗi phần: có đường gọi ở cấu hình mặc định hoặc lệnh pharma-lab còn dùng không, có test không**
+- [ ] **Step 1: Liệt kê mã thí nghiệm bài mở rộng (ReAct agent, Jev/systemone, cấu hình e2e ablation, enrichment switch); với mỗi phần: có đường gọi ở cấu hình mặc định hoặc lệnh pharma-lab còn dùng không, có test không**
 - [ ] **Step 2: Gỡ phần chết (không đường gọi mặc định, chỉ phục vụ D2, D4, D5 đã bỏ); giữ phần còn dùng; ghi từng quyết định vào spec liên quan; kiểm tra đầy đủ cả ba project đạt sau mỗi lần gỡ; commit `refactor(...)`**
 - [ ] **Step 3: README các project và spec hiện hành khớp mã (lệnh chạy, biến môi trường, file compose); commit `docs(...)`**
 

@@ -25,7 +25,7 @@ Phần sau thuộc spec khác, ở đây chỉ nhắc một câu:
 - quy tắc phân tầng, import-linter, vị trí test: [architecture-rules](2026-11-15-architecture-rules-design.md);
 - giao diện web: [frontend](2026-11-15-frontend-design.md);
 - benchmark, golden, harness đánh giá e2e: [evaluation](2026-11-15-evaluation-design.md);
-- lý do nghiên cứu của decision model, refine theo độ tin cậy và ReAct (paper v2):
+- lý do nghiên cứu của decision model, refine theo độ tin cậy và ReAct (bài mở rộng):
   [soict-paper](2026-11-15-soict-paper-design.md).
 
 ## 2. Ràng buộc đã chốt
@@ -393,7 +393,7 @@ endpoint AG-UI; rate limit cho chat; tính năng Skills; lưu text corpus trong 
 Nguồn đọc bằng `git -C <repo> show <sha>:<path>`. Viết tắt: `S0911` =
 `875eab9:backend/docs/superpowers/specs/2026-09-11-pharma-agent-backend-design.md`, `SWEB` =
 `875eab9:backend/docs/superpowers/specs/2026-09-13-web-client-contract-design.md`, `SV2` =
-`1b73f5b:docs/superpowers/specs/2026-10-14-paper-v2-design.md`.
+commit `1b73f5b`, tệp specs ngày 2026-10-14 (bài mở rộng).
 
 | Ngày | Quyết định | Thay cho | Lý do | Nguồn |
 | --- | --- | --- | --- | --- |
@@ -418,7 +418,7 @@ Nguồn đọc bằng `git -C <repo> show <sha>:<path>`. Viết tắt: `S0911` =
 | 2026-10-13 | Structured output sai shape thành `LlmError`; giới hạn output token theo endpoint | Lỗi pydantic làm hỏng cả lượt | Server không ép json_schema vẫn phải fail-open | commit `93c5863` |
 | 2026-10-15 | Chunk là đơn vị đọc: bỏ hydrate, 5 chunk mỗi vòng, ngân sách evidence 60.000 ký tự, pack bỏ nguyên chunk từ đáy, citation một chunk | Hydrate theo strategy, top 8, 24.000 ký tự, citation là khối nhiều chunk | Văn bản LLM đọc trùng văn bản được đánh giá; không cắt giữa chunk. Plan đã xong (Task 1–11), bỏ | `414e317:docs/superpowers/plans/2026-10-15-chunk-reading-unit.md`, `SV2` §3.0c |
 | 2026-10-15 | `candidate_k = 20` | 30 | Rerank 20 ứng viên mỗi query, như đánh giá | commit `0725481` |
-| 2026-10-16 | Decision model (Jev, `provider = systemone`) cho guard và judge; refine `template`; refine theo độ tin cậy τ | Chỉ LLM cho mọi vai | Thí nghiệm paper v2: vòng judge-refine không tốn lời gọi LLM; chỉ dùng qua cấu hình | `SV2` §2.1–§2.3 |
+| 2026-10-16 | Decision model (Jev, `provider = systemone`) cho guard và judge; refine `template`; refine theo độ tin cậy τ | Chỉ LLM cho mọi vai | Thí nghiệm bài mở rộng: vòng judge-refine không tốn lời gọi LLM; chỉ dùng qua cấu hình | `SV2` §2.1–§2.3 |
 | 2026-10-18 | ReAct chạy trên `create_agent` của LangChain với middleware ngân sách; chỉ cho đánh giá | Vòng ReAct tự viết, `LlmPort.tool_call` | Dùng agent dựng sẵn, giữ luật miền ở middleware; điều kiện công bằng khi so với workflow | `SV2` §2.4, commit `4acbadc` |
 | 2026-10-18 | Timeout riêng cho decision model, `recursion_limit = 64` | Dùng timeout LLM (180 giây cả retry) | Lời gọi kẹt phải bỏ trước deadline để guard còn fail-open | commit `74ef8df` |
 

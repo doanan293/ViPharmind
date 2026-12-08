@@ -225,7 +225,7 @@ artifact đánh giá): hai contract khác mục đích.
 | 2026-10-16 | Giữ test frontend cạnh mã, thêm hai test vị trí file test | Phương án dời test sang `tests/` | Quy ước Vitest và React; `vitest.config.ts` gom theo glob `app/**`; test lạc vào `tests/` phải làm fail, không bị bỏ qua | spec trên §3; `acc6f0a` |
 | 2026-10-16 | `tests/test_layout.py` ở backend và pharma-lab | Không kiểm tra | pytest chỉ thu thập `tests/`, test trong `src/` sẽ im lặng không chạy | spec trên §2; `f510028` |
 | 2026-10-16 | lint-imports chạy trong pre-commit, ngay sau hook pyrefly của từng project | Chỉ chạy tay | Không có CI | `495a039`, `cd4e413` |
-| 2026-10-24 | Xóa spec kiến trúc, plan đánh dấu xong; quy tắc chỉ còn ở `AGENTS.md` | Spec riêng | Gom spec quanh paper v2 | `414e317` (spec đọc ở `19a4d20`, plan bản cuối ở `414e317:docs/superpowers/plans/2026-10-16-architecture-rules.md`) |
+| 2026-10-24 | Xóa spec kiến trúc, plan đánh dấu xong; quy tắc chỉ còn ở `AGENTS.md` | Spec riêng | Gom spec quanh bài mở rộng | `414e317` (spec đọc ở `19a4d20`, plan bản cuối ở `414e317:docs/superpowers/plans/2026-10-16-architecture-rules.md`) |
 | 2026-11-15 | Spec này thay plan 2026-10-16 (đã chạy xong, bỏ) và ghi rõ phần máy kiểm tra và phần quy ước | `AGENTS.md` là nguồn duy nhất | Gom spec theo mảng | (spec này) |
 
 Phương án đã cân nhắc và bỏ trong spec 2026-10-16: áp Clean Architecture domain/application/

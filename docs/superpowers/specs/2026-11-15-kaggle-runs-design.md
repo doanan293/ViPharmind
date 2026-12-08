@@ -1,7 +1,7 @@
 # Chạy trên Kaggle: local-first, nối lại được, nhiều tài khoản
 
 Ngày: 2026-11-15. Mô tả mã của nhánh `v2.0.0` (commit `9732e8e`). Thay cho các spec và plan Kaggle
-cũ (xem Lịch sử quyết định) và cho Phụ lục B của `2026-10-14-paper-v2-design.md`.
+cũ (xem Lịch sử quyết định) và cho Phụ lục B của spec thiết kế bài mở rộng 2026-10-14.
 
 ## 1. Mục tiêu và phạm vi
 
@@ -176,14 +176,14 @@ Plan `docs/superpowers/plans/2026-11-15-kaggle-runs-followups.md`:
 | Ngày | Quyết định | Thay cho | Lý do | Nguồn |
 | --- | --- | --- | --- | --- |
 | 2026-09-15 | Rerank chạy nhiều phiên tuần tự trên tài khoản còn nhiều quota nhất (`run_account_sessions`, `--kaggle-account auto`), khóa theo tài khoản, cache ở máy là nguồn gốc và được đưa vào kế thừa checkpoint, dataset dependency do `KAGGLE_SHARED_OWNER` tạo, worker khởi động lại llama-server tối đa 3 lần, log bền, `--recover-kernel`. | Một tài khoản cố định, tối đa 10 phiên, phải chạy lại bằng `acc1` khi thiếu dataset. | Một model rerank cần nhiều phiên GPU; đổi tài khoản không được mất điểm. Phần lớn còn trong mã; vòng lặp tuần tự sau bị scheduler song song thay. | `f9fc933:pharma-lab/docs/superpowers/plans/2026-09-15-kaggle-quota-sessions.md` (bản gốc `664c3dd:seed-pipeline/docs/superpowers/plans/2026-09-15-kaggle-quota-sessions.md`); thiết kế ở §4.8–4.9 của `native-rerank-optimisation-design`, xem spec `corpus-data-pipeline`; mã `4d806a1` |
-| 2026-09-17 | E2E gọi model tự host qua tunnel: kernel `rerank-serve` và `llm-server` chạy llama-server sau proxy round-robin và cloudflared, máy local gọi vào. Spec paper v2 ban đầu giả định mỗi model một server riêng trên một tài khoản. | Reranker chạy trên CPU laptop (khoảng 10 phút mỗi request 40 tài liệu). | Cần GPU cho reranker và LLM khi harness chạy ở máy. | `6dac0e6`, `61b0d86` (commit); `0b2a5b3:docs/superpowers/specs/2026-10-14-paper-v2-design.md` §2.1b |
+| 2026-09-17 | E2E gọi model tự host qua tunnel: kernel `rerank-serve` và `llm-server` chạy llama-server sau proxy round-robin và cloudflared, máy local gọi vào. Spec bài mở rộng ban đầu giả định mỗi model một server riêng trên một tài khoản. | Reranker chạy trên CPU laptop (khoảng 10 phút mỗi request 40 tài liệu). | Cần GPU cho reranker và LLM khi harness chạy ở máy. | `6dac0e6`, `61b0d86` (commit); commit `0b2a5b3`, tệp specs ngày 2026-10-14 (bài mở rộng) §2.1b |
 | 2026-10-20 | Bỏ hẳn tunnel. `e2e run --backend kaggle` chạy cả agent trong một kernel (stage `E2E_RUN`): Postgres, Qdrant, ba llama-server trên localhost, harness. Một job là một phiên kernel, hết giờ thì chạy lại cả job; thư mục đích đã có `answers.jsonl` thì từ chối. Gemini có reranker không chạy trên Kaggle. Mặc định tài khoản trong `.env`, không `auto`. | Tunnel (2026-09-17). | 2026-10-19 tài khoản acc2 bị Kaggle khóa vì "resource abuse" do notebook `rerank-serve` mở tunnel. | `f582acc:docs/superpowers/specs/2026-10-20-kaggle-batch-e2e-design.md`; `9732e8e:docs/superpowers/plans/2026-10-20-kaggle-batch-e2e.md`; mã `80de8ef` |
 | 2026-10-23 | Mọi bước Kaggle theo kiểu local-first: phần thiếu tính từ máy, chia shard, chạy song song hai phiên mỗi tài khoản trên nhiều tài khoản, nối lại và đổi tài khoản không cần thao tác; kernel biết hạn phiên và chụp output định kỳ; `cli-proxy-api` chạy trong kernel cho Gemini và Opus. Mặc định `--kaggle-account auto`. | Một kernel một job không resume (2026-10-20); vòng phiên tuần tự của rerank (2026-09-15); giới hạn "Gemini có reranker không chạy được". | Ngày 2026-10-22 Kaggle gỡ khóa và gọi là "false positive", nhưng thực thi là tự động và mỗi vi phạm chỉ kháng cáo một lần, nên An chốt: mọi thứ trong kernel, không cổng. Cần ba điều: nhanh, dừng và nối lại dễ, đổi tài khoản dễ. Một job một phiên không resume thì kernel chết là mất hết. | `f582acc:docs/superpowers/specs/2026-10-23-kaggle-resumable-runs-design.md`; `9732e8e:docs/superpowers/plans/2026-10-23-kaggle-resumable-runs.md`; mã từ `bd5c61b` |
 | 2026-10-23 | Cho phép đưa mọi file credential trong volume proxy lên Kaggle, kèm các biện pháp: cờ theo từng lần chạy, dataset private xóa sau khi thu, trần đồng thời theo nhà cung cấp. | Credential chỉ ở máy. | An chấp nhận rủi ro sau khi được nêu. | như dòng trên, §9 |
 | 2026-10-23 | Sau nghiệm thu: trần Gemini 4 request (từ 8), Opus 2; Qdrant trong kernel nghe `127.0.0.1`; tên binary proxy là `cli-proxy-api`; thêm `--judge-model`, `--judge-reasoning`. | Giá trị ban đầu của spec. | Lỗi chỉ lộ ra ở job thật (8 request làm Gemini trả 429 `model_cooldown`, Qdrant nghe `0.0.0.0`...). | `f582acc:docs/superpowers/specs/2026-10-23-kaggle-resumable-runs-design.md` (Kết quả nghiệm thu); `f0ffa88`, `be288c8`, `4433434` |
-| 2026-10-24 | Spec resumable gộp thành Phụ lục B của spec paper v2; spec batch e2e bị xóa. | Hai spec riêng. | Một spec paper v2 có bảng tiến độ. | `414e317` |
+| 2026-10-24 | Spec resumable gộp thành Phụ lục B của spec bài mở rộng; spec batch e2e bị xóa. | Hai spec riêng. | Một spec bài mở rộng có bảng tiến độ. | `414e317` |
 | 2026-10-26 | Shard rerank chỉ gửi các cặp cache còn thiếu. Mọi model tự host (gồm rewriter Qwen của D5) chạy trên Kaggle; chỉ Jev qua OpenRouter. | Gửi cả nhóm truy vấn. | Tiết kiệm giờ GPU; quy tắc hạ tầng của An. | `85022c1`, `1b73f5b` |
-| 2026-11-15 | Gom các spec và plan Kaggle vào file này. | Phụ lục B của spec paper v2 và năm file nguồn. | Một nơi, khớp mã `v2.0.0`. | file này |
+| 2026-11-15 | Gom các spec và plan Kaggle vào file này. | Phụ lục B của spec bài mở rộng và năm file nguồn. | Một nơi, khớp mã `v2.0.0`. | file này |
 
 Chi tiết đã bỏ khi gom: hằng số và tên lệnh của đường tunnel; bố cục GPU ban đầu (embedding F16 trên
 GPU1, nay Q8_0 trên CPU); ngân sách phiên e2e "khoảng 2 giờ" và 7.200 giây trong plan (mã dùng phiên
@@ -196,7 +196,7 @@ cặp e2e sau 3 lần lỗi, cả hai còn trong mã.
   retrieval mà các run trên Kaggle dùng.
 - `2026-11-15-corpus-data-pipeline-design.md`: corpus, bundle, cache embedding và rerank, thiết kế
   rerank native (bản gốc §4.8–4.9 của quota sessions).
-- `2026-11-15-soict-paper-design.md`: paper v2 (spec cũ `2026-10-14-paper-v2-design.md` chứa Phụ lục B
+- `2026-11-15-soict-paper-design.md`: bài mở rộng (spec cũ spec thiết kế bài mở rộng 2026-10-14 chứa Phụ lục B
   mà file này thay thế), camera-ready.
 - `2026-11-15-architecture-rules-design.md`: tầng import (`integrations/kaggle` không import `e2e`,
   `evaluation`, `embeddings`), vị trí test.

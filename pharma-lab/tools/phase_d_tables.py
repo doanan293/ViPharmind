@@ -1,4 +1,4 @@
-"""Tables of docs/research/paper-v2/08-phase-d-results.md from per-query metrics.
+"""Tables of docs/superpowers/specs/2026-12-08-research-findings.md §5 from per-query metrics.
 
 usage (from pharma-lab/): uv run python <this>
 """

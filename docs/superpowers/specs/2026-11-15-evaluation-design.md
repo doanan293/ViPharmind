@@ -1,10 +1,10 @@
 # Đánh giá retrieval và end-to-end: benchmark, golden, luật chọn và ablation
 
 Ngày: 2026-11-15. Trạng thái: hiện hành, mô tả mã và dữ liệu của nhánh `v2.0.0` (commit `9732e8e`).
-Mục 3.7 (D5) là thiết kế nháp đã bỏ cùng paper v2 (2026-11-15), giữ làm lịch sử.
+Mục 3.7 (D5) là thiết kế nháp đã bỏ cùng bài mở rộng (2026-11-15), giữ làm lịch sử.
 
 Spec này gom mười bản spec và plan về đánh giá (danh sách ở mục 6) và phần hạ tầng đo của plan pha 0
-paper v2. Nó trả lời ba câu: đánh giá đang dùng bộ dữ liệu nào, đo bằng công cụ nào của `pharma-lab`,
+bài mở rộng. Nó trả lời ba câu: đánh giá đang dùng bộ dữ liệu nào, đo bằng công cụ nào của `pharma-lab`,
 và lượt chạy nào đã có số. Việc còn dở nằm trong plan
 `docs/superpowers/plans/2026-11-15-evaluation-remaining.md`.
 
@@ -65,7 +65,7 @@ multi_hop 300.
 
 Benchmark chỉ được đóng băng sau khi audit lấy mẫu 25 câu mỗi nhóm có tỉ lệ lỗi dưới 5%. Bản
 `9c6e4de6…` qua bốn vòng audit đầy đủ và hai vòng riêng cho leaflet (sổ audit ở Phụ lục A §6.1 của
-spec paper v2).
+spec bài mở rộng).
 
 ### 3.2 Chấm retrieval
 
@@ -115,8 +115,8 @@ LABEL=RUN[@MODEL] ...` (liệt kê từ rẻ tới đắt).
 Kết quả ngày 2026-10-26: giai đoạn 1 chọn hybrid Qwen3-Embedding-4B (hoà hybrid 8B ở cả hai chỉ số,
 chọn bản rẻ hơn); giai đoạn 2 chọn Qwen3-Reranker-4B (hoà 8B ở cả hai chỉ số, thắng rõ 0,6B và bge).
 **Cặp retrieval của agent:** hybrid RRF k=2, prefetch 50, giữ 20, Qwen3-Embedding-4B, rerank
-Qwen3-Reranker-4B giữ 5. Bảng số đầy đủ: spec paper v2 §3.4 và
-`docs/research/paper-v2/08-phase-d-results.md`.
+Qwen3-Reranker-4B giữ 5. Bảng số đầy đủ: spec bài mở rộng §3.4 và
+`docs/superpowers/specs/2026-12-08-research-findings.md §5`.
 
 ### 3.5 Ablation retrieval và lượt đã chạy
 
@@ -130,14 +130,14 @@ bản 2.
 | S1 | Chọn retriever | `bm25-v3-k20`, `dense-{gemma300m,bge-m3,qwen06b,qwen4b,qwen8b}-v3-k20`, `hybrid-qwen{4b,8b}-v3-p50-k20-rrf2` | xong |
 | S2 | Chọn reranker | bốn reranker trên `hybrid-qwen4b-v3-p50-k20-rrf2` và trên `hybrid-qwen8b-v3-p50-k20-rrf2` | xong |
 | D1 | Sao phải hybrid | `dense-qwen4b-v3-k20` + rerank 4B so với hybrid + rerank 4B | xong |
-| D2 | Enrichment giúp gì | `hybrid-qwen4b-v3-plain-p50-k20-rrf2` (bundle `formulary-plain`) | có baseline, chưa có rerank 4B; bỏ cùng paper v2 (2026-11-15) |
+| D2 | Enrichment giúp gì | `hybrid-qwen4b-v3-plain-p50-k20-rrf2` (bundle `formulary-plain`) | có baseline, chưa có rerank 4B; bỏ cùng bài mở rộng (2026-11-15) |
 | rrf60 | RRF k=60 so với k=2 | `hybrid-qwen4b-v3-p50-k20-rrf60`, `hybrid-qwen8b-v3-p50-k20-rrf60` | xong (mức retrieval; D6 e2e thuộc ma trận paper) |
 | D7 | Vì sao chunk khoảng 1.024 token | `hybrid-qwen4b-v3-sections-p50-k20-rrf2` + rerank 4B, chấm `--gold-only` | xong |
 | D4 | Chi phí encode embedding trên T4 | không có | chưa thiết kế đo |
-| D5 | Viết lại câu hỏi hội thoại | không có | thiết kế nháp (mục 3.7), bỏ cùng paper v2 (2026-11-15) |
+| D5 | Viết lại câu hỏi hội thoại | không có | thiết kế nháp (mục 3.7), bỏ cùng bài mở rộng (2026-11-15) |
 
 `metrics select` chưa đọc được report `--gold-only`, nên kiểm định D7 hiện tính bằng script
-`docs/research/paper-v2/08-phase-d-tables.py`.
+`pharma-lab/tools/phase_d_tables.py`.
 
 ### 3.6 Golden e2e v4 (1.000 câu)
 
@@ -170,7 +170,7 @@ Hạn ngạch ở `pharma_lab/e2e/golden.py`; tổng các hạn ngạch là 1.00
   Lệnh `golden pharmacist-pack` và `golden pharmacist-score` (`golden_audit.py`) có sẵn cho vòng duyệt
   dược sĩ đầy đủ nhưng chưa dùng.
 
-### 3.7 D5: chiến lược truy vấn cho câu hội thoại (thiết kế nháp, đã bỏ cùng paper v2)
+### 3.7 D5: chiến lược truy vấn cho câu hội thoại (thiết kế nháp, đã bỏ cùng bài mở rộng)
 
 Trên 1.500 câu `conversational`, tìm bằng câu cuối để nguyên chỉ đạt khoảng 22% Hit@5 với cặp agent.
 D5 đo viết lại câu hỏi giúp bao nhiêu và tốn bao nhiêu. Giả thuyết (An đồng ý 2026-10-26, số đo quyết
@@ -246,7 +246,7 @@ Trên `v2.0.0` chưa có run e2e nào trên golden v4. Các run v2 trước đó
 
 ## 4. Ngoài phạm vi
 
-- Ma trận thí nghiệm của paper v2 (A, B, C, D6 e2e, E1–E5, H), ngân sách quota và các run A1, A2
+- Ma trận thí nghiệm của bài mở rộng (A, B, C, D6 e2e, E1–E5, H), ngân sách quota và các run A1, A2
   (Task 11 của plan pha 0): spec `soict-paper`.
 - Chạy trên Kaggle (shard, quota, proxy trong kernel, `e2e run --backend kaggle`): spec `kaggle-runs`.
 - Corpus, bundle, chunk và rerank serving: spec `corpus-data-pipeline`.
@@ -261,20 +261,20 @@ Trên `v2.0.0` chưa có run e2e nào trên golden v4. Các run v2 trước đó
 | 2026-09-16 | Relevance judgments chấp nhận chunk leaflet cùng hoạt chất, cùng ý hỏi (chỉ nhóm formulary và multi_intent) | Chỉ section gold | Cùng lý do trên | `37e671e` |
 | 2026-09-16 | Golden e2e v1: 500 câu (420 answerable, 50 multi_turn, 30 safety), năm cấu hình, RAGAS + judge cấu trúc `gpt-5-mini` reasoning medium, hiệu chuẩn mù 100 câu | Chưa có đánh giá e2e | Paper v1 cần phần e2e; harness trong `pharma_lab.e2e`, backend chỉ thêm `PipelineOptions` | `f9fc933:docs/superpowers/specs/2026-09-16-e2e-golden-evaluation-design.md`, `f9fc933:docs/superpowers/plans/2026-09-16-e2e-golden-evaluation.md` |
 | 2026-09-22 | Rà soát golden v1, sửa 57 item theo tiêu chí cố định | Bản golden v1 đầu | Câu không nêu đối tượng, slug lọt vào câu hỏi, ý chính ngoài đoạn trích | `9732e8e:pharma-lab/docs/guides/e2e-evaluation.md` (mục 2) |
-| 2026-10-15 | Golden v2: thêm nhóm `multi_hop` 150 câu, 270 answerable gồm probe rerank, lexical, semantic | Golden v1 | Paper v2 cần tập "cần tra nhiều lượt". Bị thay vì probe và câu "trượt vòng 1" được chọn theo kết quả hệ thống, nên thắng theo định nghĩa | `29a4c54` |
-| 2026-10-16 | Judge v2 chấm ở reasoning `none`; bỏ phép thử `none` trên nhãn dược sĩ v1 (Task 10 pha 0) | Reasoning `medium` | Hiệu chuẩn dược sĩ trên chính run v2 đo độ khớp; chấm lại ở `medium` nếu độ khớp kém | `9732e8e:docs/superpowers/plans/2026-10-16-paper-v2-phase-0-measurement.md` (Task 10) |
-| 2026-10-16 | Hạ tầng đo pha 0: reasoning token, giây theo bước, bảng giá, `cost`, `e2e compare`, `--latency-run`, công tắc `guard` và biến thể retriever từ harness | Chỉ có token và tổng latency | Paper v2 báo chất lượng cùng giây và USD mỗi lượt. Task 8b (embed-server qua tunnel) bị thay bởi `e2e run --backend kaggle` | cùng plan, Task 1–9 |
+| 2026-10-15 | Golden v2: thêm nhóm `multi_hop` 150 câu, 270 answerable gồm probe rerank, lexical, semantic | Golden v1 | Bài mở rộng cần tập "cần tra nhiều lượt". Bị thay vì probe và câu "trượt vòng 1" được chọn theo kết quả hệ thống, nên thắng theo định nghĩa | `29a4c54` |
+| 2026-10-16 | Judge v2 chấm ở reasoning `none`; bỏ phép thử `none` trên nhãn dược sĩ v1 (Task 10 pha 0) | Reasoning `medium` | Hiệu chuẩn dược sĩ trên chính run v2 đo độ khớp; chấm lại ở `medium` nếu độ khớp kém | commit `9732e8e`, tệp plans ngày 2026-10-16 (bài mở rộng) (Task 10) |
+| 2026-10-16 | Hạ tầng đo pha 0: reasoning token, giây theo bước, bảng giá, `cost`, `e2e compare`, `--latency-run`, công tắc `guard` và biến thể retriever từ harness | Chỉ có token và tổng latency | Bài mở rộng báo chất lượng cùng giây và USD mỗi lượt. Task 8b (embed-server qua tunnel) bị thay bởi `e2e run --backend kaggle` | cùng plan, Task 1–9 |
 | 2026-10-18 | Benchmark v3: đúng 10.000 câu, sửa luật sinh câu, nhóm sinh riêng, lát cắt theo cách dựng, golden chỉ là các dòng của benchmark; LLM chỉ chạy trên golden | Benchmark 10.000 câu sinh bằng luật (run `-v2-`), trong đó hàng trăm câu sai do luật sinh (bảng chẩn đoán §1.1 của bản thiết kế) | Câu sai làm nhiễu mọi cấu hình như nhau và che chênh lệch giữa các tầng; "một benchmark xuyên suốt" (quyết định của An) | `f582acc:docs/superpowers/specs/2026-10-18-eval-data-v3-design.md`, `9732e8e:docs/superpowers/plans/2026-10-18-eval-data-v3.md`, `9732e8e:docs/superpowers/plans/2026-10-18-unified-benchmark.md` |
 | 2026-10-18 | Lát `name_variant` | `low_overlap` (trùng từ với mục gold dưới 35%) | Mọi ngưỡng trùng từ tách lớp dense dưới 2 lần; tên thuốc tách 3,3 lần | `f582acc:docs/superpowers/specs/2026-10-18-eval-data-v3-design.md` §3.4 |
 | 2026-10-19 | Golden v3 (sha `9e2769ca…`, 500 câu): tầng lát cắt thay probe, multi-turn lấy từ nhóm conversational | Golden v2 | Bỏ chọn theo kết quả; mọi item là dòng benchmark | `9732e8e:docs/superpowers/plans/2026-10-18-eval-data-v3.md` (Task 5) |
 | 2026-10-25 | Luật chọn retrieval viết lại: bootstrap 10.000 lần + sign-flip Holm, bỏ vế "không tụt quá 1 điểm ở nhóm hay lát nào", loại nhóm `conversational`, judgments cho mọi nhóm (luật phiên bản 2) | Luật 2026-10-18 (bootstrap 1.000 lần, không kiểm định, chấm cả nhóm hội thoại, judgments hai nhóm) | Vế 1 điểm không xét cỡ mẫu; judgments hai nhóm chấm cùng một câu đúng khác nhau theo nhóm. Đổi sau khi đã thấy số giai đoạn 1, bài nêu cả hai bản | `9732e8e:docs/superpowers/plans/2026-10-25-retrieval-eval-standardization.md`, `41b8958`, `2a5820d` |
 | 2026-10-25 | `statistics.py` chuyển từ `e2e` xuống `evaluation`; xoá 26 run chấm trên gold đã thay | Hai bộ thống kê; run `-v2-`, `-k30` | Retrieval và e2e dùng chung một thống kê; chỉ giữ run trên benchmark đã chốt | `a477569`, `cc4ee4d` |
 | 2026-10-25 | Golden v4: 1.000 câu theo Phụ lục C.2; multi_hop lấy từ nhóm `multi_hop` của benchmark; report theo tầng và tái trọng số | Golden v3 500 câu, tầng `retrieval_miss` và `noisy_retry` | Phụ lục C chốt cỡ theo độ nhạy (C.3); bỏ hẳn câu chọn theo lỗi của hybrid + rerank | `9732e8e:docs/superpowers/plans/2026-10-25-golden-e2e-v4.md`, `1998e3a`, `c91cc20`, `dbbb8ca` |
-| 2026-10-26 | Golden v4 duyệt bằng hai vòng model (Sonnet audit, Opus duyệt lại toàn bộ), dược sĩ xem lướt | Dược sĩ duyệt toàn bộ 1.000 câu (quyết định 2026-10-25, Task 5 Step 6 của plan golden v4) | Nguồn không ghi lý do (xem câu hỏi mở trong ghi chú); bài báo phải ghi đúng cách duyệt | `fe70723`, `1a95de9`; spec paper v2 Phụ lục C.2 |
+| 2026-10-26 | Golden v4 duyệt bằng hai vòng model (Sonnet audit, Opus duyệt lại toàn bộ), dược sĩ xem lướt | Dược sĩ duyệt toàn bộ 1.000 câu (quyết định 2026-10-25, Task 5 Step 6 của plan golden v4) | Nguồn không ghi lý do (xem câu hỏi mở trong ghi chú); bài báo phải ghi đúng cách duyệt | `fe70723`, `1a95de9`; spec bài mở rộng Phụ lục C.2 |
 | 2026-10-26 | Giai đoạn 1 chạy lại trên Qdrant sạch chọn hybrid Qwen3-Embedding-4B; giai đoạn 2 chọn Qwen3-Reranker-4B; mọi ablation so với cặp này | Kết quả 2026-10-25 chọn hybrid Qwen3-Embedding-8B | Collection 4B còn 51.000 point của hai corpus thử nghiệm: HNSW có lọc mất recall, IDF BM25 sai. Từ đó mỗi collection chỉ chứa `formulary` | `e9d214f`, `c18334e`, `9732e8e:docs/superpowers/plans/2026-10-26-retrieval-ablation-runs.md` |
 | 2026-10-26 | Bỏ các run e2e v2 (`e2e-v2-qwen9b`, `e2e-v2-qwen9b-c1-c1`, `e2e-v2-gemini`) | Run e2e trên golden v3 | Golden đổi; run e2e chỉ bắt đầu khi S1, S2 chốt và golden v4 build xong | `730b9e4` |
 | 2026-10-26 | Thiết kế nháp D5 (Q0, Q1, Q2-gemini, Q2-qwen, Q3-gemini, Q5, Q6); rewriter Qwen chạy trên Kaggle, OpenRouter chỉ cho Jev | Q1b, Q3a, Q3b, Q4 bị bỏ | Biến thể không thêm kết luận | `9732e8e:docs/superpowers/specs/2026-10-26-d5-conversational-rewrite-design.md`, `1b73f5b` |
-| 2026-11-15 | Không chạy tiếp D2, D4, D5 | Plan ablation còn dở | Các ablation phục vụ paper v2; bài báo của repo dừng ở camera-ready (spec `soict-paper`) | file này |
+| 2026-11-15 | Không chạy tiếp D2, D4, D5 | Plan ablation còn dở | Các ablation phục vụ bài mở rộng; bài báo của repo dừng ở camera-ready (spec `soict-paper`) | file này |
 | 2026-12-04 | Máy chỉ giữ code, report và kết quả nhỏ; model GGUF và data lớn chỉ còn trên Kaggle (mục 8) | Bản đầy đủ trên máy ở `~/personal/vipharmind` | Ổ đĩa không đủ cho thực nghiệm khác; mọi file xoá đều có bản giống hệt trên Kaggle | mục 8 |
 
 ## 6. Nguồn đã gom
@@ -283,7 +283,7 @@ Spec: `2026-09-15-facet-aware-retrieval-evaluation-design`, `2026-09-16-e2e-gold
 `2026-10-18-eval-data-v3-design`, `2026-10-26-d5-conversational-rewrite-design`. Plan:
 `2026-09-16-e2e-golden-evaluation`, `2026-10-18-eval-data-v3`, `2026-10-18-unified-benchmark`,
 `2026-10-25-golden-e2e-v4`, `2026-10-25-retrieval-eval-standardization`,
-`2026-10-26-retrieval-ablation-runs`, và phần đo (Task 1–10) của `2026-10-16-paper-v2-phase-0-measurement`.
+`2026-10-26-retrieval-ablation-runs`, và phần đo (Task 1–10) của plan đo pha 0 của bài mở rộng (2026-10-16).
 Đường dẫn và commit ở mục 5.
 
 ## 7. Liên kết
