@@ -104,7 +104,7 @@ lab/
     tools/      phase_d_tables.py (from the retired research notes)
 devops/
   compose/      compose.yaml, compose.demo.yaml, compose.llm-proxy.yaml,
-                compose.local-models.yaml, .env.example (ports, cookie flag, db user)
+                compose.local-models.yaml (read the root .env)
   docker/       backend.Dockerfile, frontend.Dockerfile (+ .dockerignore each)
   fetch-models.sh  (was scripts/fetch-models.sh: GGUF files for compose.local-models.yaml)
   cli-proxy-api/  nginx/  vercel/  history/   (unchanged)
@@ -225,13 +225,34 @@ Changes from today:
 
 ## Settings: `.env` vs `settings.yaml`
 
+**One `.env` for the whole repository** *(owner's decision)*. Every project reads the root
+`.env` locally; in production each platform is given only the variables its project uses.
+
 | File | Committed | Holds |
 |---|---|---|
-| `services/backend/src/pharma_agent/settings.yaml` | yes | values that are the same in every deployment: retrieval and rerank parameters, memory, jobs, quotas, budget limits, guardrail and corpus defaults, LLM options that do not depend on the provider |
-| `services/backend/.env` (+ `.env.example`) | no (example yes) | secrets (`SecretStr` fields, API keys, signing secrets) and every value that differs per deployment: DSNs, URLs, hosts/ports, cookie flags, trusted proxy hops, provider base URLs **and model ids per LLM role / embedding / rerank** (OpenRouter, llama.cpp and Kaggle use different ids) |
-| `.env.production` (+ example) | no | the same keys for running scripts against production; `devops/vercel/sync_env.py` pushes them to Vercel |
-| `devops/compose/.env.example` | example only | compose-only overrides (ports, cookie flag, db user) |
-| `services/frontend/.env` (+ example) | no | the four existing deploy values; frontend has no YAML |
+| `services/backend/src/pharma_agent/settings.yaml` | yes | backend values that are the same in every deployment: retrieval and rerank parameters, memory, jobs, quotas, budget limits, guardrail and corpus defaults, LLM options that do not depend on the provider |
+| `.env` (root) | no | every secret and per-deployment value of every project, local values |
+| `.env.example` (root) | yes | every variable, one section per consumer: backend (`PHARMA_*`), frontend (`API_INTERNAL_URL`, `PUBLIC_SITE_URL`, `API_PROXY_SECRET`, `THEME_COOKIE_SECRET`), lab (`KAGGLE_*`, `OPENROUTER_API_KEY`, `PHARMA_DATA_DIR`), local stack (compose ports, `LLAMA_*`, `GGUF_DIR`, `DEMO_RERANKER`, …) |
+| `.env.production` (root) | no | production values of the backend and frontend sections; used to run backend scripts against production and as the source `devops/vercel/sync_env.py` pushes from |
+
+- Removed: `backend/.env*`, `frontend/.env*`, `pharma-lab/.env*`, `backend/.env.production*`
+  (their variables merge into the root files; local values are merged by the owner from the
+  old files, which are gitignored — the PR gives the merge command, it does not touch them).
+- Variable names are not renamed (no Vercel or compose changes beyond paths).
+- Production filtering: `sync_env.py` pushes `PHARMA_*` to the backend Vercel project and the
+  frontend section's four names to the frontend project; lab and local-stack variables are
+  never pushed.
+- Loading:
+  - backend: pydantic-settings reads the root `.env` when present (found from the repository
+    root, not the working directory) and ignores variables without the `PHARMA_` prefix;
+    scripts accept `--env-file` (e.g. `.env.production`); Docker/Vercel get variables from
+    their environment, no file;
+  - frontend: Vite `envDir` points at the repository root for `npm run dev`; the server
+    reads `process.env` as today; compose passes the root `.env` to the container;
+  - lab: `config/environment.py` loads the root `.env` (`PROJECT_ENV_FILE`); the lab's
+    generated per-run backend env files (e.g. `no-backend.env`) are unchanged;
+  - compose: interpolation and `env_file` both use the root `.env`.
+  *(builder's call on the exact mechanism for each; behaviour must match the bullets above.)*
 
 - Rule *(my call, corrects the conversation where model ids were listed under YAML)*: a value
   that differs between deployments goes in `.env`; a value that is the same everywhere goes in
@@ -250,8 +271,11 @@ Changes from today:
   - `settings.yaml` contains no secret field (every `SecretStr` field, plus a named list of
     secret-like keys, is absent from it);
   - every key in `settings.yaml` is a valid `Settings` field (load with `extra="forbid"`);
-  - `.env.example` lists exactly the secret and per-deployment fields (compare with the
-    `Settings` model) — an existing equivalent test is extended rather than duplicated.
+  - the backend section of the root `.env.example` lists exactly the secret and
+    per-deployment `Settings` fields — an existing equivalent test is extended rather than
+    duplicated;
+  - `sync_env.py` selects exactly `PHARMA_*` for the backend and the four frontend names for
+    the frontend (unit test on its selection function).
 - Values per environment that differ only in tuning (e.g. the demo's higher code-send limit)
   stay env overrides in compose, as today.
 
