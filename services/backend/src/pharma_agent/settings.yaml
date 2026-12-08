@@ -1,0 +1,84 @@
+# Behaviour and tuning that is the same in every deployment. Secrets, endpoints, model ids
+# and anything that differs per deployment live in the repository's root `.env`.
+#
+# Priority (highest first): init arguments > environment > `.env` > this file > code defaults.
+# An environment variable overrides one key without replacing its section, for example
+# PHARMA_RETRIEVAL__PREFETCH_K=7. PHARMA_SETTINGS_FILE points at a different file.
+# tests/shared/test_settings_sources.py lists exactly which fields belong here.
+
+llm:
+  timeout_seconds: 60.0
+  max_retries: 2
+  # The decision model answers in well under a second; a stuck call must give up long
+  # before the turn deadline so the guard and judge can fail open.
+  decision_timeout_seconds: 10.0
+  decision_total_seconds: 30.0
+
+retrieval:
+  mode: hybrid # bm25 = sparse only, the evaluation baseline
+  prefetch_k: 50
+  rrf_k: 2
+  candidate_k: 20
+  max_concurrent_searches: 3
+  embedding:
+    timeout_seconds: 60.0
+    max_retries: 2
+  rerank:
+    top_n: 5
+    # Candidates scored per search round, taken round-robin across queries by fused rank.
+    max_candidates: 40
+    timeout_seconds: 120.0
+    # Concurrent /v1/rerank requests; each carries a whole search round.
+    max_concurrent: 2
+
+# Per-turn limits enforced by the domain.
+budget:
+  max_search_rounds: 3
+  max_llm_calls: 10
+  max_tokens: 40000
+  max_evidence_chars: 60000
+  deadline_seconds: 90.0
+
+auth:
+  session_lifetime_seconds: 604800 # 7 days
+  # One-time codes sent from one client address per hour.
+  code_sends_per_ip_per_hour: 20
+  # Failed sign-ins per account and per client address in the 15-minute login window.
+  login_failures_per_window: 10
+
+# How much conversation history a turn sees and when it is summarized.
+memory:
+  context_turns: 4
+  context_chars: 4000
+  summary_every_turns: 2
+  summary_max_chars: 1500
+
+corpus:
+  embed_batch_size: 32
+  embed_max_concurrent: 1
+  gc_keep: 2
+
+jobs:
+  max_attempts: 3
+  # An open job older than this has no runner left, so the next publish takes over. It must
+  # outlast any runner: Vercel stops an inline publish request after its maxDuration (300 s).
+  stale_after_seconds: 330
+
+# Default quotas; users and organizations may override them in the database.
+quotas:
+  document_chars: 200000
+  documents_per_collection: 100
+  user_text_bytes: 1000000
+  user_collections: 5
+  org_text_bytes: 5000000
+  org_collections: 20
+
+email:
+  timeout_seconds: 10.0
+
+sms:
+  # ISO 3166 regions SMS may go to; anything else is rejected before sending.
+  allowed_country_codes: [VN]
+
+qdrant:
+  timeout_seconds: 30.0

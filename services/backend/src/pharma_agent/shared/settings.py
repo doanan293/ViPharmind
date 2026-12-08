@@ -1,4 +1,6 @@
-from typing import Any, Literal
+import os
+from pathlib import Path
+from typing import Any, Literal, override
 
 from openai.types import ReasoningEffort
 from pydantic import (
@@ -9,7 +11,12 @@ from pydantic import (
     ValidationInfo,
     field_validator,
 )
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    YamlConfigSettingsSource,
+)
 
 from pharma_agent.shared.budget import BudgetLimits
 from pharma_agent.shared.roles import LlmRole
@@ -18,6 +25,31 @@ from pharma_agent.shared.roles import LlmRole
 MIN_SECRET_LENGTH = 32
 
 Provider = Literal["openai", "systemone"]
+
+SETTINGS_FILE_VARIABLE = "PHARMA_SETTINGS_FILE"
+_PACKAGE_DIR = Path(__file__).resolve().parent.parent
+
+
+def settings_yaml_path() -> Path:
+    """The YAML with the values shared by every deployment.
+
+    `PHARMA_SETTINGS_FILE` replaces it; otherwise it is `settings.yaml` inside the package,
+    so it is found wherever the process starts.
+    """
+    override = os.environ.get(SETTINGS_FILE_VARIABLE)
+    return Path(override) if override else _PACKAGE_DIR / "settings.yaml"
+
+
+def repo_env_file() -> Path | None:
+    """The repository's root `.env` path, found by walking up to the directory with `uv.lock`.
+
+    None when the package is not inside the repository (the Docker image gets its
+    environment from the container instead).
+    """
+    for directory in _PACKAGE_DIR.parents:
+        if (directory / "uv.lock").is_file():
+            return directory / ".env"
+    return None
 
 
 class LlmEndpoint(BaseModel):
@@ -355,13 +387,14 @@ class Settings(BaseSettings):
     """Every setting, read from `PHARMA_*` environment variables and `.env`.
 
     Nested fields use `__`, e.g. PHARMA_LLM__DEFAULT__MODEL; only CRON_SECRET has no
-    prefix.
+    prefix. Values shared by every deployment come from `settings.yaml`; priority is init
+    arguments > environment > root `.env` > `settings.yaml` > defaults.
     """
 
     model_config = SettingsConfigDict(
         env_prefix="PHARMA_",
         env_nested_delimiter="__",
-        env_file=".env",
+        env_file=repo_env_file() or ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -383,6 +416,28 @@ class Settings(BaseSettings):
     # Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` only from a variable with
     # exactly that name, so this one has no PHARMA_ prefix. Unset, maintenance is refused.
     cron_secret: SecretStr | None = Field(default=None, validation_alias="CRON_SECRET")
+
+    @classmethod
+    @override
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Add `settings.yaml` below the environment and `.env`."""
+        yaml_settings = YamlConfigSettingsSource(
+            settings_cls, yaml_file=settings_yaml_path(), yaml_file_encoding="utf-8"
+        )
+        return (
+            init_settings,
+            env_settings,
+            dotenv_settings,
+            yaml_settings,
+            file_secret_settings,
+        )
 
     @field_validator("cron_secret")
     @classmethod
