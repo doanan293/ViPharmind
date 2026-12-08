@@ -13,8 +13,8 @@ from langfuse import Langfuse, propagate_attributes
 from langfuse._client.span import LangfuseAgent
 from langfuse.langchain import CallbackHandler
 
-from pharma_agent.application.tracing import TraceHandle
 from pharma_agent.domain.agent.run import AgentRun
+from pharma_agent.domain.observability.tracing import TraceHandle
 from pharma_agent.shared.settings import LangfuseSettings
 
 logger = logging.getLogger(__name__)

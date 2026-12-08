@@ -1,4 +1,4 @@
-"""What a user may search right now, read from Postgres at every turn (spec §2)."""
+"""What a user may search right now, read from the repositories at every turn (spec §2)."""
 
 import uuid
 from collections.abc import Sequence
@@ -8,8 +8,8 @@ from pharma_agent.domain.corpus.ports import CollectionRepository
 from pharma_agent.domain.retrieval.models import ReleaseScope
 
 
-class PostgresScopeResolver:
-    """Resolves what a user may search, read from Postgres at every turn.
+class CollectionScopeResolver:
+    """Resolves what a user may search, read through the repositories at every turn.
 
     Visible collections, narrowed to the conversation's choice, mapped to the current
     release of each. Leaving an organization or a deletion applies at once.

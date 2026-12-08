@@ -7,11 +7,11 @@ from langchain_core.callbacks import BaseCallbackHandler
 
 from pharma_agent.application.chat.graph import build_chat_graph
 from pharma_agent.application.chat.runner import ChatTurnRunner
-from pharma_agent.application.tracing import NullTracing, TraceHandle
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.agent.run import AgentRun
 from pharma_agent.domain.agent.schemas import JudgeDecision, JudgeOutcome
 from pharma_agent.domain.llm.models import LlmRole
+from pharma_agent.domain.observability.tracing import NullTracing, TraceHandle
 from tests.application.test_chat_graph import QUESTION, passing_llm
 from tests.domain.factories import make_hit
 from tests.fakes import FakeRetriever, build_deps

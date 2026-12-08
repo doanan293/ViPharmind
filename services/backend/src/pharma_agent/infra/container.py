@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from pharma_agent.application.access.scope_resolver import CollectionScopeResolver
 from pharma_agent.application.account.service import AccountService
 from pharma_agent.application.chat.service import ChatService, MemoryPolicy
 from pharma_agent.application.conversation.service import ConversationService
@@ -19,10 +20,10 @@ from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.content import ContentService
 from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.application.memory.summarize import SummarizeConversation
-from pharma_agent.application.tracing import NullTracing, Tracing
 from pharma_agent.domain.account.ports import EmailSender, SmsSender
 from pharma_agent.domain.corpus.ports import Embedder
 from pharma_agent.domain.llm.port import LlmPort
+from pharma_agent.domain.observability.tracing import NullTracing, Tracing
 from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.domain.shared.clock import SystemClock
 from pharma_agent.infra.account_factory import build_account_service
@@ -54,7 +55,6 @@ from pharma_agent.infra.persistence.postgres.feedback_repository import (
 from pharma_agent.infra.publishing_factory import Publishing, build_publishing
 from pharma_agent.infra.retrieval.qdrant_adapter import OpenAiEmbedder
 from pharma_agent.infra.retrieval.qdrant_index import QdrantVectorIndex
-from pharma_agent.infra.retrieval.scope_resolver import PostgresScopeResolver
 from pharma_agent.shared.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -219,7 +219,7 @@ async def open_container(
                         context_turns=settings.memory.context_turns,
                         context_chars=settings.memory.context_chars,
                     ),
-                    scopes=PostgresScopeResolver(
+                    scopes=CollectionScopeResolver(
                         organization_services.actors,
                         PostgresCollectionRepository(database.sessions),
                     ),

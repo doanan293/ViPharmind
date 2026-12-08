@@ -13,6 +13,7 @@ import pytest
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy import insert, text
 
+from pharma_agent.application.access.scope_resolver import CollectionScopeResolver
 from pharma_agent.application.access.service import ActorResolver
 from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.corpus.bundle import KnowledgeBundle
@@ -36,7 +37,6 @@ from pharma_agent.infra.persistence.postgres.tables import UserTable
 from pharma_agent.infra.persistence.postgres.transaction import (
     PostgresTransactionFactory,
 )
-from pharma_agent.infra.retrieval.scope_resolver import PostgresScopeResolver
 from tests.corpus_fixtures import (
     small_bundle,
     small_bundle_embeddings,
@@ -59,7 +59,7 @@ class World:
     org: Organization
     personal: uuid.UUID
     shared: uuid.UUID
-    scopes: PostgresScopeResolver
+    scopes: CollectionScopeResolver
     retrieval: RetrievalService
     organizations: PostgresOrganizationRepository
     tx: PostgresTransactionFactory
@@ -132,7 +132,7 @@ async def world(
             org=org,
             personal=personal.id,
             shared=shared.id,
-            scopes=PostgresScopeResolver(
+            scopes=CollectionScopeResolver(
                 ActorResolver(
                     PostgresAccountRepository(database.sessions), organizations
                 ),

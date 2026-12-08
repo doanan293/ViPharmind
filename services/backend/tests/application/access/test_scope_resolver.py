@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import insert, text, update
 
+from pharma_agent.application.access.scope_resolver import CollectionScopeResolver
 from pharma_agent.application.access.service import ActorResolver
 from pharma_agent.domain.corpus.models import Collection, Visibility, collection_id_for
 from pharma_agent.domain.organizations.models import Organization
@@ -26,7 +27,6 @@ from pharma_agent.infra.persistence.postgres.tables import UserTable
 from pharma_agent.infra.persistence.postgres.transaction import (
     PostgresTransactionFactory,
 )
-from pharma_agent.infra.retrieval.scope_resolver import PostgresScopeResolver
 
 pytestmark = pytest.mark.integration
 
@@ -118,7 +118,7 @@ async def test_scope_is_what_the_user_may_see_narrowed_by_the_request(
     await add_collection(
         database, col("unpublished", owner_user_id=me), published=False
     )
-    resolver = PostgresScopeResolver(
+    resolver = CollectionScopeResolver(
         ActorResolver(PostgresAccountRepository(database.sessions), orgs),
         PostgresCollectionRepository(database.sessions),
     )

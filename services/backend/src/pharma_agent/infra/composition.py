@@ -11,13 +11,13 @@ from qdrant_client import AsyncQdrantClient
 from pharma_agent.application.chat.context import TurnDeps
 from pharma_agent.application.chat.graph import build_chat_graph
 from pharma_agent.application.chat.runner import ChatTurnRunner
-from pharma_agent.application.tracing import TurnTracer
 from pharma_agent.domain.agent.decisions import GuardThresholds
 from pharma_agent.domain.corpus.ports import Embedder
 from pharma_agent.domain.guardrail.service import GuardrailService
 from pharma_agent.domain.llm.decision import DecisionPort
 from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.domain.llm.port import LlmPort
+from pharma_agent.domain.observability.tracing import TurnTracer
 from pharma_agent.domain.retrieval.ports import CorpusReader, Reranker
 from pharma_agent.domain.retrieval.service import RetrievalConfig, RetrievalService
 from pharma_agent.domain.shared.clock import SystemClock

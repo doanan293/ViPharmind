@@ -4,11 +4,11 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from pharma_agent.application.errors import ApplicationError, InvalidInput
-from pharma_agent.application.tracing import ScoreSink
 from pharma_agent.domain.conversation.models import MessageRole
 from pharma_agent.domain.conversation.ports import ConversationRepository
 from pharma_agent.domain.feedback.models import Feedback, InvalidNote, Rating
 from pharma_agent.domain.feedback.ports import FeedbackRepository
+from pharma_agent.domain.observability.tracing import ScoreSink
 from pharma_agent.domain.shared.clock import Clock
 
 logger = logging.getLogger(__name__)

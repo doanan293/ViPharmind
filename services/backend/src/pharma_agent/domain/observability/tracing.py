@@ -2,9 +2,7 @@
 
 from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
-from typing import Protocol, override
-
-from langchain_core.callbacks import BaseCallbackHandler
+from typing import Any, Protocol, override
 
 from pharma_agent.domain.agent.run import AgentRun
 
@@ -13,8 +11,8 @@ class TraceHandle(Protocol):
     """The trace of one chat turn, open while the turn runs."""
 
     @property
-    def callbacks(self) -> Sequence[BaseCallbackHandler]:
-        """LangChain callbacks to attach to the graph run so node spans join the trace."""
+    def callbacks(self) -> Sequence[Any]:
+        """Callback objects the chat graph attaches to its run so node spans join the trace."""
         ...
 
     def finish(self, *, status: str, output: str) -> None:
@@ -45,7 +43,7 @@ class Tracing(TurnTracer, ScoreSink, Protocol):
 class _NullHandle(TraceHandle):
     @property
     @override
-    def callbacks(self) -> Sequence[BaseCallbackHandler]:
+    def callbacks(self) -> Sequence[Any]:
         """No callbacks: nothing is traced."""
         return ()
 

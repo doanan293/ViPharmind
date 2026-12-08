@@ -22,11 +22,15 @@ from pharma_agent.application.chat.context import (
 from pharma_agent.application.chat.graph import ChatGraph
 from pharma_agent.application.chat.state import ChatTurnState
 from pharma_agent.application.progress import EventType, ProgressEvent
-from pharma_agent.application.tracing import NullTracing, TraceHandle, TurnTracer
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.agent.prompts import fallback_text
 from pharma_agent.domain.agent.run import AgentRun, ErrorCode
 from pharma_agent.domain.conversation.models import Citation, ConversationContext
+from pharma_agent.domain.observability.tracing import (
+    NullTracing,
+    TraceHandle,
+    TurnTracer,
+)
 from pharma_agent.domain.retrieval.models import ReleaseScope
 
 logger = logging.getLogger(__name__)
