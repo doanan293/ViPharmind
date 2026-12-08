@@ -1,0 +1,88 @@
+# DevOps
+
+Compose files, Dockerfiles and deployment tooling. Part 1 keeps today's `pharma-agent …`
+commands; they are rewritten to the operations scripts when the CLI is removed.
+
+## Local stack
+
+See the root `README.md` for the day-to-day flow (data services in Docker, backend and
+frontend on the host) and for the whole stack in Docker.
+
+## Production runbook
+
+Architecture: frontend and backend on Vercel, data on Neon (Postgres) and Qdrant Cloud, models
+through OpenRouter, mail through Resend. Everything is on a free plan except OpenRouter, which
+needs credit.
+
+### Infrastructure facts
+
+- **Neon**: project in Singapore, database `neondb`, pooled DSN in the production env file.
+- **Qdrant Cloud**: free cluster `vipharmind` on AWS US Oregon (the Free plan has no Asia
+  region). A Free cluster pauses itself after a week without queries; the daily Vercel cron
+  calling `/api/v1/health` keeps it running.
+- **Vercel backend**: project `vipharmind-api` (FastAPI Function, region `sin1`, Large
+  Functions, GitHub-connected), deploys on every push to `main`. Cold start about 10 s, then
+  under 1 s. `PHARMA_API__TRUSTED_PROXY_HOPS=1` makes the real client IP survive both direct
+  calls and calls through the frontend.
+- **Vercel frontend**: project `vipharmind`, React Router preset, GitHub-connected. Env:
+  `API_INTERNAL_URL`, `PUBLIC_SITE_URL`, `THEME_COOKIE_SECRET`, `API_PROXY_SECRET`
+  (shared with the backend's `PHARMA_API__PROXY_SECRET`).
+- **Google sign-in**: OAuth client `ViPharmind`; redirect URIs
+  `https://vipharmind.vercel.app/auth/google/callback`, `…/auth/google/link-callback` and the
+  two matching `http://localhost:3000` URIs. To change client, edit
+  `PHARMA_AUTH__GOOGLE_CLIENT_ID` / `_SECRET` and run `uv run python devops/vercel/sync_env.py`.
+- **Resend**: sends from `onboarding@resend.dev`, which only reaches the Resend account's own
+  address. For other recipients verify `mail.<domain>` on Resend (SPF, DKIM, MX), set
+  `PHARMA_EMAIL__SENDER=no-reply@mail.<domain>`, run `sync_env.py`. `*.vercel.app` cannot be used.
+- **Maintenance cron**: Vercel calls `/api/v1/maintenance/daily` every day with
+  `Authorization: Bearer <CRON_SECRET>`; set `CRON_SECRET` (e.g. `openssl rand -hex 32`) as a
+  Production variable of `vipharmind-api` and redeploy, or the cron is rejected.
+- **OpenRouter**: the only paid service; every production answer calls it, so check the balance
+  regularly. Embedding model in production: `qwen/qwen3-embedding-8b` (4096 dimensions); a corpus
+  must be imported with the embedding model the backend uses.
+
+### Deploy the backend
+
+Vercel builds the backend on every push to `main`. It does not run migrations: run them from
+your machine before pushing a change that has one.
+
+```bash
+cd backend
+uv run pharma-agent --env-file .env.production migrate
+```
+
+Environment changes: edit `backend/.env.production`, then from the repo root run
+`uv run python devops/vercel/sync_env.py` (pushes every `PHARMA_*` to `vipharmind-api` and
+redeploys). Never `vercel deploy` from a machine: the CLI uploads `.env` files.
+
+### First data load (from your machine)
+
+The production database starts empty.
+
+```bash
+cd backend
+uv run pharma-agent --env-file .env.production corpus import ../pharma-lab/data/corpus/formulary --collection formulary --publish
+uv run pharma-agent --env-file .env.production check
+```
+
+The bundle carries its embeddings, so nothing is embedded again.
+
+### After a release
+
+- `curl https://vipharmind.vercel.app/api/v1/health` returns `"status": "ok"`.
+- Register by email, receive the code, ask one question, open citation `[1]`.
+- Grant yourself admin: `uv run pharma-agent --env-file .env.production superadmin grant <email>`.
+- Create a collection, add a document, publish: the job runs inside the publish request (up to
+  300 s) and ends at "Đã xuất bản bản 1.".
+- Settings → Sessions shows your real `ip_address`; the Vercel IP means `API_PROXY_SECRET` and
+  `PHARMA_API__PROXY_SECRET` differ, or `TRUSTED_PROXY_HOPS` needs measuring again.
+
+### When to scale
+
+| Component | First limit | Next step |
+| --- | --- | --- |
+| Vercel Hobby | non-commercial; 300 s functions, 4 h CPU a month | Vercel Pro |
+| Neon | 0.5 GB | Launch plan, 10 GB |
+| Qdrant Cloud | 1 GB, fills before Neon | paid cluster |
+| OpenRouter | prepaid credit | pay per token |
+| Resend Free | 3,000 mails a month, 100 a day | Pro plan |

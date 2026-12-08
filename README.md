@@ -158,7 +158,7 @@ Cloud, LLM, embedding và reranker qua OpenRouter, thư qua Resend. Trình duy�
 Vercel; route `/api/*` của frontend chuyển tiếp sang backend nên cookie là first-party. Cron Vercel
 gọi `/api/v1/health` mỗi ngày để Qdrant free không bị tạm dừng vì không hoạt động.
 
-- Các bước dựng lần đầu và đường scale: `docs/launch-checklist.md`.
+- Các bước dựng lần đầu và đường scale: `devops/README.md`.
 - Backend: Vercel build khi push `main` (`[tool.vercel]` trong `backend/pyproject.toml`,
   `backend/vercel.json`). Chạy migration trước bằng
   `uv run pharma-agent --env-file .env.production migrate` trong `backend/`. Đẩy lại biến môi
