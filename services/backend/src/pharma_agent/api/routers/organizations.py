@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, EmailStr, Field
 
-from pharma_agent.api.deps import (
+from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
     RequestLocale,

@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, EmailStr, Field
 
-from pharma_agent.api.deps import (
+from pharma_agent.api.dependencies import (
     ClientIp,
     ContainerDep,
     CurrentSessionToken,

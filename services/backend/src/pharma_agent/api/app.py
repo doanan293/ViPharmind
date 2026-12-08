@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from pharma_agent.api.composition.auth import build_auth, include_auth_routes
+from pharma_agent.api.composition.container import ContainerFactory, open_container
 from pharma_agent.api.csrf import install_csrf
-from pharma_agent.api.deps import (
+from pharma_agent.api.dependencies import (
     actor_dependency,
     session_factory,
     superadmin_dependency,
@@ -29,8 +31,6 @@ from pharma_agent.api.routers.invitations import build_invitations_router
 from pharma_agent.api.routers.jobs import build_jobs_router
 from pharma_agent.api.routers.maintenance import build_maintenance_router
 from pharma_agent.api.routers.organizations import build_organizations_router
-from pharma_agent.infra.auth.users import build_auth, include_auth_routes
-from pharma_agent.infra.container import ContainerFactory, open_container
 from pharma_agent.shared.settings import Settings
 
 

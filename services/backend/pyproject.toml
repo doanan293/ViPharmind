@@ -86,13 +86,13 @@ root_package = "pharma_agent"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "api > infrastructure > application > domain"
+name = "api > application | infra > domain > shared"
 type = "layers"
 layers = [
     "pharma_agent.api",
-    "pharma_agent.infra",
-    "pharma_agent.application",
+    "pharma_agent.application | pharma_agent.infra",
     "pharma_agent.domain",
+    "pharma_agent.shared",
 ]
 
 [[tool.importlinter.contracts]]
@@ -148,20 +148,6 @@ modules = [
     "pharma_agent.application.memory",
     "pharma_agent.application.organizations",
 ]
-
-[[tool.importlinter.contracts]]
-name = "api calls application, never domain"
-type = "forbidden"
-source_modules = ["pharma_agent.api"]
-forbidden_modules = ["pharma_agent.domain"]
-allow_indirect_imports = true
-
-[[tool.importlinter.contracts]]
-name = "routers reach infrastructure only through api.deps and api.app"
-type = "forbidden"
-source_modules = ["pharma_agent.api.routers"]
-forbidden_modules = ["pharma_agent.infra"]
-allow_indirect_imports = true
 
 [tool.vercel]
 # Vercel Functions import this FastAPI instance; `pharma-agent serve` stays the way to run

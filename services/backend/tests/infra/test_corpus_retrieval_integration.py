@@ -11,6 +11,14 @@ from typing import Literal
 import pytest
 from qdrant_client import AsyncQdrantClient
 
+from pharma_agent.api.composition.agent import (
+    RetrievalStack,
+    build_retrieval_service,
+)
+from pharma_agent.api.composition.corpus import (
+    CorpusServices,
+    open_corpus_services,
+)
 from pharma_agent.domain.corpus.bundle import (
     BlockKind,
     BlockRecord,
@@ -22,14 +30,6 @@ from pharma_agent.domain.corpus.chunking import chunk_document
 from pharma_agent.domain.corpus.models import collection_id_for, document_id_for
 from pharma_agent.domain.retrieval.models import Hit, Query, QueryOrigin
 from pharma_agent.domain.retrieval.ports import RetrievalError
-from pharma_agent.infra.composition import (
-    RetrievalStack,
-    build_retrieval_service,
-)
-from pharma_agent.infra.corpus_factory import (
-    CorpusServices,
-    open_corpus_services,
-)
 from pharma_agent.infra.persistence.postgres.database import Database
 from pharma_agent.shared.settings import Settings
 from tests.corpus_fixtures import (

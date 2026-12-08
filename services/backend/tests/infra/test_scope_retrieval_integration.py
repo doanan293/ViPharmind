@@ -13,6 +13,8 @@ import pytest
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy import insert, text
 
+from pharma_agent.api.composition.agent import build_retrieval_service
+from pharma_agent.api.composition.corpus import open_corpus_services
 from pharma_agent.application.access.scope_resolver import CollectionScopeResolver
 from pharma_agent.application.access.service import ActorResolver
 from pharma_agent.domain.access.models import Actor, Role
@@ -21,8 +23,6 @@ from pharma_agent.domain.corpus.models import Visibility
 from pharma_agent.domain.organizations.models import Membership, Organization
 from pharma_agent.domain.retrieval.models import Query, QueryOrigin
 from pharma_agent.domain.retrieval.service import RetrievalService
-from pharma_agent.infra.composition import build_retrieval_service
-from pharma_agent.infra.corpus_factory import open_corpus_services
 from pharma_agent.infra.persistence.postgres.account_repository import (
     PostgresAccountRepository,
 )

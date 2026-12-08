@@ -10,12 +10,12 @@ from dataclasses import dataclass
 
 from qdrant_client import AsyncQdrantClient
 
+from pharma_agent.api.composition.collections import build_collection_service
 from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.import_bundle import ImportKnowledgeBundle
 from pharma_agent.application.corpus.service import CorpusService
 from pharma_agent.domain.corpus.ports import Embedder, VectorIndex
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infra.collections_factory import build_collection_service
 from pharma_agent.infra.openai_client import build_async_openai
 from pharma_agent.infra.persistence.postgres.corpus_repository import (
     PostgresCorpusRepository,

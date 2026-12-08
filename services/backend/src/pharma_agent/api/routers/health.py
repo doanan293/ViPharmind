@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from pharma_agent.api.deps import ContainerDep
+from pharma_agent.api.dependencies import ContainerDep
 from pharma_agent.api.problems import PROBLEM_MEDIA_TYPE, PROBLEM_SCHEMA_REF
 from pharma_agent.api.schemas import HealthResponse
 

@@ -2,11 +2,11 @@
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from pharma_agent.api.composition.notifications import build_email_sender
 from pharma_agent.application.account.service import AccountPolicy, AccountService
 from pharma_agent.domain.account.ports import EmailSender, SmsSender
 from pharma_agent.domain.shared.clock import Clock
 from pharma_agent.infra.auth.passwords import FastapiUsersPasswordHasher
-from pharma_agent.infra.notifications.factory import build_email_sender
 from pharma_agent.infra.notifications.sms import LogSmsSender
 from pharma_agent.infra.persistence.postgres.account_repository import (
     PostgresAccountRepository,

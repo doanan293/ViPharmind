@@ -13,8 +13,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette_csrf import CSRFMiddleware
 
+from pharma_agent.api.composition.auth import SESSION_COOKIE_NAME
 from pharma_agent.api.problems import problem_response
-from pharma_agent.infra.auth.users import SESSION_COOKIE_NAME
 from pharma_agent.shared.settings import AuthSettings
 
 CSRF_COOKIE_NAME: Final = "csrftoken"

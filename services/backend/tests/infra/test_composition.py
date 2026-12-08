@@ -7,15 +7,15 @@ from langchain_openai import ChatOpenAI
 from langfuse import get_client
 from openai.resources.embeddings import AsyncEmbeddings
 
-from pharma_agent.application.chat.context import PipelineOptions
-from pharma_agent.application.chat.runner import ChatTurnRunner
-from pharma_agent.domain.agent.decisions import GuardThresholds
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.infra.composition import (
+from pharma_agent.api.composition.agent import (
     build_application,
     build_retrieval_service,
     guard_thresholds,
 )
+from pharma_agent.application.chat.context import PipelineOptions
+from pharma_agent.application.chat.runner import ChatTurnRunner
+from pharma_agent.domain.agent.decisions import GuardThresholds
+from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.infra.llm.openai_adapter import OpenAiLlmAdapter
 from pharma_agent.infra.llm.systemone_adapter import SystemOneAdapter
 from pharma_agent.infra.observability.langfuse_retrieval import (

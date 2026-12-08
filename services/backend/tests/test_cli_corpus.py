@@ -10,8 +10,8 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from pharma_agent import cli
+from pharma_agent.api.composition.corpus import CorpusServices
 from pharma_agent.domain.corpus.models import build_snapshot
-from pharma_agent.infra.corpus_factory import CorpusServices
 from pharma_agent.shared.settings import Settings
 from tests.collection_fakes import build_collection_service
 from tests.corpus_fixtures import (

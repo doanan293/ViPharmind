@@ -36,3 +36,21 @@ def test_every_application_feature_is_in_the_independence_contract() -> None:
     assert features
     modules = _contract_modules("application features are independent", "modules")
     assert sorted(modules) == features
+
+
+def test_layers_contract_matches_the_template() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    contracts = config["tool"]["importlinter"]["contracts"]
+    layers = next(c for c in contracts if c["type"] == "layers")
+    assert layers["layers"] == [
+        "pharma_agent.api",
+        "pharma_agent.application | pharma_agent.infra",
+        "pharma_agent.domain",
+        "pharma_agent.shared",
+    ]
+
+
+def test_no_contract_ignores_imports() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    contracts = config["tool"]["importlinter"]["contracts"]
+    assert not [c["name"] for c in contracts if "ignore_imports" in c]

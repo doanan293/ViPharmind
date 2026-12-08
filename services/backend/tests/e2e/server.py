@@ -33,13 +33,13 @@ from qdrant_client import AsyncQdrantClient
 from sqlalchemy.engine import make_url
 
 from pharma_agent.api.app import create_app
-from pharma_agent.infra.auth.superadmin import set_superadmin
-from pharma_agent.infra.container import (
+from pharma_agent.api.composition.container import (
     Container,
     ContainerFactory,
     open_container,
 )
-from pharma_agent.infra.corpus_factory import open_corpus_services
+from pharma_agent.api.composition.corpus import open_corpus_services
+from pharma_agent.infra.auth.superadmin import set_superadmin
 from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.persistence.postgres.alembic_config import (
     alembic_config,

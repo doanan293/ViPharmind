@@ -2,8 +2,8 @@
 
 import pytest
 
-from pharma_agent.infra.composition import build_application
-from pharma_agent.infra.container import open_container
+from pharma_agent.api.composition.agent import build_application
+from pharma_agent.api.composition.container import open_container
 from pharma_agent.shared.settings import Settings
 from tests.fakes import FakeChatModel, FakeEmbedder, FakeLlm
 

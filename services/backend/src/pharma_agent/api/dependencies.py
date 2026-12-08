@@ -6,6 +6,14 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from pharma_agent.api.composition.auth import (
+    SESSION_COOKIE_NAME,
+    Auth,
+    SessionLogin,
+)
+from pharma_agent.api.composition.container import Container
+from pharma_agent.api.composition.maintenance import Maintenance, MaintenanceReport
+from pharma_agent.api.composition.organizations import OrganizationServices
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.account.messages import (
     Locale,
@@ -23,14 +31,6 @@ from pharma_agent.application.errors import (
 )
 from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.infra.auth.client_ip import request_client_ip
-from pharma_agent.infra.auth.users import (
-    SESSION_COOKIE_NAME,
-    Auth,
-    SessionLogin,
-)
-from pharma_agent.infra.container import Container
-from pharma_agent.infra.maintenance import Maintenance, MaintenanceReport
-from pharma_agent.infra.organizations_factory import OrganizationServices
 from pharma_agent.infra.persistence.postgres.tables import UserTable
 
 UserIdDependency = Callable[..., Awaitable[str]]

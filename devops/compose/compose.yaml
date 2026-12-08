@@ -82,7 +82,7 @@ services:
 
   backend:
     <<: *backend
-    command: ["pharma-agent", "serve"]
+    command: ["python", "-m", "pharma_agent.main"]
     restart: unless-stopped
     depends_on:
       backend-migrate:

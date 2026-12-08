@@ -1,6 +1,6 @@
 import pytest
 
-from pharma_agent.infra.container import CORPUS_NOT_READY, open_container
+from pharma_agent.api.composition.container import CORPUS_NOT_READY, open_container
 from pharma_agent.shared.settings import Settings
 
 pytestmark = pytest.mark.integration

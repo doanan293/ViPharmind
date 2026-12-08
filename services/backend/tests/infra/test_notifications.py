@@ -3,12 +3,12 @@ import pytest
 import respx
 from pydantic import SecretStr
 
+from pharma_agent.api.composition.notifications import build_email_sender
 from pharma_agent.domain.account.ports import DeliveryError
 from pharma_agent.infra.notifications.email import (
     LogEmailSender,
     ResendEmailSender,
 )
-from pharma_agent.infra.notifications.factory import build_email_sender
 from pharma_agent.infra.notifications.sms import LogSmsSender
 from pharma_agent.shared.settings import EmailSettings
 

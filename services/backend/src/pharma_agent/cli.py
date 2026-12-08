@@ -12,6 +12,14 @@ from typing import Annotated, Any
 
 import typer
 
+from pharma_agent.api.composition.agent import (
+    build_application,
+    build_retrieval_service,
+)
+from pharma_agent.api.composition.corpus import (
+    CorpusServices,
+    open_corpus_services,
+)
 from pharma_agent.application.corpus.import_bundle import ImportReport
 from pharma_agent.application.progress import EventType, ProgressEvent
 from pharma_agent.domain.corpus.bundle import BundleValidationError
@@ -24,17 +32,9 @@ from pharma_agent.infra.auth.superadmin import (
     list_superadmins,
     set_superadmin,
 )
-from pharma_agent.infra.composition import (
-    build_application,
-    build_retrieval_service,
-)
 from pharma_agent.infra.corpus.bundle_files import (
     read_bundle,
     read_bundle_embeddings,
-)
-from pharma_agent.infra.corpus_factory import (
-    CorpusServices,
-    open_corpus_services,
 )
 from pharma_agent.shared.settings import Settings
 

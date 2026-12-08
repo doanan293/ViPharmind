@@ -11,7 +11,8 @@ from pharma_agent.domain.corpus.chunking import (
     TARGET_CHUNK_CHARS,
     chunk_document,
 )
-from pharma_agent.infra.composition import (
+
+from pharma_lab.runtime.agent_wiring import (
     RetrievalStack,
     build_retrieval_service,
 )
@@ -21,7 +22,6 @@ PUBLIC_MODULES = (
     "pharma_agent.domain.corpus.identity",
     "pharma_agent.domain.corpus.chunking",
     "pharma_agent.domain.corpus.enrichment",
-    "pharma_agent.infra.composition",
     "pharma_agent.infra.corpus.bundle_files",
     # The E2E harness runs the chat graph in-process.
     "pharma_agent.application.chat.context",

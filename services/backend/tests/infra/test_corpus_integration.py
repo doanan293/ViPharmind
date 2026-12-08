@@ -6,6 +6,7 @@ import pytest
 from qdrant_client import AsyncQdrantClient, models
 from sqlalchemy import text
 
+from pharma_agent.api.composition.corpus import open_corpus_services
 from pharma_agent.application.corpus.import_bundle import (
     ImportKnowledgeBundle,
     ImportOutcome,
@@ -14,7 +15,6 @@ from pharma_agent.application.corpus.service import CorpusService
 from pharma_agent.domain.corpus.bundle import KnowledgeBundle
 from pharma_agent.domain.corpus.models import ReleaseStatus, build_snapshot
 from pharma_agent.domain.corpus.ports import VectorIndex
-from pharma_agent.infra.corpus_factory import open_corpus_services
 from pharma_agent.infra.persistence.postgres.corpus_repository import (
     PostgresCorpusRepository,
 )

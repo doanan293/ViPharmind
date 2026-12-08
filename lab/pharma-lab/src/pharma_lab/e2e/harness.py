@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from pharma_agent.infra.composition import build_application
 from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import sha256_file, write_json
@@ -41,6 +40,7 @@ from pharma_lab.e2e.run_identity import (
     open_run,
 )
 from pharma_lab.evaluation.backend_retrieval import current_release_id
+from pharma_lab.runtime.agent_wiring import build_application
 
 NO_RELEASE = "none"
 

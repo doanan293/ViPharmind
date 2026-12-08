@@ -36,4 +36,4 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1
 USER 10001:10001
 EXPOSE 8000
-CMD ["pharma-agent", "serve"]
+CMD ["python", "-m", "pharma_agent.main"]

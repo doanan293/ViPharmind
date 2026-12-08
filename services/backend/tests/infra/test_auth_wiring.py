@@ -7,7 +7,7 @@ from fastapi_users.authentication import CookieTransport
 from pydantic import SecretStr
 from starlette.routing import NoMatchFound
 
-from pharma_agent.infra.auth.users import build_auth, include_auth_routes
+from pharma_agent.api.composition.auth import build_auth, include_auth_routes
 from pharma_agent.shared.settings import AuthSettings
 from tests.api.asgi import running
 

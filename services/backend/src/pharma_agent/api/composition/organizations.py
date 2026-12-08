@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from pharma_agent.api.composition.notifications import build_email_sender
 from pharma_agent.application.access.service import ActorResolver
 from pharma_agent.application.admin.service import AdminService
 from pharma_agent.application.audit.service import AuditService
@@ -14,7 +15,6 @@ from pharma_agent.application.organizations.invitations import (
 from pharma_agent.application.organizations.service import OrganizationService
 from pharma_agent.domain.account.ports import EmailSender
 from pharma_agent.domain.shared.clock import Clock
-from pharma_agent.infra.notifications.factory import build_email_sender
 from pharma_agent.infra.persistence.postgres.account_repository import (
     PostgresAccountAdmin,
     PostgresAccountRepository,

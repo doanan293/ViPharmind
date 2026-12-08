@@ -1,6 +1,6 @@
 import pytest
 
-from pharma_agent.infra.account_factory import account_policy
+from pharma_agent.api.composition.accounts import account_policy
 from pharma_agent.shared.settings import Settings
 
 OTP_SECRET = "o" * 32

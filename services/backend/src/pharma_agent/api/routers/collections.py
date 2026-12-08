@@ -6,7 +6,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 
-from pharma_agent.api.deps import ActorDependency, ContainerDep, require_collections
+from pharma_agent.api.dependencies import (
+    ActorDependency,
+    ContainerDep,
+    require_collections,
+)
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.corpus.collections import (

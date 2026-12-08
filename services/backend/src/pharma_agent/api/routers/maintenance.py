@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from pharma_agent.api.deps import (
+from pharma_agent.api.dependencies import (
     ContainerDep,
     CronCaller,
     MaintenanceReport,

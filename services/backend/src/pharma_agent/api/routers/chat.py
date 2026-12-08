@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from pharma_agent.api.deps import ContainerDep, UserIdDependency, require_chat
+from pharma_agent.api.dependencies import ContainerDep, UserIdDependency, require_chat
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import ChatRequest
 from pharma_agent.api.ui_stream import (

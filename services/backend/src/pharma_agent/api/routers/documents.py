@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 
-from pharma_agent.api.deps import ActorDependency, ContainerDep, require_content
+from pharma_agent.api.dependencies import ActorDependency, ContainerDep, require_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.corpus.content import (

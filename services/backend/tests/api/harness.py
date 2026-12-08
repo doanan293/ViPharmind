@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI
 
 from pharma_agent.api.app import create_app
+from pharma_agent.api.composition.container import Container
 from pharma_agent.application.chat.graph import build_chat_graph
 from pharma_agent.application.chat.runner import ChatTurnRunner
 from pharma_agent.application.chat.service import ChatService, MemoryPolicy
@@ -19,7 +20,6 @@ from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.application.memory.summarize import SummarizeConversation
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infra.container import Container
 from pharma_agent.infra.persistence.postgres.tables import UserTable
 from pharma_agent.shared.settings import Settings
 from tests.api.asgi import running

@@ -2,7 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 
-from pharma_agent.api.deps import ContainerDep, UserIdDependency, require_feedback
+from pharma_agent.api.dependencies import (
+    ContainerDep,
+    UserIdDependency,
+    require_feedback,
+)
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import MESSAGE_ID_PATTERN, FeedbackRequest
 from pharma_agent.application.feedback.service import FeedbackView

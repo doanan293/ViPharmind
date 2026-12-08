@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 
-from pharma_agent.api.deps import ContainerDep, UserIdDependency
+from pharma_agent.api.dependencies import ContainerDep, UserIdDependency
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import MESSAGE_ID_PATTERN
 from pharma_agent.application.conversation.citations import CitationDetail

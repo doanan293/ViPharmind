@@ -4,7 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Response, status
 
-from pharma_agent.api.deps import ActorDependency, ContainerDep, require_organizations
+from pharma_agent.api.dependencies import (
+    ActorDependency,
+    ContainerDep,
+    require_organizations,
+)
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.organizations.invitations import InvitationPreview

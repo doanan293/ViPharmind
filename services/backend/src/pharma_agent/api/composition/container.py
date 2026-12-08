@@ -12,6 +12,18 @@ from dataclasses import dataclass, field
 from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from pharma_agent.api.composition.accounts import build_account_service
+from pharma_agent.api.composition.agent import Application, build_application
+from pharma_agent.api.composition.collections import (
+    build_collection_service,
+    build_content_service,
+)
+from pharma_agent.api.composition.maintenance import Maintenance
+from pharma_agent.api.composition.organizations import (
+    OrganizationServices,
+    build_organization_services,
+)
+from pharma_agent.api.composition.publishing import Publishing, build_publishing
 from pharma_agent.application.access.scope_resolver import CollectionScopeResolver
 from pharma_agent.application.account.service import AccountService
 from pharma_agent.application.chat.service import ChatService, MemoryPolicy
@@ -26,19 +38,8 @@ from pharma_agent.domain.llm.port import LlmPort
 from pharma_agent.domain.observability.tracing import NullTracing, Tracing
 from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infra.account_factory import build_account_service
-from pharma_agent.infra.collections_factory import (
-    build_collection_service,
-    build_content_service,
-)
-from pharma_agent.infra.composition import Application, build_application
-from pharma_agent.infra.maintenance import Maintenance
 from pharma_agent.infra.observability.langfuse_tracing import LangfuseTracing
 from pharma_agent.infra.openai_client import build_async_openai
-from pharma_agent.infra.organizations_factory import (
-    OrganizationServices,
-    build_organization_services,
-)
 from pharma_agent.infra.persistence.postgres.citation_reader import (
     PostgresCitationReader,
 )
@@ -52,7 +53,6 @@ from pharma_agent.infra.persistence.postgres.database import Database
 from pharma_agent.infra.persistence.postgres.feedback_repository import (
     PostgresFeedbackRepository,
 )
-from pharma_agent.infra.publishing_factory import Publishing, build_publishing
 from pharma_agent.infra.retrieval.qdrant_adapter import OpenAiEmbedder
 from pharma_agent.infra.retrieval.qdrant_index import QdrantVectorIndex
 from pharma_agent.shared.settings import Settings

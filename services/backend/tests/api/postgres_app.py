@@ -9,22 +9,22 @@ import httpx
 from sqlalchemy import text
 
 from pharma_agent.api.app import create_app
-from pharma_agent.application.conversation.service import ConversationService
-from pharma_agent.domain.corpus.ports import VectorIndex
-from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infra.account_factory import build_account_service
-from pharma_agent.infra.collections_factory import (
+from pharma_agent.api.composition.accounts import build_account_service
+from pharma_agent.api.composition.collections import (
     build_collection_service,
     build_content_service,
 )
-from pharma_agent.infra.container import Container
-from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
-from pharma_agent.infra.maintenance import Maintenance
-from pharma_agent.infra.organizations_factory import (
+from pharma_agent.api.composition.container import Container
+from pharma_agent.api.composition.maintenance import Maintenance
+from pharma_agent.api.composition.organizations import (
     build_organization_services,
 )
+from pharma_agent.api.composition.publishing import Publishing, build_publishing
+from pharma_agent.application.conversation.service import ConversationService
+from pharma_agent.domain.corpus.ports import VectorIndex
+from pharma_agent.domain.shared.clock import SystemClock
+from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.persistence.postgres.database import Database
-from pharma_agent.infra.publishing_factory import Publishing, build_publishing
 from pharma_agent.shared.settings import Settings
 from tests.account_fakes import RecordingEmailSender, RecordingSmsSender
 from tests.api.asgi import running
