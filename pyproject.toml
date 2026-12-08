@@ -1,7 +1,7 @@
 # uv workspace for every Python project in this repository: one uv.lock and one .venv at the
 # root. Run `uv sync` only here; inside a project use `uv run`, which never removes packages.
 [tool.uv.workspace]
-members = ["backend", "pharma-lab"]
+members = ["services/backend", "lab/pharma-lab"]
 
 [tool.uv]
 # Local runs, the backend image and the uv-lock pre-commit hook pin uv 0.12.13; Vercel's

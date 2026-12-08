@@ -1,6 +1,6 @@
 # Shared hooks for every project in this repo (pharma-lab, backend, frontend, report).
 # Install once from the repo root: `uv run pre-commit install`.
-# Frontend hooks need `npm ci` in frontend/ first.
+# Frontend hooks need `npm ci` in services/frontend/ first.
 exclude: '.*(data/|\.venv/|ai-models/|\.agents/|node_modules/)'
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -8,9 +8,9 @@ repos:
     hooks:
       # SSE contract fixtures are byte-exact wire recordings: every frame ends with a blank line.
       - id: trailing-whitespace
-        exclude: ^backend/tests/contract/fixtures/.*\.sse$
+        exclude: ^services/backend/tests/contract/fixtures/.*\.sse$
       - id: end-of-file-fixer
-        exclude: ^backend/tests/contract/fixtures/.*\.sse$
+        exclude: ^services/backend/tests/contract/fixtures/.*\.sse$
       - id: check-yaml
       - id: check-toml
       - id: debug-statements
@@ -29,30 +29,30 @@ repos:
     hooks:
       - id: pyrefly-pharma-lab
         name: pyrefly check (pharma-lab)
-        entry: uv run --directory pharma-lab pyrefly check --min-severity warn
+        entry: uv run --directory lab/pharma-lab pyrefly check --min-severity warn
         language: system
-        files: ^pharma-lab/.*\.(py|pyi|toml)$
+        files: ^lab/pharma-lab/.*\.(py|pyi|toml)$
         pass_filenames: false
         require_serial: true
       - id: lint-imports-pharma-lab
         name: lint-imports (pharma-lab)
-        entry: uv run --directory pharma-lab lint-imports
+        entry: uv run --directory lab/pharma-lab lint-imports
         language: system
-        files: ^pharma-lab/.*\.(py|toml)$
+        files: ^lab/pharma-lab/.*\.(py|toml)$
         pass_filenames: false
         require_serial: true
       - id: pyrefly-backend
         name: pyrefly check (backend)
-        entry: uv run --directory backend pyrefly check --min-severity warn
+        entry: uv run --directory services/backend pyrefly check --min-severity warn
         language: system
-        files: ^backend/.*\.(py|pyi|toml)$
+        files: ^services/backend/.*\.(py|pyi|toml)$
         pass_filenames: false
         require_serial: true
       - id: lint-imports-backend
         name: lint-imports (backend)
-        entry: uv run --directory backend lint-imports
+        entry: uv run --directory services/backend lint-imports
         language: system
-        files: ^backend/.*\.(py|toml)$
+        files: ^services/backend/.*\.(py|toml)$
         pass_filenames: false
         require_serial: true
 
@@ -60,32 +60,32 @@ repos:
     hooks:
       - id: frontend-lint
         name: biome lint (frontend)
-        entry: npm --prefix frontend run lint
+        entry: npm --prefix services/frontend run lint
         language: system
-        files: ^frontend/.*\.(ts|tsx|js|mjs|json)$
+        files: ^services/frontend/.*\.(ts|tsx|js|mjs|json)$
         pass_filenames: false
         require_serial: true
       - id: frontend-format
         name: biome format (frontend)
-        entry: npm --prefix frontend run format
+        entry: npm --prefix services/frontend run format
         language: system
-        files: ^frontend/
+        files: ^services/frontend/
         pass_filenames: false
         require_serial: true
       - id: frontend-typecheck
         name: typecheck (frontend)
-        entry: npm --prefix frontend run typecheck
+        entry: npm --prefix services/frontend run typecheck
         language: system
-        files: ^frontend/.*\.(ts|tsx|json)$
+        files: ^services/frontend/.*\.(ts|tsx|json)$
         pass_filenames: false
         require_serial: true
       - id: frontend-api-drift
         name: orval output matches openapi.json (frontend)
         # In a linked worktree git hands hooks GIT_DIR; without GIT_WORK_TREE the git calls inside
-        # `npm --prefix frontend` would take frontend/ for the work tree and see every file changed.
-        entry: bash -c 'export GIT_WORK_TREE="$PWD"; npm --prefix frontend run api:check'
+        # `npm --prefix services/frontend` would take services/frontend/ for the work tree and see every file changed.
+        entry: bash -c 'export GIT_WORK_TREE="$PWD"; npm --prefix services/frontend run api:check'
         language: system
-        files: ^frontend/(openapi\.json|orval\.config\.ts|app/api/gen/)
+        files: ^services/frontend/(openapi\.json|orval\.config\.ts|app/api/gen/)
         pass_filenames: false
         require_serial: true
 
@@ -110,4 +110,4 @@ repos:
     hooks:
       # One lock for the whole workspace, so a change to any member's pyproject.toml relocks it.
       - id: uv-lock
-        files: ^(uv\.lock|pyproject\.toml|(backend|pharma-lab)/pyproject\.toml)$
+        files: ^(uv\.lock|pyproject\.toml|(services/backend|lab/pharma-lab)/pyproject\.toml)$

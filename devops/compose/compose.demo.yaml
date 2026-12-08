@@ -1,7 +1,7 @@
 # Local demo stack: the overrides that make devops/compose/compose.yaml + devops/compose/compose.llm-proxy.yaml +
-# devops/compose/compose.local-models.yaml a self-contained demo. Started by pharma-lab/demo/demo_stack.sh under the
+# devops/compose/compose.local-models.yaml a self-contained demo. Started by lab/pharma-lab/demo/demo_stack.sh under the
 # compose project `vipharmind-demo`, so its volumes never touch the `vipharmind_*` volumes.
-# Overridable: PHARMA_DATA_DIR (pharma-lab/data with the corpus bundle and its precomputed
+# Overridable: PHARMA_DATA_DIR (lab/pharma-lab/data with the corpus bundle and its precomputed
 # vectors, read only).
 
 services:
@@ -15,7 +15,7 @@ services:
       # The demo signs in with a wrong password on purpose, many runs an hour from one address.
       PHARMA_AUTH__LOGIN_FAILURES_PER_WINDOW: "1000"
     volumes:
-      - "${PHARMA_DATA_DIR:-./pharma-lab/data}/corpus:/data/corpus:ro"
+      - "${PHARMA_DATA_DIR:-./lab/pharma-lab/data}/corpus:/data/corpus:ro"
 
 volumes:
   # The Gemini login: create the volume and log in once (README, "Demo local một lệnh").

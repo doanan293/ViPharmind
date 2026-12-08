@@ -47,11 +47,11 @@ Vercel builds the backend on every push to `main`. It does not run migrations: r
 your machine before pushing a change that has one.
 
 ```bash
-cd backend
+cd services/backend
 uv run pharma-agent --env-file .env.production migrate
 ```
 
-Environment changes: edit `backend/.env.production`, then from the repo root run
+Environment changes: edit `services/backend/.env.production`, then from the repo root run
 `uv run python devops/vercel/sync_env.py` (pushes every `PHARMA_*` to `vipharmind-api` and
 redeploys). Never `vercel deploy` from a machine: the CLI uploads `.env` files.
 
@@ -60,8 +60,8 @@ redeploys). Never `vercel deploy` from a machine: the CLI uploads `.env` files.
 The production database starts empty.
 
 ```bash
-cd backend
-uv run pharma-agent --env-file .env.production corpus import ../pharma-lab/data/corpus/formulary --collection formulary --publish
+cd services/backend
+uv run pharma-agent --env-file .env.production corpus import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
 uv run pharma-agent --env-file .env.production check
 ```
 

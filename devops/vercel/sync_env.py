@@ -1,6 +1,6 @@
 """Push the backend's production settings to the Vercel project and redeploy it.
 
-Every PHARMA_* variable in backend/.env.production, and its CRON_SECRET (the name Vercel
+Every PHARMA_* variable in services/backend/.env.production, and its CRON_SECRET (the name Vercel
 Cron reads), becomes an encrypted Production environment variable of the `vipharmind-api`
 project, plus the settings below that only apply to Vercel. Needs a logged-in Vercel CLI (`vercel login`).
 
@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = ROOT / "backend" / ".env.production"
+ENV_FILE = ROOT / "services" / "backend" / ".env.production"
 # The CLI selects a project by id, not by name, through VERCEL_PROJECT_ID.
 PROJECT_ID = "prj_SskPeExKM3zehi0Vr3f4Lt1TKjW4"  # vipharmind-api
 PRODUCTION_URL = "https://vipharmind-api.vercel.app"
@@ -42,7 +42,7 @@ def read_env(path: Path) -> dict[str, str]:
 
 
 def linked_team() -> str | None:
-    link = ROOT / "frontend" / ".vercel" / "project.json"
+    link = ROOT / "services" / "frontend" / ".vercel" / "project.json"
     return json.loads(link.read_text())["orgId"] if link.exists() else None
 
 
@@ -61,7 +61,7 @@ def main() -> None:
     parser.add_argument(
         "--team",
         default=os.environ.get("VERCEL_ORG_ID") or linked_team(),
-        help="Vercel team id; defaults to the one frontend/ is linked to",
+        help="Vercel team id; defaults to the one services/frontend/ is linked to",
     )
     parser.add_argument("--no-redeploy", action="store_true")
     args = parser.parse_args()

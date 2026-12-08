@@ -15,14 +15,14 @@ WORKDIR /src
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    --mount=type=bind,source=backend/pyproject.toml,target=backend/pyproject.toml \
-    --mount=type=bind,source=pharma-lab/pyproject.toml,target=pharma-lab/pyproject.toml \
+    --mount=type=bind,source=services/backend/pyproject.toml,target=services/backend/pyproject.toml \
+    --mount=type=bind,source=lab/pharma-lab/pyproject.toml,target=lab/pharma-lab/pyproject.toml \
     uv sync --locked --no-dev --package pharma-agent --no-install-workspace
 
 COPY pyproject.toml uv.lock ./
-COPY pharma-lab/pyproject.toml pharma-lab/
-COPY backend/pyproject.toml backend/README.md backend/
-COPY backend/src backend/src
+COPY lab/pharma-lab/pyproject.toml lab/pharma-lab/
+COPY services/backend/pyproject.toml services/backend/README.md services/backend/
+COPY services/backend/src services/backend/src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package pharma-agent --no-editable
 

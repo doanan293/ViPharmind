@@ -2,8 +2,8 @@
 *
 !pyproject.toml
 !uv.lock
-!pharma-lab/pyproject.toml
-!backend/pyproject.toml
-!backend/README.md
-!backend/src
+!lab/pharma-lab/pyproject.toml
+!services/backend/pyproject.toml
+!services/backend/README.md
+!services/backend/src
 **/__pycache__

@@ -2637,7 +2637,7 @@ wheels = [
 [[package]]
 name = "pharma-agent"
 version = "0.1.0"
-source = { editable = "backend" }
+source = { editable = "services/backend" }
 dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
@@ -2702,7 +2702,7 @@ dev = [
 [[package]]
 name = "pharma-lab"
 version = "0.4.0"
-source = { editable = "pharma-lab" }
+source = { editable = "lab/pharma-lab" }
 dependencies = [
     { name = "pharma-agent" },
 ]
@@ -2722,7 +2722,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pharma-agent", editable = "backend" }]
+requires-dist = [{ name = "pharma-agent", editable = "services/backend" }]
 
 [package.metadata.requires-dev]
 dev = [

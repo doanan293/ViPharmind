@@ -17,7 +17,7 @@ permissions:
 
 env:
   UV_VERSION: "0.12.13" # matches the uv-lock hook and devops/docker/backend.Dockerfile
-  NODE_VERSION: "24.15.0" # frontend/package.json engines floor
+  NODE_VERSION: "24.15.0" # services/frontend/package.json engines floor
 
 jobs:
   changes:
@@ -39,19 +39,19 @@ jobs:
               - .github/workflows/ci.yml
             python:
               - *workflow
-              - backend/**
-              - pharma-lab/**
+              - services/backend/**
+              - lab/pharma-lab/**
               - pyproject.toml
               - uv.lock
               - ruff.toml
               - .python-version
-              # pharma-lab's data-policy test greps frontend/app.
-              - frontend/app/**
+              # pharma-lab's data-policy test greps services/frontend/app.
+              - services/frontend/app/**
             frontend:
               - *workflow
-              - frontend/**
+              - services/frontend/**
               # The UI stream contract test reads the backend's recorded SSE fixtures.
-              - backend/tests/contract/fixtures/**
+              - services/backend/tests/contract/fixtures/**
             docker:
               - *workflow
               - devops/docker/**
@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [backend, pharma-lab]
+        project: [services/backend, lab/pharma-lab]
     defaults:
       run:
         working-directory: ${{ matrix.project }}
@@ -74,7 +74,7 @@ jobs:
       # (Android, Haskell...) and the walk takes longer than the job. Rename them out of the
       # way (same filesystem, instant); this job uses only uv and the system Python.
       - name: Shrink /usr/local for the CUDA library scan
-        if: matrix.project == 'pharma-lab'
+        if: matrix.project == 'lab/pharma-lab'
         run: |
           sudo mkdir -p /opt/runner-usr-local
           for entry in /usr/local/* /usr/local/.[!.]*; do
@@ -114,14 +114,14 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: frontend
+        working-directory: services/frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: services/frontend/package-lock.json
       - run: npm ci
       - name: lint (biome)
         run: npm run lint
@@ -143,14 +143,14 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: frontend
+        working-directory: services/frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: services/frontend/package-lock.json
       - run: npm ci
       - name: Install Chromium headless shell
         run: npx playwright install --with-deps --only-shell chromium
