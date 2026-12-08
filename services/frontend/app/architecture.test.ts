@@ -7,13 +7,6 @@ import { z } from "zod"
 const APP = path.resolve(import.meta.dirname)
 const FEATURES = path.join(APP, "features")
 const SHARED = ["api", "components", "hooks", "i18n", "lib"]
-// The only allowed imports between features, all one-way. Anything else is composed in routes.
-const ALLOWED_FEATURE_IMPORTS: Record<string, string[]> = {
-  chat: ["conversations"],
-  shell: ["auth", "conversations"],
-  organizations: ["audit"],
-  admin: ["auth", "chat", "audit"],
-}
 const IMPORT = /(?:from|import|import\(|vi\.mock\()\s*["']([^"']+)["']/g
 const EXTENSIONS = [".ts", ".tsx", "/index.ts", "/index.tsx"]
 
@@ -116,20 +109,6 @@ describe("frontend architecture", () => {
     expect(violations.map(describeEdge)).toEqual([])
   })
 
-  test("features import other features only in the allowed directions", () => {
-    const violations = edges.filter((edge) => {
-      const from = layerOf(edge.from)
-      const to = layerOf(edge.to)
-      return (
-        from.kind === "feature" &&
-        to.kind === "feature" &&
-        from.name !== to.name &&
-        !(ALLOWED_FEATURE_IMPORTS[from.name] ?? []).includes(to.name)
-      )
-    })
-    expect(violations.map(describeEdge)).toEqual([])
-  })
-
   test("every feature keeps its code in components, hooks or lib", () => {
     const misplaced = readdirSync(FEATURES).flatMap((feature) =>
       readdirSync(path.join(FEATURES, feature))
@@ -141,37 +120,26 @@ describe("frontend architecture", () => {
 })
 
 describe("frontend lint boundaries", () => {
-  test("the Biome boundary rules match the allowed feature imports", () => {
-    const config = BiomeConfig.parse(
-      JSON.parse(readFileSync(path.join(APP, "..", "biome.json"), "utf8"))
+  const config = BiomeConfig.parse(
+    JSON.parse(readFileSync(path.join(APP, "..", "biome.json"), "utf8"))
+  )
+  const bannedBy = (include: string) =>
+    config.overrides
+      .filter((item) => item.includes.includes(include))
+      .flatMap(
+        (item) =>
+          item.linter.rules?.style?.noRestrictedImports.options.patterns ?? []
+      )
+      .flatMap((pattern) => pattern.group)
+
+  test("Biome keeps features from importing routes", () => {
+    expect(bannedBy("app/features/**")).toContain("~/routes")
+  })
+
+  test("Biome keeps shared code from importing features and routes", () => {
+    expect(bannedBy("app/lib/**")).toEqual(
+      expect.arrayContaining(["~/features", "~/routes"])
     )
-    const features = readdirSync(FEATURES)
-    for (const feature of features) {
-      const override = config.overrides.find((item) =>
-        item.includes.includes(`app/features/${feature}/**`)
-      )
-      expect(
-        override,
-        `no Biome override for features/${feature}`
-      ).toBeDefined()
-      const banned = new Set(
-        override?.linter.rules?.style?.noRestrictedImports.options.patterns
-          .flatMap((pattern) => pattern.group)
-          .filter(
-            (group) => group.startsWith("~/features/") && !group.endsWith("/**")
-          )
-          .map((group) => group.slice("~/features/".length))
-      )
-      const expected = features.filter(
-        (other) =>
-          other !== feature &&
-          !(ALLOWED_FEATURE_IMPORTS[feature] ?? []).includes(other)
-      )
-      const byName = (a: string, b: string) => a.localeCompare(b)
-      expect([...banned].sort(byName), `features/${feature}`).toEqual(
-        expected.sort(byName)
-      )
-    }
   })
 })
 

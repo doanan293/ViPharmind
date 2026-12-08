@@ -1,5 +1,7 @@
-# Server-side copy of the checks in README.md ("Kiểm tra") and .pre-commit-config.yaml.
-# Each job runs only when its paths change; gitleaks always runs on the pushed or PR range.
+# Server-side copy of the checks in AGENTS.md and .pre-commit-config.yaml.
+# `lint` runs every pre-commit hook on the whole repository, so a rule added to the hooks is
+# enforced here without touching this file. Test and image jobs run only when their paths
+# change; gitleaks always runs on the pushed or PR range.
 name: CI
 
 on:
@@ -55,6 +57,39 @@ jobs:
             docker:
               - *workflow
               - devops/docker/**
+              - services/backend/**
+              - services/frontend/**
+              - pyproject.toml
+              - uv.lock
+              - lab/pharma-lab/pyproject.toml
+
+  # Every pre-commit hook on the whole repository: ruff, pyrefly, import-linter, biome,
+  # typecheck, orval drift, hadolint, secrets, uv.lock. gitleaks has its own job below.
+  lint:
+    runs-on: ubuntu-24.04
+    env:
+      SKIP: gitleaks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: services/frontend/package-lock.json
+      - name: uv sync --locked
+        run: uv sync --locked --all-packages --all-groups
+      - name: npm ci (the frontend hooks need it)
+        run: npm ci --prefix services/frontend
+      - name: pre-commit run --all-files
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+      # Repository-level tests: configuration paths, Vercel variable selection, guide rules.
+      - name: repository tests
+        run: uv run pytest devops -q
 
   python:
     needs: changes
@@ -89,18 +124,16 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: uv sync --locked
         working-directory: .
-        run: uv sync --locked
-      - name: ruff check
-        run: uv run ruff check src tests
-      - name: ruff format --check
-        run: uv run ruff format --check src tests
-      - name: pyrefly
-        run: uv run pyrefly check --min-severity warn
-      - name: lint-imports
-        run: uv run lint-imports
-      # Default addopts deselect `integration` (needs Docker). Architecture and layout tests
-      # (tests/test_layout.py, test_worker_bundle_imports.py...) are part of this run.
-      - name: pytest
+        run: uv sync --locked --all-packages --all-groups
+      # The backend gate (85%) counts the whole suite, including the tests that start
+      # Postgres and Qdrant in Docker; the runner has Docker. Architecture and layout tests
+      # are part of this run.
+      - name: pytest (backend, coverage gate)
+        if: matrix.project == 'services/backend'
+        timeout-minutes: 20
+        run: uv run pytest -m "" --cov=src --cov-fail-under=85 -q -o faulthandler_timeout=300
+      - name: pytest (pharma-lab)
+        if: matrix.project == 'lab/pharma-lab'
         timeout-minutes: 15
         env:
           # Typer forces Rich's terminal mode when GITHUB_ACTIONS is set, and the styled error
@@ -108,36 +141,10 @@ jobs:
           TERM: dumb
         run: uv run pytest -q -o faulthandler_timeout=300
 
+  # Unit and Vitest browser projects (headless Chromium with MSW, no backend needed) with the
+  # coverage gate. Playwright e2e (npm run e2e) is not run: it starts the backend against
+  # Postgres and Qdrant.
   frontend:
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: services/frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: services/frontend/package-lock.json
-      - run: npm ci
-      - name: lint (biome)
-        run: npm run lint
-      - name: format (biome)
-        run: npm run format
-      - name: typecheck
-        run: npm run typecheck
-      - name: orval output matches openapi.json
-        run: npm run api:check
-      # Includes app/architecture.test.ts (import boundaries, test placement).
-      - name: unit tests
-        run: npm run test:unit
-
-  # Vitest browser project: headless Chromium with MSW, no backend needed.
-  # Playwright e2e (npm run e2e) is not run: it starts the backend against Postgres and Qdrant.
-  frontend-browser:
     needs: changes
     if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -154,19 +161,30 @@ jobs:
       - run: npm ci
       - name: Install Chromium headless shell
         run: npx playwright install --with-deps --only-shell chromium
-      - name: browser tests
-        run: npm run test:browser
+      # Includes app/architecture.test.ts (import boundaries, test placement).
+      - name: tests with coverage
+        run: npm run test:coverage
 
-  hadolint:
+  # The images must build; nothing is pushed.
+  docker:
     needs: changes
     if: needs.changes.outputs.docker == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - name: hadolint (same pinned image as pre-commit)
-        run: |
-          git ls-files -z -- '*Dockerfile' | grep -z -E '(^|/)[^/]*Dockerfile$' \
-            | xargs -0 docker run --rm -v "$PWD:/w" -w /w ghcr.io/hadolint/hadolint:v2.15.1 hadolint
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.image }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: devops/docker/${{ matrix.image }}.Dockerfile
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
 
   gitleaks:
     runs-on: ubuntu-24.04

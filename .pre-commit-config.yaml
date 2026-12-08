@@ -15,6 +15,7 @@ repos:
       - id: check-toml
       - id: debug-statements
       - id: check-merge-conflict
+      - id: detect-private-key
       - id: check-added-large-files
         args: [--maxkb=2000]
 
