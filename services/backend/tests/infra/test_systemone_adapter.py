@@ -96,9 +96,8 @@ class FakeSystemOne:
         )
 
 
-def make_adapter() -> tuple[SystemOneAdapter, FakeSystemOne]:
-    fake = FakeSystemOne()
-    settings = LlmSettings(
+def make_settings() -> LlmSettings:
+    return LlmSettings(
         default=LlmEndpoint(api_key="sk", model="m"),
         roles={
             LlmRole.GUARDRAIL: LlmEndpoint(
@@ -109,7 +108,11 @@ def make_adapter() -> tuple[SystemOneAdapter, FakeSystemOne]:
             )
         },
     )
-    return SystemOneAdapter(settings, client_factory=returning(fake)), fake
+
+
+def make_adapter() -> tuple[SystemOneAdapter, FakeSystemOne]:
+    fake = FakeSystemOne()
+    return SystemOneAdapter(make_settings(), client_factory=returning(fake)), fake
 
 
 async def test_decide_sends_state_and_questions_and_reads_probabilities() -> None:
@@ -337,3 +340,20 @@ async def test_an_out_of_range_judge_answer_records_judge_failed() -> None:
     run = await run_graph(llm, adapter, {LlmRole.JUDGE})
     assert run.partial_reason == "judge_failed"
     assert run.status is RunStatus.PARTIAL
+
+
+async def test_a_response_without_model_or_usage_is_an_llm_error() -> None:
+    class NoModel:
+        async def system_one(self, *_args: object, **_kwargs: object) -> object:
+            return SimpleNamespace(
+                answers={"is_attack": SimpleNamespace(type="noul", noul=0.1)}
+            )
+
+    adapter = SystemOneAdapter(make_settings(), client_factory=returning(NoModel()))
+
+    with pytest.raises(LlmError, match="malformed systemone response"):
+        await adapter.decide(
+            LlmRole.GUARDRAIL,
+            {},
+            {"is_attack": NoulQuestion(instructions="q", true="y", false="n")},
+        )

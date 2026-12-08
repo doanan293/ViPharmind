@@ -1,7 +1,7 @@
 # Shared hooks for every project in this repo (pharma-lab, backend, frontend, report).
 # Install once from the repo root: `uv run pre-commit install`.
 # Frontend hooks need `npm ci` in services/frontend/ first.
-exclude: '.*(data/|\.venv/|ai-models/|\.agents/|node_modules/)'
+exclude: '(^|/)(lab/pharma-lab/data|\.venv|ai-models|\.agents|node_modules)/'
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

@@ -126,10 +126,18 @@ class SystemOneAdapter:
         seconds = time.perf_counter() - started
         answers = {key: probability(role, response, key) for key in questions}
         try:
+            model = str(response.model)
+            input_tokens = int(getattr(response.usage, "input_tokens", 0) or 0)
+        except AttributeError as exc:
+            # A reply without `model` or `usage` is a bad provider payload.
+            raise LlmError(
+                f"{role.value}: malformed systemone response: {exc}"
+            ) from exc
+        try:
             return Decision(
                 answers=answers,
-                model=str(response.model),
-                input_tokens=int(getattr(response.usage, "input_tokens", 0) or 0),
+                model=model,
+                input_tokens=input_tokens,
                 seconds=round(seconds, 4),
                 raw=raw_body(response),
                 request_id=request_id(response),

@@ -15,6 +15,8 @@ CHECKED = (
     ".pre-commit-config.yaml",
     ".gitignore",
     ".env.example",
+    ".env.production.example",
+    "services/backend/src/**/*.py",
     "devops/compose/*.yaml",
     "devops/docker/*",
     "devops/vercel/*.py",

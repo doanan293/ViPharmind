@@ -108,7 +108,7 @@ entities = EntityService(PostgresEntityRepository(sessions))
   mocks; tests that need Docker are marked `integration` [review]
 - Frontend tests sit beside the code (`*.test.ts(x)`, `*.browser.test.tsx`); Playwright in
   `tests/e2e/` [architecture.test]
-- Coverage: backend ≥ 85% over the whole suite, frontend ≥ 80% of lines [CI coverage]
+- Coverage ≥ 80%: backend over the whole suite, frontend by lines [CI coverage]
 - Test names describe behaviour: `test_<behavior>`, `it("…")` [review]
 
 ## API

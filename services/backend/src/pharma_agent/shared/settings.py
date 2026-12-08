@@ -351,7 +351,7 @@ class JobsSettings(BaseModel):
     max_attempts: int = Field(default=3, ge=1)
     # An open job older than this has no runner left, so the next publish takes over. It
     # must outlast any runner: Vercel stops an inline publish request after its maxDuration
-    # (300 s in backend/vercel.json). Raise it when `inprocess` embeds on slow hardware.
+    # (300 s in services/backend/vercel.json). Raise it when `inprocess` embeds on slow hardware.
     stale_after_seconds: int = Field(default=330, ge=60)
 
 

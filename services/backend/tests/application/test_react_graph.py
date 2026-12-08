@@ -454,3 +454,25 @@ async def test_empty_or_repeated_call_ids_are_renumbered() -> None:
     await run_react(model, retriever)
     ids = [m.tool_call_id for m in tool_messages(model, 1)]
     assert ids == ["call_0", "dup", "call_2"]
+
+
+async def test_an_empty_tool_call_id_never_reuses_an_accepted_one() -> None:
+    model = agent(
+        searching(("call_1", "liều"), ("", "chống chỉ định")),
+        answering("Đáp [1] [2]."),
+    )
+    retriever = FakeRetriever([make_hit("a", fusion=0.9)], [make_hit("b", fusion=0.8)])
+    _, outcome = await run_react(model, retriever)
+    ids = [m.tool_call_id for m in tool_messages(model, 1)]
+    assert len(set(ids)) == 2
+    assert stats(outcome).tool_calls == 2
+
+
+async def test_searches_dropped_for_budget_are_not_logged_as_calls() -> None:
+    model = agent(searching(("c1", "a")), answering("Không đủ tài liệu."))
+    retriever = FakeRetriever([make_hit("a", fusion=0.9)])
+    _, outcome = await run_react(model, retriever, BudgetLimits(max_tokens=200))
+    agent_actions = [
+        a for a in outcome.run.actions.entries if a.kind is ActionKind.AGENT
+    ]
+    assert [a.payload["calls"] for a in agent_actions] == [[]]

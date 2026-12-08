@@ -1,4 +1,4 @@
-"""Daily upkeep that Vercel Cron calls (see backend/vercel.json); not in the OpenAPI schema."""
+"""Daily upkeep that Vercel Cron calls (see services/backend/vercel.json); not in the OpenAPI schema."""
 
 from fastapi import APIRouter
 

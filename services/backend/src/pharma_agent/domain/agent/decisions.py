@@ -311,9 +311,9 @@ def judge_state(
 
 
 def judge_questions(asked_intents: Sequence[str]) -> dict[str, NoulQuestion]:
-    """The judge battery: covers_<intent> per asked intent, then three overall checks.
+    """The judge battery: covers_<intent> per asked intent, then two overall checks.
 
-    The checks are sufficient_overall, evidence_conflict and wrong_drug.
+    The checks are sufficient_overall and wrong_drug.
     """
     questions = {
         f"covers_{intent}": covers_question(intent) for intent in asked_intents
@@ -322,11 +322,6 @@ def judge_questions(asked_intents: Sequence[str]) -> dict[str, NoulQuestion]:
         instructions="Taken together, does `evidence` cover every part of `user_question` well enough to write a complete, grounded answer without adding outside knowledge?",
         true="Every asked aspect in `asked_intents` (or every part of the question when the list is empty) is answered by the evidence for the drug and population in the question.",
         false="At least one asked aspect is absent, or the evidence is about a different drug, strength or population.",
-    )
-    questions["evidence_conflict"] = NoulQuestion(
-        instructions="Do two or more items in `evidence` give conflicting values for the same fact relevant to `user_question`?",
-        true="Two evidence items state incompatible numbers or rules for the same drug, population and aspect.",
-        false="No contradiction, or differences are explained by different products, strengths or populations.",
     )
     questions["wrong_drug"] = NoulQuestion(
         instructions="Is the drug or product in `evidence` different from the one asked about in `user_question` (name confusion, similar brand, different active ingredient)?",
@@ -339,14 +334,16 @@ def judge_decision(
 ) -> JudgeDecision:
     """Answer when `sufficient_overall` and every asked intent's coverage reach `tau`.
 
-    Intents below `tau` become the gaps; the reason lists the probabilities, leaving
-    out the covered intents.
+    Evidence for another drug (`wrong_drug` reaching `tau`) always searches more, except
+    at `tau` 0, which answers whatever the model says. Intents below `tau` become the
+    gaps; the reason lists the probabilities, leaving out the covered intents.
     """
     confidence = answers.get("sufficient_overall", 0.0)
     gaps = [
         intent for intent in asked_intents if answers.get(f"covers_{intent}", 0.0) < tau
     ]
-    sufficient = confidence >= tau and not gaps
+    is_wrong_drug = tau > 0 and answers.get("wrong_drug", 0.0) >= tau
+    sufficient = confidence >= tau and not gaps and not is_wrong_drug
     reason = ", ".join(
         f"{key}={value:.2f}"
         for key, value in sorted(answers.items())

@@ -573,7 +573,6 @@ async def test_decision_judge_reads_the_packed_evidence_and_answers() -> None:
         {
             "sufficient_overall": 0.9,
             "covers_dosage": 0.9,
-            "evidence_conflict": 0.0,
             "wrong_drug": 0.0,
         }
     )
@@ -613,7 +612,6 @@ async def test_decision_judge_uncovered_intent_stays_search_more_at_threshold() 
         {
             "sufficient_overall": 0.9,
             "covers_dosage": 0.2,
-            "evidence_conflict": 0.0,
             "wrong_drug": 0.0,
         }
     )
@@ -704,7 +702,6 @@ async def test_threshold_one_refines_when_every_decision_answer_is_one() -> None
         {
             "sufficient_overall": 1.0,
             "covers_dosage": 1.0,
-            "evidence_conflict": 1.0,
             "wrong_drug": 1.0,
         }
     )
@@ -728,9 +725,7 @@ async def test_threshold_zero_answers_even_at_zero_llm_confidence() -> None:
 
 
 async def test_threshold_zero_answers_a_decision_judge_with_zero_sufficiency() -> None:
-    decision = FakeDecision(
-        {"sufficient_overall": 0.0, "evidence_conflict": 0.0, "wrong_drug": 0.0}
-    )
+    decision = FakeDecision({"sufficient_overall": 0.0, "wrong_drug": 0.0})
     _, outcome = await run_turn(
         passing_llm(),
         two_hits(),
@@ -781,7 +776,6 @@ def asks(*intents: str) -> dict[str, float]:
 def judge_answers(sufficient: float, **covers: float) -> dict[str, float]:
     return {
         "sufficient_overall": sufficient,
-        "evidence_conflict": 0.0,
         "wrong_drug": 0.0,
     } | {f"covers_{intent}": value for intent, value in covers.items()}
 

@@ -4,6 +4,8 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 SYNC_ENV = Path(__file__).with_name("sync_env.py")
 
 
@@ -46,3 +48,52 @@ def test_each_target_redeploys_its_own_deployment() -> None:
     sync_env = _load()
     assert sync_env.production_url("backend") == "https://vipharmind-api.vercel.app"
     assert sync_env.production_url("frontend") == "https://vipharmind.vercel.app"
+
+
+def test_frontend_without_a_vercel_link_asks_for_project_or_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sync_env = _load()
+    monkeypatch.setattr(sync_env, "ROOT", tmp_path)
+
+    with pytest.raises(SystemExit, match="vercel link"):
+        sync_env.project_of("frontend")
+
+
+def test_frontend_sync_stops_when_a_variable_is_missing() -> None:
+    sync_env = _load()
+    env = {"API_INTERNAL_URL": "https://api", "PUBLIC_SITE_URL": "https://site"}
+
+    with pytest.raises(SystemExit, match="API_PROXY_SECRET, THEME_COOKIE_SECRET"):
+        sync_env.require_frontend_variables(sync_env.select(env, "frontend"))
+
+
+def test_read_env_ignores_inline_comments_and_keeps_quotes_inside_values(
+    tmp_path: Path,
+) -> None:
+    sync_env = _load()
+    env_file = tmp_path / ".env.production"
+    env_file.write_text("CRON_SECRET=abc  # prod\nexport KEY='it\"s'\n")
+
+    assert sync_env.read_env(env_file) == {"CRON_SECRET": "abc", "KEY": 'it"s'}
+
+
+def test_frontend_sync_stops_on_an_empty_secret() -> None:
+    sync_env = _load()
+    variables = {
+        "API_INTERNAL_URL": "https://api",
+        "PUBLIC_SITE_URL": "https://site",
+        "API_PROXY_SECRET": "",
+        "THEME_COOKIE_SECRET": "x",
+    }
+
+    with pytest.raises(SystemExit, match="API_PROXY_SECRET"):
+        sync_env.require_frontend_variables(variables)
+
+
+def test_read_env_keeps_dollar_braces_in_secrets(tmp_path: Path) -> None:
+    sync_env = _load()
+    env_file = tmp_path / ".env.production"
+    env_file.write_text("JWT=pa${HOME}ss\nEMPTY=\n")
+
+    assert sync_env.read_env(env_file) == {"JWT": "pa${HOME}ss"}

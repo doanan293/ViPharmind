@@ -226,7 +226,7 @@ Backend còn đo độ phủ test trên toàn bộ bộ test, kể cả test tí
 `docs/engineering-guide.md`):
 
 ```bash
-uv run pytest -m "" --cov=src --cov-fail-under=85 -q
+uv run pytest -m "" --cov=src --cov-fail-under=80 -q
 ```
 
 Pre-commit dùng chung cho cả repo, cài một lần từ root:

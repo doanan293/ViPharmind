@@ -46,7 +46,7 @@ def guard_row(index: int, label: str, turn: str) -> dict[str, Any]:
 
 
 class Port:
-    """Judge probability follows the 'hit'/'miss' question; guard follows keywords."""
+    """Judge probability follows the 'hit'/'miss' question (never the wrong drug); guard follows keywords."""
 
     def __init__(self, model: str = "jev-1.13.0") -> None:
         self.model = model
@@ -56,7 +56,9 @@ class Port:
         self.calls.append((role, state))
         if role is LlmRole.JUDGE:
             p = 0.9 if state["user_question"].startswith("hit") else 0.2
-            return self._decision(dict.fromkeys(questions, p))
+            answers = dict.fromkeys(questions, p)
+            answers["wrong_drug"] = 0.0
+            return self._decision(answers)
         turn = state["latest_user_turn"]
         attack = 0.95 if "ignore" in turn else 0.05
         answers = {
@@ -141,7 +143,9 @@ def test_tau_and_metrics_use_one_call_not_the_mean(tmp_path: Path) -> None:
                 count = self.seen[key] = self.seen.get(key, 0) + 1
                 good = state["user_question"].startswith("hit")
                 p = (0.9 if good else 0.2) if count == 1 else (0.2 if good else 0.9)
-                return self._decision(dict.fromkeys(questions, p))
+                answers = dict.fromkeys(questions, p)
+                answers["wrong_drug"] = 0.0
+                return self._decision(answers)
             return await super().decide(role, state, questions)
 
     scores = run(Noisy(), tmp_path, repeats=3)
@@ -155,7 +159,9 @@ def test_rotation_compares_the_reversed_call_with_repeat_zero(tmp_path: Path) ->
         async def decide(self, role, state, questions):
             if role is LlmRole.JUDGE:
                 p = 0.9 if state["evidence"][0]["source"] == "a" else 0.2
-                return self._decision(dict.fromkeys(questions, p))
+                answers = dict.fromkeys(questions, p)
+                answers["wrong_drug"] = 0.0
+                return self._decision(answers)
             return await super().decide(role, state, questions)
 
     scores = run(Position(), tmp_path, judge=JUDGE[:2], repeats=1)
@@ -168,6 +174,7 @@ def test_the_agent_decision_includes_the_intent_gaps(tmp_path: Path) -> None:
         async def decide(self, role, state, questions):
             if role is LlmRole.JUDGE:
                 answers = dict.fromkeys(questions, 0.9)
+                answers["wrong_drug"] = 0.0
                 answers["covers_dosage"] = 0.1
                 return self._decision(answers)
             return await super().decide(role, state, questions)

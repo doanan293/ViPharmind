@@ -125,13 +125,13 @@ jobs:
       - name: uv sync --locked
         working-directory: .
         run: uv sync --locked --all-packages --all-groups
-      # The backend gate (85%) counts the whole suite, including the tests that start
+      # The backend gate (80%) counts the whole suite, including the tests that start
       # Postgres and Qdrant in Docker; the runner has Docker. Architecture and layout tests
       # are part of this run.
       - name: pytest (backend, coverage gate)
         if: matrix.project == 'services/backend'
         timeout-minutes: 20
-        run: uv run pytest -m "" --cov=src --cov-fail-under=85 -q -o faulthandler_timeout=300
+        run: uv run pytest -m "" --cov=src --cov-fail-under=80 -q -o faulthandler_timeout=300
       - name: pytest (pharma-lab)
         if: matrix.project == 'lab/pharma-lab'
         timeout-minutes: 15

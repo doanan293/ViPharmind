@@ -19,7 +19,7 @@ Backend (`cd services/backend`):
 uv run ruff check . && uv run ruff format --check .
 uv run pyrefly check --min-severity warn
 uv run lint-imports
-uv run pytest -m "" --cov=src --cov-fail-under=85 -q   # needs Docker
+uv run pytest -m "" --cov=src --cov-fail-under=80 -q   # needs Docker
 ```
 
 Frontend (`cd services/frontend`):

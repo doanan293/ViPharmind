@@ -4,8 +4,8 @@
 CRON_SECRET (the name Vercel Cron reads), becomes an encrypted Production environment variable of
 the `vipharmind-api` project, plus the settings below that only apply to Vercel.
 `--target frontend`: the four frontend variables go to the project services/frontend/ is
-linked to. Variables that settings.yaml owns and that are still set on Vercel are listed so you
-can delete them there. Needs a logged-in Vercel CLI (`vercel login`).
+linked to. Variables of the env file that settings.yaml owns are listed (not pushed): remove
+them from the file, and delete any copy still set on Vercel with `vercel env ls`/`rm`. Needs a logged-in Vercel CLI (`vercel login`).
 
     uv run python devops/vercel/sync_env.py [--target frontend]
 """
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
+from dotenv import dotenv_values
 from pharma_agent.shared.settings import settings_yaml_path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,13 +82,15 @@ def select(
 
 
 def read_env(path: Path) -> dict[str, str]:
-    values: dict[str, str] = {}
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            key, value = line.split("=", 1)
-            values[key.strip()] = value.strip().strip("'\"")
-    return values
+    """The variables of the dotenv file `path` that have a value, read verbatim."""
+    return {k: v for k, v in dotenv_values(path, interpolate=False).items() if v}
+
+
+def require_frontend_variables(variables: dict[str, str]) -> None:
+    """Stop before touching Vercel when the file lacks a variable the frontend needs."""
+    missing = [name for name in FRONTEND_VARIABLES if not variables.get(name)]
+    if missing:
+        raise SystemExit(f"missing in the env file: {', '.join(missing)}")
 
 
 def linked_team() -> str | None:
@@ -100,6 +103,11 @@ def project_of(target: Literal["backend", "frontend"]) -> str:
     if target == BACKEND:
         return PROJECT_ID
     link = ROOT / "services" / "frontend" / ".vercel" / "project.json"
+    if not link.exists():
+        raise SystemExit(
+            "the frontend is not linked to Vercel: run `vercel link` in services/frontend "
+            "or pass --project <project id>"
+        )
     return json.loads(link.read_text())["projectId"]
 
 
@@ -134,11 +142,16 @@ def main() -> None:
     env = read_env(ENV_FILE)
     project = args.project or project_of(args.target)
     variables = select(env, args.target)
+    if args.target == FRONTEND:
+        require_frontend_variables(variables)
     if args.target == BACKEND:
         variables |= VERCEL_SETTINGS
         stale = sorted(yaml_owned_variables() & env.keys())
         if stale:
-            print("delete on Vercel (settings.yaml owns them now): " + ", ".join(stale))
+            print(
+                "in the env file but owned by settings.yaml (remove them from it and from Vercel): "
+                + ", ".join(stale)
+            )
     for key, value in sorted(variables.items()):
         vercel(
             "env", "add", key, "production", "--value", value, "--sensitive",

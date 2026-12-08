@@ -279,6 +279,11 @@ class ReactBudget(AgentMiddleware):
             run.charge(usage)
         except BudgetExhausted:
             over_budget = True
+        if calls and over_budget:
+            # No budget left for the searches it asked for: they are not logged as
+            # calls, and one last call answers without tools.
+            session.forced = True
+            return await self.awrap_model_call(request, handler)
         run.record_tool_round(
             [c.call["name"] for c in calls],
             [c.arguments for c in calls],
@@ -286,11 +291,6 @@ class ReactBudget(AgentMiddleware):
             malformed=[c.error is not None for c in calls],
             finish_reason=str(message.response_metadata.get("finish_reason") or ""),
         )
-        if calls and over_budget:
-            # No budget left for the searches it asked for: one last call answers
-            # without tools.
-            session.forced = True
-            return await self.awrap_model_call(request, handler)
         if calls:
             session.begin_round(calls)
         # A final response carries no calls even when the server returned some anyway.
@@ -355,8 +355,10 @@ def _checked_calls(message: AIMessage) -> list[_Call]:
     def unique(call_id: str | None) -> str:
         # Each tool message answers one id, so an empty or repeated id is replaced.
         result = call_id or ""
-        if not result or result in ids:
-            result = f"call_{len(calls)}"
+        suffix = len(calls)
+        while not result or result in ids:
+            result = f"call_{suffix}"
+            suffix += 1
         ids.add(result)
         return result
 

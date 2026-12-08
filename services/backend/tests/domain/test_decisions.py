@@ -82,7 +82,6 @@ def test_judge_questions_follow_the_asked_intents() -> None:
         "covers_dosage",
         "covers_storage",
         "sufficient_overall",
-        "evidence_conflict",
         "wrong_drug",
     }
     with pytest.raises(ValueError, match="unknown intent"):
@@ -167,3 +166,29 @@ def test_refine_intents_put_the_least_covered_first_and_default_to_general_info(
     assert refine_intents(asked, answers) == ["storage", "adr", "dosage"]
     assert refine_intents(asked, None) == asked
     assert refine_intents([], answers) == ["general_info"]
+
+
+def test_wrong_drug_evidence_searches_more_even_when_it_looks_sufficient() -> None:
+    decision = judge_decision(
+        {"sufficient_overall": 0.9, "covers_dosage": 0.9, "wrong_drug": 0.95},
+        ["dosage"],
+        tau=0.5,
+    )
+    assert decision.decision is JudgeOutcome.SEARCH_MORE
+    assert "wrong_drug=0.95" in decision.reason
+
+
+def test_wrong_drug_below_tau_still_answers() -> None:
+    decision = judge_decision(
+        {"sufficient_overall": 0.9, "covers_dosage": 0.9, "wrong_drug": 0.2},
+        ["dosage"],
+        tau=0.5,
+    )
+    assert decision.decision is JudgeOutcome.ANSWER
+
+
+def test_threshold_zero_ignores_wrong_drug() -> None:
+    decision = judge_decision(
+        {"sufficient_overall": 0.0, "wrong_drug": 0.9}, [], tau=0.0
+    )
+    assert decision.decision is JudgeOutcome.ANSWER
