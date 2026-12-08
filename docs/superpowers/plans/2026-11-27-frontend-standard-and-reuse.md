@@ -87,14 +87,12 @@ Areas: `app/features/chat`, `app/features/{collections,conversations}`, `app/fea
 
 **Files:**
 - Modify: `docs/engineering-guide.md` (new section "Reuse before writing", frontend tooling line, JSDoc rule, coverage), `AGENTS.md` (short: `@docs/engineering-guide.md` + the must-never-miss rules), `frontend/README.md` check commands
-- Modify (research repo): `code/prompts/b3/reviewer.md` (dimension `reuse`), `code/harness/src/sdlc_harness/b3/quality.py` (`DIMENSIONS` gets `"reuse"`), its test
 
 - [ ] **Step 1:** Write the guide section with the order of preference and the "popular" bar verbatim from Global Constraints; shorten AGENTS.md.
-- [ ] **Step 2:** Reviewer: add `reuse` (1-5: uses what the repo, the framework or a popular library already provides; shadcn before hand-built UI); update `test_review_parses_scores` to include it; `uv run pytest -q tests/b3/test_quality.py` passes.
-- [ ] **Step 3:** Commit in each repo.
+- [ ] **Step 2:** Commit.
 
 ### Task 7: Template sync
 
 **Files (template, uncommitted for the owner):** `docs/engineering-guide.md` (same "Reuse before writing" section, Python wording), `AGENTS.md` (short, same shape)
 
-- [ ] **Step 1:** Apply; template checks (ruff, pyrefly, pytest per service with `UV_PROJECT_ENVIRONMENT=/var/tmp/b3/tpl-venv`) still pass.
+- [ ] **Step 1:** Apply; template checks (ruff, pyrefly, pytest per service) still pass.

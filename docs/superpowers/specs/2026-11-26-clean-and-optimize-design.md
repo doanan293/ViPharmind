@@ -4,13 +4,11 @@ Ngày: 2026-11-26. Trạng thái: đã duyệt (chủ dự án, 2026-11-26).
 
 ## 1. Mục đích
 
-ViPharmind là ứng dụng được xây hoàn toàn bằng AI theo quy trình spec → plan → TDD. Nó sẽ là "ứng dụng được
-xây theo quy trình spec-driven" trong nghiên cứu môn Chuyên đề nghiên cứu 1 (đề B3, HUST), và các nhiệm vụ
-thí nghiệm của nghiên cứu đó sẽ được chọn từ lịch sử của repo này. Vì vậy ứng dụng phải chạy được trên máy
-cá nhân, mọi tính năng hoạt động thật, giao diện đủ tốt để quay video demo, và lịch sử git gọn theo tính năng.
+ViPharmind là ứng dụng được xây hoàn toàn bằng AI theo quy trình spec → plan → TDD. Ứng dụng phải chạy được
+trên máy cá nhân, mọi tính năng hoạt động thật, giao diện đủ tốt để quay video demo, và lịch sử git gọn theo
+tính năng.
 
-Chủ dự án muốn tối ưu **hết mức có thể**: chạy được, đúng, nhanh, đẹp, gọn. Nhiệm vụ thí nghiệm sẽ chọn lại sau
-khi xong, nên không bị ràng buộc bởi lịch sử cũ hay bộ nhiệm vụ cũ.
+Chủ dự án muốn tối ưu **hết mức có thể**: chạy được, đúng, nhanh, đẹp, gọn.
 
 ## 2. Điểm xuất phát
 
@@ -137,13 +135,12 @@ và GitHub (chủ dự án).
   thành `feat(<tính năng>)`, đoạn chủ yếu là nghiên cứu (`pharma-lab`, bài báo, dữ liệu) thành `docs(...)` hoặc
   `chore(lab)`. Sau đó là các commit làm sạch của nhánh `clean` (phát lại theo cây của từng commit); cây cuối giống
   hệt `clean`. Chạy test ở mọi commit `feat` và ghi lại commit nào trượt, không sửa ngược.
-- **Cập nhật 2026-11-26 (chủ dự án: "cứ tối ưu viết lại lịch sử thoải mái, research topic ngon là được"):** mục tiêu
-  số một của lịch sử mới là cho nhiệm vụ thí nghiệm tốt. Được phép sắp xếp lại commit, gộp bản sửa test vào đúng commit
+- **Cập nhật 2026-11-26 (chủ dự án: "cứ tối ưu viết lại lịch sử thoải mái"):** Được phép sắp xếp lại commit, gộp bản sửa test vào đúng commit
   tính năng của nó, chọn lại ranh giới, miễn mỗi commit `feat` là một tính năng trọn vẹn, test backend đạt ở commit cha
   và ở chính nó, và cây cuối vẫn giống hệt `clean`. Ràng buộc "không sắp xếp lại commit cũ" ở trên được nới theo cập
   nhật này; commit nào vẫn trượt test thì ghi lại.
-- Ranh giới tính năng chọn sao cho thuận cho việc chọn nhiệm vụ thí nghiệm về sau: mỗi commit một tính năng trọn
-  vẹn có test, không lồng nhau.
+- Ranh giới tính năng: mỗi commit một tính năng trọn vẹn có test, không lồng nhau.
+- **Cập nhật 2026-12-08 (chủ dự án):** không làm. Nhánh `v2-new` đã xóa; `v2.0.0` giữ lịch sử như cũ.
 - Thay `v2.0.0` bằng `v2-new`: force-push lên GitHub chỉ khi chủ dự án đồng ý ngay lúc đó; không tạo tag lưu
   trữ cho `v2.0.0` cũ (chủ dự án: không cần archive). Bài SoICT chỉ còn một cặp Release và tag `v1.1.0` (chủ dự án, 2026-11-26: paper,
   poster, slide gộp vào đó; tag `v1.0.0`, `soict-camera-ready`, `soict-poster` đã xóa); `v1.1.0` không đổi. Mỗi Release
