@@ -386,7 +386,8 @@ green and its own commit(s):
 6. **frontend**: shadcn re-added, Biome and test rule changes, CI coverage run.
 7. **guide**: `AGENTS.md` and `docs/engineering-guide.md` rewritten, every rule with its check.
 
-The template changes (section "Template repository") are made in that repository alongside.
+The template changes (section "Template repository and two-way sync") are made in that
+repository alongside; the ViPharmind side of the sync lands in stages 6–7.
 
 The PR body starts with the owner's steps at merge: set Vercel Root Directory to
 `services/backend` and `services/frontend`, delete the Vercel variables that moved to
@@ -394,23 +395,48 @@ The PR body starts with the owner's steps at merge: set Vercel Root Directory to
 Behaviour is unchanged (backend API tests, frontend tests and the e2e Playwright suite where
 the stack is available).
 
-## Template repository (`~/personal/resource/uv-monorepo-template`)
+## Template repository (`~/personal/resource/uv-monorepo-template`) and two-way sync
 
-Three changes so the template states what ViPharmind now follows *(owner's decision)*:
+The owner asked that what is good in either repository be synced to the other *(owner's
+decision; the item list is my call)*. "Reuse before writing" with the popularity bar is already
+in the template's guide, word for word in substance; nothing to add there.
+
+**Template ← ViPharmind**
 
 1. **`ignore_imports` rule made consistent.** `AGENTS.md` forbids `ignore_imports`, while each
-   service's contract "Only api/dependencies.py builds infra adapters" uses one for the
-   composition root. Reword the rule in `AGENTS.md` and the guide: the composition root's
-   entry in that one contract is the only allowed `ignore_imports`; adding any other to make
-   `lint-imports` pass is forbidden. A test in each service (`tests/test_architecture.py`)
-   asserts the only `ignore_imports` in `pyproject.toml` is the composition root's.
-2. **Operations scripts.** Guide, "Layers": add `scripts/` (outside the package, one file per
-   task, each wires what it uses, may import any layer, nothing imports it) as an entry point
-   next to `api` and `worker`; "no CLI inside the package" as a rule.
-3. **Settings split.** Guide, "Configuration and Docker": secrets and values that differ per
-   deployment in the root `.env`; values the same in every deployment in a committed
-   `settings.yaml` inside the service package (pydantic-settings YAML source, environment
-   overrides it). The sample services need no YAML; the rule is stated, not demonstrated.
+   service's contract "Only api/dependencies.py builds infra adapters" (worker: `runner`) uses
+   one for the composition root. Reword: that single entry is the only allowed
+   `ignore_imports`. A test in each service asserts it is the only one.
+2. **Operations scripts.** `scripts/` (outside the package, one file per task, wires what it
+   uses, may import any layer, nothing imports it) as an entry point next to `api` and
+   `worker`; "no CLI inside the package".
+3. **Settings split.** Root `.env` for secrets and per-deployment values; a committed
+   `settings.yaml` in the package for values the same everywhere (stated, not demonstrated).
+4. **Errors as problem+json (RFC 9457)** with a stable `code`, instead of
+   `{"detail": "<message>"}`: the sample services' `api/app.py` handlers return
+   `application/problem+json` with `type`, `title`, `status`, `detail`, `code`; their API tests
+   assert it. Status list extended to ViPharmind's (`201`, `204`, `401`, `403`, `404`, `409`,
+   `413`, `422`, `429`, `503`), each used only when a service has the case.
+5. **Rules the template lacks:** async end to end, no blocking I/O on an async path
+   `[ruff ASYNC]`; permissions checked in `application`, not only at the edge `[review]`;
+   untyped third-party libraries get stubs in `typings/`, never a suppression `[pyrefly]`;
+   tests touching a real database or network are marked `integration` and excluded by default
+   (`addopts = ["-m", "not integration"]`, marker declared) `[pytest]`.
+6. **Guide format:** every rule ends with its check in brackets, as in ViPharmind, guarded by
+   the same kind of test.
+
+**ViPharmind ← template**
+
+1. **CI lint = pre-commit:** CI's lint job runs `uv run pre-commit run --all-files
+   --show-diff-on-failure`, so CI and pre-commit cannot drift; per-tool lint steps in CI are
+   removed (tests and coverage stay per project).
+2. **CI builds every Docker image** (no push) — `devops/docker/*.Dockerfile`.
+3. **`detect-private-key`** pre-commit hook.
+4. **`docs/prompting-instruction.md`** copied from the template (ViPharmind writes LLM
+   prompts); `AGENTS.md` points to it for any prompt change. It is a guide like
+   `engineering-guide.md`, so it may live in `docs/`.
+   Not synced: the template's GitHub community files (CONTRIBUTING, issue and PR templates;
+   ViPharmind has one author) and "never run git commit" (a template-only working rule).
 
 The template's own checks (its `AGENTS.md` commands for every service) pass after the change.
 The template's `AGENTS.md` says humans commit: the changes are left uncommitted there for

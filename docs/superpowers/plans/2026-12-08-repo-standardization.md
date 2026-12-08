@@ -391,15 +391,16 @@ All paths under `services/frontend/`.
 - [ ] **Step 2:** `app/architecture.test.ts`: delete `ALLOWED_FEATURE_IMPORTS` and its test; keep "features never import routes" and "shared never imports features or routes".
 - [ ] **Step 3:** `app/jsdoc.test.ts`: check only `lib/` and `hooks/` (`CHECKED_DIRS = ["lib", "hooks"]` replacing `SKIPPED_DIRS`).
 - [ ] **Step 4:** `vitest.config.ts`: `thresholds: { lines: 80, statements: 80 }`. CI frontend job runs `npm run test:coverage` instead of `npm run test:unit` (browser project included; install the Playwright shell first, as the browser job does — merge the two jobs).
-- [ ] **Step 5:** `npm run check && npm run typecheck && npm run test:coverage && npm run api:check` pass. Commit `chore(frontend): lint and test rules at a React app's level`.
+- [ ] **Step 5:** CI as in the template: one `lint` job running `uv sync --all-packages --locked` then `uv run pre-commit run --all-files --show-diff-on-failure` replaces the per-tool ruff/pyrefly/lint-imports/biome/typecheck steps (test and coverage steps stay per project); a `docker` job builds `devops/docker/backend.Dockerfile` and `frontend.Dockerfile` with context `.` (no push); pre-commit gains `detect-private-key`. The pre-commit frontend hooks must run in CI (`npm ci` before pre-commit in the lint job).
+- [ ] **Step 6:** `npm run check && npm run typecheck && npm run test:coverage && npm run api:check` pass; push and confirm the `lint` and `docker` jobs ran. Commit `chore(frontend,ci): rules at a React app's level; CI lint is pre-commit; image builds`.
 
 ### Task 6.3: Guide and AGENTS.md, every rule with its check
 
-**Files:** Modify: `AGENTS.md`, `docs/engineering-guide.md`, `CLAUDE.md` (stays `@AGENTS.md`)
+**Files:** Modify: `AGENTS.md`, `docs/engineering-guide.md`, `CLAUDE.md` (stays `@AGENTS.md`); Create: `docs/prompting-instruction.md` (copied verbatim from the template)
 - Test: `devops/test_guide_rules.py`
 
 - [ ] **Step 1: Failing test** `test_every_guide_rule_names_its_check`: every bullet and table row under the guide's rule sections ends with a bracketed check from the set `{import-linter, ruff <code>, pyrefly, biome, test_architecture, test_import_contracts, test_settings_sources, architecture.test, jsdoc.test, CI coverage, review}`. Run: FAIL on today's guide.
-- [ ] **Step 2:** Rewrite the guide modelled on the template's: sections Reuse, Backend layers (the spec's table and diagram), Backend code, Settings (.env vs YAML rule), Frontend (the rule table's "Now" column), Tests, API. One line per rule ending in its check. `AGENTS.md`: project list with new paths, the Checks block above, three workflow rules (fix never suppress; run every changed project's checks; never loosen a contract).
+- [ ] **Step 2:** Rewrite the guide modelled on the template's: sections Reuse, Backend layers (the spec's table and diagram), Backend code, Settings (.env vs YAML rule), Frontend (the rule table's "Now" column), Tests, API. One line per rule ending in its check. `AGENTS.md`: project list with new paths, the Checks block above, three workflow rules (fix never suppress; run every changed project's checks; never loosen a contract), and "Writing or changing an LLM prompt: follow `docs/prompting-instruction.md`".
 - [ ] **Step 3:** Test PASS; total length of `AGENTS.md` + guide ≤ the current 172 lines.
 - [ ] **Step 4:** Commit `docs: short guide, every rule tied to its check`.
 
@@ -412,10 +413,11 @@ All paths under `services/frontend/`.
 Paths under `~/personal/resource/uv-monorepo-template` (its own git repository). Its
 `AGENTS.md` says humans commit: leave these changes uncommitted and list them for the owner.
 
-### Task 7.1: Template rules match what ViPharmind follows
+### Task 7.1: Template rules and guide synced from ViPharmind
 
 **Files:**
-- Modify: `AGENTS.md` (the `ignore_imports` bullet), `docs/engineering-guide.md` ("Layers" table and tree, "Rules", "Configuration and Docker")
+- Modify: `AGENTS.md` (the `ignore_imports` bullet), `docs/engineering-guide.md` (every section), `services/*/pyproject.toml` (`markers = ["integration: needs a real database or network"]`, `addopts = ["-m", "not integration"]`)
+- Create: `devops/test_guide_rules.py` (same test as ViPharmind Task 6.3, check set adapted: `import-linter`, `ruff <code>`, `pyrefly`, `pytest`, `test_architecture`, `CI coverage`, `review`)
 - Test: `services/{catalog-service,order-service,import-worker}/tests/test_architecture.py::test_only_the_composition_root_is_ignored`
 
 - [ ] **Step 1: Failing test** in each service:
@@ -433,9 +435,20 @@ def test_only_the_composition_root_is_ignored() -> None:
   worker. Run: PASS today (it pins the current state); it fails if anyone adds an ignore.
 - [ ] **Step 2:** `AGENTS.md`: replace "fix the import, never loosen or `ignore_imports` a contract to make `lint-imports` pass" with "fix the import; never loosen a contract or add `ignore_imports` (the composition root's single entry is the only one)".
 - [ ] **Step 3:** Guide: add `scripts/` to the layer diagram (`api | worker | scripts ──► application ──► domain ◄── infra`), the tree (`services/<name>/scripts/`) and the table (row: "Operations, one file per task, wires what it uses | any layer; nothing imports it"); a Rules bullet "No CLI inside the package: operations are `scripts/`"; in "Configuration and Docker" a bullet "Secrets and values that differ per deployment go in the root `.env`; values the same in every deployment go in a committed `settings.yaml` inside the package (pydantic-settings YAML source; environment overrides it)".
-- [ ] **Step 4:** Run the template's checks in every service (its `AGENTS.md` block): all pass. `git status` there lists only the files above.
+- [ ] **Step 4:** Guide additions, one line each with its check: async end to end, no blocking I/O on an async path `[ruff ASYNC]`; permissions checked in `application`, not only at the edge `[review]`; untyped third-party libraries get stubs in `typings/`, never a suppression `[pyrefly]`; real database or network only in tests marked `integration`, excluded by default `[pytest]`. Then bracket every existing rule with its check; `devops/test_guide_rules.py` passes.
+- [ ] **Step 5:** Run the template's checks in every service (its `AGENTS.md` block): all pass.
 
-### Task 7.2: Open the PR
+### Task 7.2: Template errors as problem+json
+
+**Files:** Modify: `services/{catalog-service,order-service}/src/*/api/app.py` (exception handlers), their `api/schemas.py` (a `Problem` response model for `responses=`), `docs/engineering-guide.md` "API"; Test: `services/{catalog-service,order-service}/tests/api/test_errors.py`
+
+**Interfaces:** handlers map `NotFoundError` → 404, `InvalidInputError` → 422, `ServiceUnavailableError` → 503 (unchanged statuses) with body `{"type": "about:blank", "title": <HTTP phrase>, "status": <int>, "detail": <message>, "code": <ERROR_CODE>}` and `Content-Type: application/problem+json`; `code` is a class attribute `code: ClassVar[str]` on each `shared.exceptions` base and subclass (e.g. `ORDER_NOT_FOUND`).
+
+- [ ] **Step 1: Failing tests** `test_not_found_is_problem_json` (status 404, content type, `code`), `test_invalid_input_is_problem_json` (422), `test_dependency_down_is_problem_json` (503). Run: FAIL.
+- [ ] **Step 2:** Implement; update existing route tests that asserted `{"detail": ...}`; guide "API": problem+json with `code`, the extended status list (each used only when a service has the case).
+- [ ] **Step 3:** Every service's checks pass. `git status` in the template lists only Task 7.1–7.2 files; leave them uncommitted.
+
+### Task 7.3: Open the PR
 
 - [ ] **Step 1:** Every Checks block passes; `git grep -n -i -E "paper[-_ ]?v2"` prints nothing; CI runs every job on the pushed branch.
 - [ ] **Step 2:** Push `chore/repo-standardization` and open one PR. Body, in order: the owner's merge steps (Vercel Root Directories, Vercel variables to delete from Task 5.2, local `.env` merge command), then one section per stage listing what moved or changed, the shadcn difference list from Task 6.1, and the template changes left uncommitted. No attribution lines.
