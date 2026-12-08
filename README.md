@@ -12,10 +12,12 @@
 
 ## Chạy local
 
-Chạy từ repo root. Không có `.env` ở root: mọi biến của compose (port, file model, số luồng CPU) có
-giá trị mặc định ngay trong file compose, muốn ghi đè thì đặt biến shell, ví dụ
-`WEB_PORT=8081 docker compose up -d`. Ba file cấu hình của repo là `backend/.env`, `frontend/.env` và
-`pharma-lab/.env`, mỗi file có `.env.example` bên cạnh.
+Chạy từ repo root. Mọi biến của compose và `scripts/` (port, Postgres, thư mục GGUF và dữ liệu, file
+model, số luồng CPU) có giá trị mặc định ngay trong file compose hoặc script; `.env.example` ở root liệt
+kê đủ các biến cùng giá trị mặc định. Muốn ghi đè thì chép thành `.env` ở root rồi sửa (docker compose
+và `scripts/demo-stack.sh` đều đọc), hoặc đặt biến shell cho một lệnh, ví dụ
+`WEB_PORT=8081 docker compose up -d`. Secret và nhà cung cấp model nằm trong `backend/.env`,
+`frontend/.env` và `pharma-lab/.env`, mỗi file có `.env.example` bên cạnh.
 
 Mặc định LLM, embedding và reranker đều gọi OpenRouter (Qwen3.5-9B, Qwen3-Embedding-4B 2560 chiều,
 Qwen3-Reranker-8B, bản Qwen3 reranker duy nhất OpenRouter phục vụ). Production cũng gọi OpenRouter nhưng embedding là Qwen3-Embedding-8B 4096 chiều
@@ -63,17 +65,36 @@ scripts/demo-stack.sh logs backend
 scripts/demo-stack.sh down
 ```
 
-- Corpus nạp từ `$PHARMA_DATA_DIR/corpus/formulary` (mặc định `~/personal/vipharmind/pharma-lab/data`), chỉ nạp
-  vector tính sẵn trong bundle, không embed lại; GGUF đọc từ `$GGUF_DIR`.
-- Token Gemini nằm ở volume `vipharmind-demo_cli_proxy_auth`; lần đầu chép từ volume đăng nhập sẵn có hoặc đăng
-  nhập theo mục "LLM Gemini qua CLIProxyAPI" với `-p vipharmind-demo`.
+Chuẩn bị một lần trên máy mới:
+
+1. Model GGUF: `scripts/fetch-models.sh` (khoảng 9,2 GB vào `ai-models/gguf`, xem mục dưới).
+2. Dữ liệu `pharma-lab/data` (corpus bundle kèm vector tính sẵn) từ archive Kaggle riêng: `uv run pharma-lab data pull --kaggle-account <acc>`
+   trong `pharma-lab/` (xem `pharma-lab/data/README.md`).
+3. `devops/cli-proxy-api/config.yaml` theo bước 1 của mục "LLM qua CLIProxyAPI".
+4. Volume token Gemini `vipharmind-demo_cli_proxy_auth`: `compose.demo.yaml` khai báo nó là volume
+   external nên phải tạo trước, rồi đăng nhập vào đó dưới project `vipharmind-demo`:
+
+   ```bash
+   docker volume create vipharmind-demo_cli_proxy_auth
+   docker compose -p vipharmind-demo -f compose.yaml -f compose.llm-proxy.yaml -f compose.demo.yaml \
+     run --rm --no-deps -p 51121:51121 cli-proxy-api ./CLIProxyAPI --antigravity-login -no-browser
+   ```
+
+   Hoặc chép credential vào volume này như mục ProxyPal bên dưới (đổi `vipharmind_cli_proxy_auth`
+   thành `vipharmind-demo_cli_proxy_auth`).
+
+- Corpus nạp từ `$PHARMA_DATA_DIR/corpus/formulary` (mặc định `./pharma-lab/data`), chỉ nạp
+  vector tính sẵn trong bundle, không embed lại; GGUF đọc từ `$GGUF_DIR` (mặc định `./ai-models/gguf`).
 - Rerank mặc định tắt (`DEMO_RERANKER=none`, chỉ hybrid RRF): CPU laptop xử lý khoảng 100 token/giây với model
   0.6B, một vòng rerank 15 đoạn mất vài phút. Bật bằng `DEMO_RERANKER=<file GGUF>`.
 
 ### Chạy model trên CPU (`compose.local-models.yaml`)
 
 Embedding và reranker chạy bằng llama.cpp trên máy thay cho OpenRouter, cần file GGUF trong
-`ai-models/gguf` (xem `pharma-lab`).
+`ai-models/gguf`. `scripts/fetch-models.sh` tải đúng các file compose và `scripts/demo-stack.sh` dùng
+(embedding 4B, reranker 0.6B và 4B bản `-vimed`) theo repo, commit và sha256 ở
+`pharma-lab/docs/guides/evaluation.md` mục 5, và kiểm sha256 sau khi tải; `scripts/fetch-models.sh
+reranker-0.6b` chỉ tải một model.
 
 ```bash
 docker compose -f compose.yaml -f compose.local-models.yaml up -d                      # cả stack

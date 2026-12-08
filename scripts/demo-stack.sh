@@ -10,13 +10,22 @@
 #   scripts/demo-stack.sh down      stop and remove the containers (volumes stay)
 #
 # The corpus import only loads the bundle's precomputed vectors; nothing is embedded again.
-# Variables: GGUF_DIR, PHARMA_DATA_DIR, DEMO_RERANKER (GGUF file name of the reranker, or none).
+# Variables: GGUF_DIR (default ./ai-models/gguf, filled by scripts/fetch-models.sh),
+# PHARMA_DATA_DIR (default ./pharma-lab/data), DEMO_RERANKER (GGUF file name of the reranker, or none).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-export GGUF_DIR="${GGUF_DIR:-$HOME/personal/vipharmind/ai-models/gguf}"
-export PHARMA_DATA_DIR="${PHARMA_DATA_DIR:-$HOME/personal/vipharmind/pharma-lab/data}"
+# The root .env (see .env.example) fills variables the shell does not set, as docker compose does.
+if [ -f .env ]; then
+  while IFS='=' read -r key value; do
+    case "$key" in '' | \#*) continue ;; esac
+    [ -n "${!key+set}" ] || export "$key=$value"
+  done <.env
+fi
+
+export GGUF_DIR="${GGUF_DIR:-$PWD/ai-models/gguf}"
+export PHARMA_DATA_DIR="${PHARMA_DATA_DIR:-$PWD/pharma-lab/data}"
 # `none` turns reranking off (hybrid RRF only): on this CPU (about 100 tokens/s for a 0.6B
 # model) one rerank round of 15 passages takes minutes, past the 90 s turn deadline.
 DEMO_RERANKER="${DEMO_RERANKER:-none}"
@@ -66,5 +75,5 @@ case "${1:-}" in
     up
     ;;
   down) compose down ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

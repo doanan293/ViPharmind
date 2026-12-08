@@ -1,6 +1,6 @@
 # Local stack for the pharma agent. Run from the repository root. Every ${VAR:-default} below
-# has a working default, so no root .env exists; override one with a shell variable, e.g.
-# `WEB_PORT=8081 docker compose up -d`. Overridable: ports (WEB_PORT, POSTGRES_PORT,
+# has a working default; override one in a root .env (every variable: .env.example) or with a
+# shell variable, e.g. `WEB_PORT=8081 docker compose up -d`. Overridable: ports (WEB_PORT, POSTGRES_PORT,
 # QDRANT_HTTP_PORT), COOKIE_SECURE and POSTGRES_USER/PASSWORD/DB.
 #
 # By default the backend calls the model providers configured in backend/.env (OpenRouter).

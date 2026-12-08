@@ -18,7 +18,7 @@ services:
       - "${PHARMA_DATA_DIR:-./pharma-lab/data}/corpus:/data/corpus:ro"
 
 volumes:
-  # The Gemini login, copied once from the old stack's volume (see scripts/demo-stack.sh).
+  # The Gemini login: create the volume and log in once (README, "Demo local một lệnh").
   cli_proxy_auth:
     external: true
     name: vipharmind-demo_cli_proxy_auth
