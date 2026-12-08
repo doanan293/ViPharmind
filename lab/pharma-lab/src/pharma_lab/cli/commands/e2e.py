@@ -12,9 +12,9 @@ from typing import Annotated
 
 import typer
 from openai.types import ReasoningEffort
-from pharma_agent.infrastructure.corpus.bundle_files import read_bundle
-from pharma_agent.infrastructure.llm.systemone_adapter import SystemOneAdapter
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.corpus.bundle_files import read_bundle
+from pharma_agent.infra.llm.systemone_adapter import SystemOneAdapter
+from pharma_agent.shared.settings import Settings
 from pydantic import TypeAdapter
 
 from pharma_lab.artifacts.manifest import sha256_file

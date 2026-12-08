@@ -20,7 +20,7 @@ from pharma_agent.domain.agent.schemas import (
 from pharma_agent.domain.guardrail.models import LlmGuardVerdict
 from pharma_agent.domain.llm.models import LlmRole, LlmUsage
 from pharma_agent.domain.llm.port import LlmError
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 from tests.e2e.factories import (
     FakeDecision,
     FakeRetriever,

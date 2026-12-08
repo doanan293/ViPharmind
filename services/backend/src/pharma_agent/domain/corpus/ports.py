@@ -1,4 +1,4 @@
-"""Ports the corpus application services depend on (adapters live in infrastructure)."""
+"""Ports the corpus application services depend on (adapters live in infra)."""
 
 import uuid
 from collections.abc import Mapping, Sequence

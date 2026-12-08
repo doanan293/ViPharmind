@@ -2,7 +2,7 @@ import httpx
 import pytest
 from sqlalchemy import text
 
-from pharma_agent.infrastructure.persistence.postgres.database import Database
+from pharma_agent.infra.persistence.postgres.database import Database
 from tests.api.postgres_app import (
     cookie_login,
     csrf_header,

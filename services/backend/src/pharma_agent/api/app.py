@@ -29,9 +29,9 @@ from pharma_agent.api.routers.invitations import build_invitations_router
 from pharma_agent.api.routers.jobs import build_jobs_router
 from pharma_agent.api.routers.maintenance import build_maintenance_router
 from pharma_agent.api.routers.organizations import build_organizations_router
-from pharma_agent.infrastructure.auth.users import build_auth, include_auth_routes
-from pharma_agent.infrastructure.container import ContainerFactory, open_container
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.auth.users import build_auth, include_auth_routes
+from pharma_agent.infra.container import ContainerFactory, open_container
+from pharma_agent.shared.settings import Settings
 
 
 def create_app(

@@ -6,7 +6,7 @@ from pharma_agent.domain.corpus.bundle import (
     KnowledgeBundle,
     model_slug,
 )
-from pharma_agent.infrastructure.corpus.bundle_files import (
+from pharma_agent.infra.corpus.bundle_files import (
     read_bundle,
     read_bundle_embeddings,
 )

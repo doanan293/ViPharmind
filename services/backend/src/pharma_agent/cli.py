@@ -19,24 +19,24 @@ from pharma_agent.domain.corpus.models import ReleaseSummary
 from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.domain.retrieval.models import Hit, page_label
 from pharma_agent.domain.shared.errors import DomainError
-from pharma_agent.infrastructure.auth.session_cleanup import clean_account_tables
-from pharma_agent.infrastructure.auth.superadmin import (
+from pharma_agent.infra.auth.session_cleanup import clean_account_tables
+from pharma_agent.infra.auth.superadmin import (
     list_superadmins,
     set_superadmin,
 )
-from pharma_agent.infrastructure.composition import (
+from pharma_agent.infra.composition import (
     build_application,
     build_retrieval_service,
 )
-from pharma_agent.infrastructure.corpus.bundle_files import (
+from pharma_agent.infra.corpus.bundle_files import (
     read_bundle,
     read_bundle_embeddings,
 )
-from pharma_agent.infrastructure.corpus_factory import (
+from pharma_agent.infra.corpus_factory import (
     CorpusServices,
     open_corpus_services,
 )
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +251,7 @@ def migrate(revision: str = typer.Argument("head", help="Alembic revision")) -> 
     """Áp dụng migration Postgres."""
     from alembic import command
 
-    from pharma_agent.infrastructure.persistence.postgres.alembic_config import (
+    from pharma_agent.infra.persistence.postgres.alembic_config import (
         alembic_config,
     )
 

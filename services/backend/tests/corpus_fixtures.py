@@ -30,7 +30,7 @@ from pharma_agent.domain.corpus.models import (
     collection_id_for,
     document_id_for,
 )
-from pharma_agent.infrastructure.corpus.bundle_files import (
+from pharma_agent.infra.corpus.bundle_files import (
     read_bundle,
     read_bundle_embeddings,
     write_bundle,

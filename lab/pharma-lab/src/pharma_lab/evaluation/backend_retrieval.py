@@ -13,8 +13,8 @@ from typing import Any, Protocol
 from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
 from pharma_agent.domain.retrieval.models import Hit, Query, QueryOrigin
 from pharma_agent.domain.retrieval.service import SearchResult
-from pharma_agent.infrastructure.composition import build_retrieval_service
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.composition import build_retrieval_service
+from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import sha256_file
 from pharma_lab.bundle.chunks import gold_chunk_label

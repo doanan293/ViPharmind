@@ -90,7 +90,7 @@ name = "api > infrastructure > application > domain"
 type = "layers"
 layers = [
     "pharma_agent.api",
-    "pharma_agent.infrastructure",
+    "pharma_agent.infra",
     "pharma_agent.application",
     "pharma_agent.domain",
 ]
@@ -160,7 +160,7 @@ allow_indirect_imports = true
 name = "routers reach infrastructure only through api.deps and api.app"
 type = "forbidden"
 source_modules = ["pharma_agent.api.routers"]
-forbidden_modules = ["pharma_agent.infrastructure"]
+forbidden_modules = ["pharma_agent.infra"]
 allow_indirect_imports = true
 
 [tool.vercel]

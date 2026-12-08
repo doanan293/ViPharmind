@@ -13,7 +13,7 @@ from pharma_agent.domain.retrieval.models import (
     Query,
 )
 from pharma_agent.domain.retrieval.service import SearchResult
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 
 from pharma_lab.evaluation.backend_retrieval import (
     RetrieveRequest,

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 import pytest
 from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 from tests.e2e.factories import ScriptedLlm
 
 from pharma_lab.e2e.golden import GoldenItem

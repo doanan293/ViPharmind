@@ -33,19 +33,19 @@ from qdrant_client import AsyncQdrantClient
 from sqlalchemy.engine import make_url
 
 from pharma_agent.api.app import create_app
-from pharma_agent.infrastructure.auth.superadmin import set_superadmin
-from pharma_agent.infrastructure.container import (
+from pharma_agent.infra.auth.superadmin import set_superadmin
+from pharma_agent.infra.container import (
     Container,
     ContainerFactory,
     open_container,
 )
-from pharma_agent.infrastructure.corpus_factory import open_corpus_services
-from pharma_agent.infrastructure.jobs.inprocess import InProcessDispatcher
-from pharma_agent.infrastructure.persistence.postgres.alembic_config import (
+from pharma_agent.infra.corpus_factory import open_corpus_services
+from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
+from pharma_agent.infra.persistence.postgres.alembic_config import (
     alembic_config,
 )
-from pharma_agent.infrastructure.retrieval.qdrant_index import physical_collection_name
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.retrieval.qdrant_index import physical_collection_name
+from pharma_agent.shared.settings import Settings
 from tests.account_fakes import RecordingEmailSender, RecordingSmsSender, code_in
 from tests.corpus_fixtures import (
     COLLECTION_KEY,

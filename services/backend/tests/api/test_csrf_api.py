@@ -5,7 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from pharma_agent.api.app import create_app
 from pharma_agent.api.csrf import ProblemCSRFMiddleware
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 from tests.api.harness import build_harness, settings
 
 CSRF_PROBLEM = {

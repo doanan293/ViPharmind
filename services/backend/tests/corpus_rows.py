@@ -28,7 +28,7 @@ from pharma_agent.domain.corpus.chunking import (
 )
 from pharma_agent.domain.retrieval.models import Hit
 from pharma_agent.domain.shared.text import make_preview
-from pharma_agent.infrastructure.persistence.postgres.corpus_tables import (
+from pharma_agent.infra.persistence.postgres.corpus_tables import (
     ChunkVersionTable,
     CollectionTable,
     DocumentTable,
@@ -36,7 +36,7 @@ from pharma_agent.infrastructure.persistence.postgres.corpus_tables import (
     ReleaseTable,
     SectionTable,
 )
-from pharma_agent.infrastructure.persistence.postgres.database import Database
+from pharma_agent.infra.persistence.postgres.database import Database
 
 NOW = datetime(2026, 9, 13, 8, 0, tzinfo=UTC)
 DOSAGE_KEY = "drug:paracetamol:lieu-luong-va-cach-dung"

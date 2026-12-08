@@ -83,6 +83,6 @@ type = "forbidden"
 source_modules = ["pharma_lab"]
 forbidden_modules = [
     "pharma_agent.api",
-    "pharma_agent.infrastructure.persistence",
+    "pharma_agent.infra.persistence",
 ]
 allow_indirect_imports = true

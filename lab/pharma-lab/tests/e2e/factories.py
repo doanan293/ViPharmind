@@ -21,7 +21,7 @@ from pharma_agent.domain.llm.models import (
 )
 from pharma_agent.domain.retrieval.models import Hit, Query, ReleaseScope
 from pharma_agent.domain.retrieval.service import RetrievalConfig, RetrievalService
-from pharma_agent.infrastructure.retrieval.llama_cpp_reranker import NoopReranker
+from pharma_agent.infra.retrieval.llama_cpp_reranker import NoopReranker
 from pydantic import BaseModel, Field
 
 T = TypeVar("T", bound=BaseModel)

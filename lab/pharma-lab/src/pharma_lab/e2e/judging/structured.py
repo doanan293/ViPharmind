@@ -7,8 +7,8 @@ from typing import Literal
 from openai.types import ReasoningEffort
 from pharma_agent.domain.llm.models import LlmRole, system, user
 from pharma_agent.domain.llm.port import LlmPort
-from pharma_agent.infrastructure.llm.openai_adapter import OpenAiLlmAdapter
-from pharma_agent.infrastructure.settings import LlmEndpoint, LlmSettings, Settings
+from pharma_agent.infra.llm.openai_adapter import OpenAiLlmAdapter
+from pharma_agent.shared.settings import LlmEndpoint, LlmSettings, Settings
 from pydantic import BaseModel
 
 from pharma_lab.e2e.golden import GoldenItem

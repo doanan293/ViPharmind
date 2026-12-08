@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 
 from pharma_agent.api.problems import PROBLEM_MEDIA_TYPE, PROBLEM_SCHEMA_REF
-from pharma_agent.infrastructure.settings import AuthSettings, Settings
+from pharma_agent.shared.settings import AuthSettings, Settings
 
 REF_PREFIX = "#/components/schemas/"
 # Error schemas declared by FastAPI and fastapi-users that the handlers never send.

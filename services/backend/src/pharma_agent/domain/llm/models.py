@@ -2,6 +2,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from pharma_agent.shared.roles import LlmRole
+
 
 class ChatRole(StrEnum):
     """Author of a chat message."""
@@ -44,19 +46,6 @@ class LlmUsage(BaseModel):
         )
 
 
-class LlmRole(StrEnum):
-    """Which step a model call serves; each role can be configured separately."""
-
-    GUARDRAIL = "guardrail"
-    REPHRASE = "rephrase"
-    JUDGE = "judge"
-    REFINE = "refine"
-    ANSWER = "answer"
-    SUMMARIZER = "summarizer"
-    # The ReAct agent's model calls (spec v2 §2.4).
-    AGENT = "agent"
-
-
 class StreamDelta(BaseModel):
     """A piece of a streamed answer; the final piece carries the usage."""
 
@@ -74,3 +63,14 @@ def system(content: str) -> ChatMessage:
 def user(content: str) -> ChatMessage:
     """A user message with `content`."""
     return ChatMessage(role=ChatRole.USER, content=content)
+
+
+__all__ = [
+    "ChatMessage",
+    "ChatRole",
+    "LlmRole",
+    "LlmUsage",
+    "StreamDelta",
+    "system",
+    "user",
+]

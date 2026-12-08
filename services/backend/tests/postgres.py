@@ -40,7 +40,7 @@ def fresh_database_dsn(postgres_dsn: str) -> str:
 def migrated_dsn(postgres_dsn: str) -> str:
     from alembic import command
 
-    from pharma_agent.infrastructure.persistence.postgres.alembic_config import (
+    from pharma_agent.infra.persistence.postgres.alembic_config import (
         alembic_config,
     )
 

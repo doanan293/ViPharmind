@@ -86,7 +86,7 @@ chạy `uv run lint-imports`):
 - `integrations/kaggle/workers/` không import backend (`pharma_agent`) và không import
   `config.paths`; mã worker được tải lên kernel Kaggle, nơi không có workspace pharma-lab.
 - `pharma_lab` chỉ dùng mặt công khai của backend: không `pharma_agent.api`, không
-  `pharma_agent.infrastructure.persistence`. Danh sách module backend được dùng nằm trong
+  `pharma_agent.infra.persistence`. Danh sách module backend được dùng nằm trong
   `tests/test_backend_public_api.py`.
 
 ## CLI

@@ -19,9 +19,9 @@ from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.application.memory.summarize import SummarizeConversation
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infrastructure.container import Container
-from pharma_agent.infrastructure.persistence.postgres.tables import UserTable
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.container import Container
+from pharma_agent.infra.persistence.postgres.tables import UserTable
+from pharma_agent.shared.settings import Settings
 from tests.api.asgi import running
 from tests.domain.factories import make_hit
 from tests.fakes import FakeLlm, FakeRetriever, build_deps

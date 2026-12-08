@@ -13,7 +13,7 @@ from pharma_agent.domain.corpus.models import (
     build_snapshot,
 )
 from pharma_agent.domain.retrieval.ports import RetrievalError
-from pharma_agent.infrastructure.corpus.bundle_files import read_bundle_embeddings
+from pharma_agent.infra.corpus.bundle_files import read_bundle_embeddings
 from tests.corpus_fixtures import (
     DOSAGE_SECTION,
     FIXTURE_DIR,

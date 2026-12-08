@@ -6,7 +6,7 @@ import pytest
 from pharma_agent.application.chat.context import PipelineOptions
 from pharma_agent.domain.agent.schemas import JudgeDecision, JudgeOutcome
 from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.infrastructure.settings import (
+from pharma_agent.shared.settings import (
     LlmEndpoint,
     LlmSettings,
     Settings,

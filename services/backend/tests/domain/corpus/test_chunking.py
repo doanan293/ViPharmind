@@ -23,7 +23,7 @@ from pharma_agent.domain.corpus.chunking import (
     chunk_document,
 )
 from pharma_agent.domain.corpus.identity import chunk_version_id, sha256_hex
-from pharma_agent.infrastructure.corpus import bundle_files
+from pharma_agent.infra.corpus import bundle_files
 
 GOLDEN: dict[str, Any] = json.loads(
     (Path(__file__).parent / "golden" / "chunking_v2.json").read_text(encoding="utf-8")

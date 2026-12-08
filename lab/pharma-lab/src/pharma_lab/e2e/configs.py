@@ -9,7 +9,7 @@ from enum import StrEnum
 from pharma_agent.application.chat.context import PipelineOptions
 from pharma_agent.application.chat.graph import ChatGraph, build_chat_graph
 from pharma_agent.application.chat.react_graph import build_react_graph
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 from pydantic import TypeAdapter
 
 

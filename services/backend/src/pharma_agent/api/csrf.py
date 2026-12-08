@@ -14,8 +14,8 @@ from starlette.responses import Response
 from starlette_csrf import CSRFMiddleware
 
 from pharma_agent.api.problems import problem_response
-from pharma_agent.infrastructure.auth.users import SESSION_COOKIE_NAME
-from pharma_agent.infrastructure.settings import AuthSettings
+from pharma_agent.infra.auth.users import SESSION_COOKIE_NAME
+from pharma_agent.shared.settings import AuthSettings
 
 CSRF_COOKIE_NAME: Final = "csrftoken"
 CSRF_HEADER_NAME: Final = "x-csrftoken"

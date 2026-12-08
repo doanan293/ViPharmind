@@ -2,24 +2,13 @@ from pydantic import BaseModel, ConfigDict
 
 from pharma_agent.domain.llm.models import LlmUsage
 from pharma_agent.domain.shared.errors import DomainError
+from pharma_agent.shared.budget import BudgetLimits
 
 
 class BudgetExhausted(DomainError):
     """A turn used more LLM calls or tokens than its limits allow."""
 
     code = "BUDGET_EXHAUSTED"
-
-
-class BudgetLimits(BaseModel):
-    """Per-turn limits on search rounds, LLM calls, tokens, evidence and time."""
-
-    model_config = ConfigDict(frozen=True)
-
-    max_search_rounds: int = 3
-    max_llm_calls: int = 10
-    max_tokens: int = 40_000
-    max_evidence_chars: int = 60_000
-    deadline_seconds: float = 90.0
 
 
 class BudgetUsage(BaseModel):
@@ -50,3 +39,6 @@ class BudgetUsage(BaseModel):
     def with_search(self) -> "BudgetUsage":
         """A copy with one more search round."""
         return self.model_copy(update={"search_rounds": self.search_rounds + 1})
+
+
+__all__ = ["BudgetExhausted", "BudgetLimits", "BudgetUsage"]

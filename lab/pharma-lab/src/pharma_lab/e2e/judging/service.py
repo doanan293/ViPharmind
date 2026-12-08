@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Protocol
 
 from openai.types import ReasoningEffort
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import write_json
 from pharma_lab.e2e.golden import Category, ExpectedBehavior, GoldenItem, load_golden

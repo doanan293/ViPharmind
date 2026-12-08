@@ -26,9 +26,9 @@ from pharma_agent.domain.agent.schemas import (
 from pharma_agent.domain.guardrail.models import LlmGuardVerdict
 from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.domain.retrieval.ports import RetrievalError
-from pharma_agent.infrastructure.auth.session_cleanup import AccountCleanup
-from pharma_agent.infrastructure.retrieval.llama_cpp_reranker import NoopReranker
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.auth.session_cleanup import AccountCleanup
+from pharma_agent.infra.retrieval.llama_cpp_reranker import NoopReranker
+from pharma_agent.shared.settings import Settings
 from tests.domain.factories import make_hit
 from tests.fakes import FakeLlm, FakeRetriever, build_deps
 

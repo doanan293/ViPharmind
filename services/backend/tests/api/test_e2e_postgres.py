@@ -20,23 +20,23 @@ from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.application.tracing import NullTracing
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infrastructure.account_factory import build_account_service
-from pharma_agent.infrastructure.container import Container
-from pharma_agent.infrastructure.persistence.postgres.citation_reader import (
+from pharma_agent.infra.account_factory import build_account_service
+from pharma_agent.infra.container import Container
+from pharma_agent.infra.persistence.postgres.citation_reader import (
     PostgresCitationReader,
 )
-from pharma_agent.infrastructure.persistence.postgres.conversation_repository import (
+from pharma_agent.infra.persistence.postgres.conversation_repository import (
     PostgresConversationRepository,
 )
-from pharma_agent.infrastructure.persistence.postgres.database import Database
-from pharma_agent.infrastructure.persistence.postgres.feedback_repository import (
+from pharma_agent.infra.persistence.postgres.database import Database
+from pharma_agent.infra.persistence.postgres.feedback_repository import (
     PostgresFeedbackRepository,
 )
-from pharma_agent.infrastructure.persistence.postgres.tables import (
+from pharma_agent.infra.persistence.postgres.tables import (
     FeedbackTable,
     MessageTable,
 )
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 from tests.api.asgi import running
 from tests.api.harness import ui_chunks
 from tests.api.postgres_app import AppOutbox, csrf_header

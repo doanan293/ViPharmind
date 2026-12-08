@@ -2,7 +2,7 @@
 
 - Every application feature exposes its use cases on a class whose dependencies come in
   through the constructor (no use case written as free functions over global objects).
-- No module-level state in domain, application or infrastructure: a module-level value is a
+- No module-level state in domain, application or infra: a module-level value is a
   named constant (UPPER_CASE), a type alias, a logger or `__all__`, never a lowercase global
   built by a call or a mutable literal (clients, caches, registries).
 """
@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "pharma_agent"
-STATE_FREE_LAYERS = ("domain", "application", "infrastructure")
+STATE_FREE_LAYERS = ("domain", "application", "infra")
 # Module-level calls allowed under a lowercase name: they hold no mutable state.
 STATELESS_FACTORIES = frozenset({"logging.getLogger", "getLogger"})
 
@@ -74,7 +74,7 @@ def _module_state(module: Path, root: Path = PACKAGE) -> list[str]:
     return bad
 
 
-def test_no_module_level_state_in_domain_application_or_infrastructure() -> None:
+def test_no_module_level_state_in_domain_application_or_infra() -> None:
     found = [
         entry
         for layer in STATE_FREE_LAYERS

@@ -11,8 +11,8 @@ from typer.testing import CliRunner, Result
 
 from pharma_agent import cli
 from pharma_agent.domain.corpus.models import build_snapshot
-from pharma_agent.infrastructure.corpus_factory import CorpusServices
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.corpus_factory import CorpusServices
+from pharma_agent.shared.settings import Settings
 from tests.collection_fakes import build_collection_service
 from tests.corpus_fixtures import (
     DOSAGE_SECTION,

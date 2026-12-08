@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import write_json
 

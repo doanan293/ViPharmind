@@ -427,7 +427,7 @@ def check_no_decision_roles(env_file: Path) -> None:
     """A kernel cannot reach the local decision model; refuse instead of answering with
     a different one."""
     from pharma_agent.domain.llm.models import LlmRole
-    from pharma_agent.infrastructure.settings import LlmEndpoint, Settings
+    from pharma_agent.shared.settings import LlmEndpoint, Settings
 
     # Read the declared providers, not `resolve()`: an env file may configure no LLM.
     llm = Settings(_env_file=env_file).llm

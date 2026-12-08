@@ -22,16 +22,16 @@ from pharma_agent.application.errors import (
     ServiceStarting,
 )
 from pharma_agent.application.feedback.service import FeedbackService
-from pharma_agent.infrastructure.auth.client_ip import request_client_ip
-from pharma_agent.infrastructure.auth.users import (
+from pharma_agent.infra.auth.client_ip import request_client_ip
+from pharma_agent.infra.auth.users import (
     SESSION_COOKIE_NAME,
     Auth,
     SessionLogin,
 )
-from pharma_agent.infrastructure.container import Container
-from pharma_agent.infrastructure.maintenance import Maintenance, MaintenanceReport
-from pharma_agent.infrastructure.organizations_factory import OrganizationServices
-from pharma_agent.infrastructure.persistence.postgres.tables import UserTable
+from pharma_agent.infra.container import Container
+from pharma_agent.infra.maintenance import Maintenance, MaintenanceReport
+from pharma_agent.infra.organizations_factory import OrganizationServices
+from pharma_agent.infra.persistence.postgres.tables import UserTable
 
 UserIdDependency = Callable[..., Awaitable[str]]
 

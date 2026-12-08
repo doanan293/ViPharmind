@@ -9,7 +9,7 @@ from typing import Protocol
 
 from openai import AsyncOpenAI
 from openai.types import ReasoningEffort
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.shared.settings import Settings
 from ragas._analytics import get_userid
 from ragas.embeddings import OpenAIEmbeddings
 from ragas.llms import llm_factory

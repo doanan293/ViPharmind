@@ -218,7 +218,7 @@ uv run pytest -q -m integration  # cần Docker (Qdrant thật)
   reranker giữ 5 chunk (`rerank.top_n`); tối đa 3 vòng, evidence tối đa 60.000 ký tự.
 - `src/pharma_agent/application`: use case theo từng feature (`chat`, `conversation`,
   `feedback`, `memory`, `corpus`), gồm cả vòng lặp agentic RAG trên LangGraph và progress events.
-- `src/pharma_agent/infrastructure`: OpenAI, Qdrant, llama.cpp, Postgres, settings, composition root.
+- `src/pharma_agent/infra`: OpenAI, Qdrant, llama.cpp, Postgres, settings, composition root.
 - `src/pharma_agent/api`: router FastAPI, chỉ gọi xuống `application`.
 
 Quy tắc phụ thuộc được ép bằng import-linter, contract trong `[tool.importlinter]` của `pyproject.toml`, chạy `uv run lint-imports`:

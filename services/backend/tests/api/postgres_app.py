@@ -12,20 +12,20 @@ from pharma_agent.api.app import create_app
 from pharma_agent.application.conversation.service import ConversationService
 from pharma_agent.domain.corpus.ports import VectorIndex
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infrastructure.account_factory import build_account_service
-from pharma_agent.infrastructure.collections_factory import (
+from pharma_agent.infra.account_factory import build_account_service
+from pharma_agent.infra.collections_factory import (
     build_collection_service,
     build_content_service,
 )
-from pharma_agent.infrastructure.container import Container
-from pharma_agent.infrastructure.jobs.inprocess import InProcessDispatcher
-from pharma_agent.infrastructure.maintenance import Maintenance
-from pharma_agent.infrastructure.organizations_factory import (
+from pharma_agent.infra.container import Container
+from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
+from pharma_agent.infra.maintenance import Maintenance
+from pharma_agent.infra.organizations_factory import (
     build_organization_services,
 )
-from pharma_agent.infrastructure.persistence.postgres.database import Database
-from pharma_agent.infrastructure.publishing_factory import Publishing, build_publishing
-from pharma_agent.infrastructure.settings import Settings
+from pharma_agent.infra.persistence.postgres.database import Database
+from pharma_agent.infra.publishing_factory import Publishing, build_publishing
+from pharma_agent.shared.settings import Settings
 from tests.account_fakes import RecordingEmailSender, RecordingSmsSender
 from tests.api.asgi import running
 from tests.corpus_memory import InMemoryVectorIndex

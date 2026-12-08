@@ -2,7 +2,7 @@
 
 Public API: the models, ``BUNDLE_SCHEMA_VERSION``, ``model_slug``, ``encode_vector`` and
 ``decode_vector``, and the checks that work on content already read. The bundle files are
-read and written by ``pharma_agent.infrastructure.corpus.bundle_files``: pharma-lab builds a
+read and written by ``pharma_agent.infra.corpus.bundle_files``: pharma-lab builds a
 ``KnowledgeBundle``, calls ``write_bundle`` and then adds each model's vectors with
 ``write_bundle_embeddings``; the backend import calls ``read_bundle`` and loads the vectors
 of its model with ``read_bundle_embeddings``. Both sides run the same checks, defined here.
