@@ -55,3 +55,31 @@ backend/_uv/
 # Third-party agent skills: reinstall from skills-lock.json
 .agents/skills/
 .claude/skills/
+
+# SoICT 2026 paper (docs/report): LaTeX build files and local-only inputs
+docs/report/**/*.aux
+docs/report/**/*.bbl
+docs/report/**/*.blg
+docs/report/**/*.fdb_latexmk
+docs/report/**/*.fls
+docs/report/**/*.log
+docs/report/**/*.out
+docs/report/**/*.synctex.gz
+docs/report/**/*.synctex(busy)
+docs/report/**/*.pdf
+docs/report/**/*.xdv
+docs/report/**/preview/
+docs/report/**/abstract.txt
+docs/report/**/*.zip
+docs/report/**/submission/
+docs/report/**/instruction.md
+
+# SoICT 2026 talk and poster: generated round-trip workspaces (make.sh rebuilds them)
+docs/presentation/**/projects/
+docs/poster/**/projects/
+docs/poster/build/template-a0.pptx
+# Build outputs; make.sh and render_pdf.py rebuild them. Final files are attached to a GitHub Release.
+docs/presentation/**/SoICT2026_ViPharmInd_talk.pptx
+docs/presentation/**/SoICT2026_ViPharmInd_talk_backup.pdf
+docs/poster/**/SoICT2026_ViPharmInd_poster.pptx
+docs/poster/**/SoICT2026_ViPharmInd_poster.pdf
