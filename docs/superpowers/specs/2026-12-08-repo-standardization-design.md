@@ -62,7 +62,7 @@ Work on the current paper continues: paper sources are edited in place (`docs/re
 - Backend and frontend deploy on Vercel from their Root Directory (today `backend`,
   `frontend`); the backend function entry is `src/pharma_agent/api/asgi.py`
   (`backend/vercel.json`, `[tool.vercel]`). Moving directories requires the owner to change
-  Root Directory in both Vercel projects; the PR that moves them says so in its description.
+  Root Directory in both Vercel projects; the PR says so in its first lines.
 - `pharma-lab data push` archives what the root `.gitignore` ignores under `pharma-lab/data`
   (579 MB, ignored): the data rules must be rewritten exactly for the new path, and the data
   moved with `git mv`/`mv`, not regenerated.
@@ -86,9 +86,12 @@ Work on the current paper continues: paper sources are edited in place (`docs/re
 
 **How the work lands**
 
-- A. One PR per step, merged in order, each green on its own. **Chosen:** each review stays
-  small and `main` stays usable between steps.
-- B. One large branch. Rejected: long-lived conflicts, hard to review.
+- A. One PR per step, merged in order. First chosen so the paper work could land between
+  steps; that reason is gone (no separate paper track), and the Vercel changes would come at
+  two different merges.
+- B. One branch, one PR, one or more commits per stage, every stage green before the next.
+  **Chosen** *(owner's decision, 2026-12-08)*: one review and one deploy switch; commits per
+  stage keep the history bisectable and the review readable commit by commit.
 
 ## Target layout
 
@@ -219,7 +222,7 @@ Changes from today:
   stay out of the kernel)*. Because `settings.yaml` lives inside the package (below), the
   kernel loads the same YAML as production. If alembic needs `alembic.ini`, the kernel builds
   the config in code or the bundle includes it *(builder's call)*.
-- Effective settings for an unchanged environment are identical before and after PR 4
+- Effective settings for an unchanged environment are identical before and after the settings stage
   (`run_identity.py` derives a run's identity from them); a test loads settings the old way
   and the new way and compares.
 
@@ -258,7 +261,7 @@ Changes from today:
   that differs between deployments goes in `.env`; a value that is the same everywhere goes in
   YAML.
 - The YAML's values are today's effective values for those fields (code defaults unless every
-  deployment overrides them identically), so no behaviour changes. PR 4 lists the Vercel
+  deployment overrides them identically), so no behaviour changes. The PR lists the Vercel
   environment variables the owner should delete because they moved to YAML, and
   `devops/vercel/sync_env.py` stops pushing them (and reports keys on Vercel it no longer
   manages rather than deleting them silently).
@@ -366,27 +369,52 @@ Changes from today:
   - hadolint on `devops/docker/*.Dockerfile` (pre-commit `files:` updated), gitleaks, uv-lock.
 - Backend coverage gate lowered from 90% to 85%.
 
-## Delivery: six PRs, in order
+## Delivery: one PR, seven stages in order
 
-1. **docs + devops**: delete leftovers (runbook moved first), retire the old name (moves above),
-   compose/Docker and `fetch-models.sh` into `devops/`, demo tooling into the lab, all references updated.
-2. **layout**: `services/backend`, `services/frontend`, `lab/pharma-lab`, data and
-   `.gitignore` rules moved exactly; PR description tells the owner to set Vercel Root
-   Directory to `services/backend` and `services/frontend`.
-3. **backend architecture + scripts**, in two PRs:
-   - 3a: layers, `shared`, ports to `domain`, wiring to `api/composition`, contracts, CLI →
-     scripts, lab wiring, its drift test and the Kaggle kernel path;
-   - 3b: auth split (`api/auth/` + `infra` adapters, domain user type to routers). Until 3b
-     lands, contract 5 is not yet added; it is added in 3b, never relaxed.
-4. **settings**: `settings.yaml`, `.env.example` trimmed, loading order, tests, compose and
-   Vercel env updated (`sync_env.py` pushes only `.env.production` keys).
-5. **frontend**: shadcn re-added, Biome and test rule changes, CI coverage run.
+Branch `chore/repo-standardization`, one PR. Each stage ends with every project's checks
+green and its own commit(s):
 
-Then the guide and `AGENTS.md` are rewritten in the PR that changes each area (each PR
-updates its own section), and a final check that every rule has its bracketed check.
+1. **docs + devops**: delete leftovers (runbook moved first), retire the old name, compose,
+   Docker and `fetch-models.sh` into `devops/`, demo tooling into the lab.
+2. **layout**: `services/backend`, `services/frontend`, `lab/pharma-lab`; data and
+   `.gitignore` rules moved exactly.
+3. **backend layers + scripts**: `shared`, `infra`, ports to `domain`, wiring to
+   `api/composition`, contracts, CLI → scripts, lab wiring, its drift test, Kaggle kernel path.
+4. **auth split**: `api/auth/` + `infra` adapters; then the "api reaches infra only through
+   its composition" contract.
+5. **settings**: `settings.yaml`, one root `.env`, loading order, tests, `sync_env.py`.
+6. **frontend**: shadcn re-added, Biome and test rule changes, CI coverage run.
+7. **guide**: `AGENTS.md` and `docs/engineering-guide.md` rewritten, every rule with its check.
 
-Each PR is green on every project's checks before merge; behaviour is unchanged (backend
-API tests, frontend tests and the e2e Playwright suite where the stack is available).
+The template changes (section "Template repository") are made in that repository alongside.
+
+The PR body starts with the owner's steps at merge: set Vercel Root Directory to
+`services/backend` and `services/frontend`, delete the Vercel variables that moved to
+`settings.yaml` (listed), and merge the local `.env` files with the given command.
+Behaviour is unchanged (backend API tests, frontend tests and the e2e Playwright suite where
+the stack is available).
+
+## Template repository (`~/personal/resource/uv-monorepo-template`)
+
+Three changes so the template states what ViPharmind now follows *(owner's decision)*:
+
+1. **`ignore_imports` rule made consistent.** `AGENTS.md` forbids `ignore_imports`, while each
+   service's contract "Only api/dependencies.py builds infra adapters" uses one for the
+   composition root. Reword the rule in `AGENTS.md` and the guide: the composition root's
+   entry in that one contract is the only allowed `ignore_imports`; adding any other to make
+   `lint-imports` pass is forbidden. A test in each service (`tests/test_architecture.py`)
+   asserts the only `ignore_imports` in `pyproject.toml` is the composition root's.
+2. **Operations scripts.** Guide, "Layers": add `scripts/` (outside the package, one file per
+   task, each wires what it uses, may import any layer, nothing imports it) as an entry point
+   next to `api` and `worker`; "no CLI inside the package" as a rule.
+3. **Settings split.** Guide, "Configuration and Docker": secrets and values that differ per
+   deployment in the root `.env`; values the same in every deployment in a committed
+   `settings.yaml` inside the service package (pydantic-settings YAML source, environment
+   overrides it). The sample services need no YAML; the rule is stated, not demonstrated.
+
+The template's own checks (its `AGENTS.md` commands for every service) pass after the change.
+The template's `AGENTS.md` says humans commit: the changes are left uncommitted there for
+the owner.
 
 ## Left to the builder
 

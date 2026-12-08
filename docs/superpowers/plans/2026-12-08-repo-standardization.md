@@ -7,8 +7,9 @@ services under `services/`, lab under `lab/`, ops files under `devops/`, a real 
 backend without a CLI, one root `.env` plus a committed `settings.yaml`, upstream shadcn with
 normal frontend rules, and a short guide whose every rule names its check.
 
-**Architecture:** Six PRs merged in order (Parts 1–6 below); each part branches from `main` after
-the previous part merged and is green on every project's checks on its own. Moves use `git mv`
+**Architecture:** One branch (`chore/repo-standardization`), one PR, six stages (Parts 1–6) plus
+the template changes (Part 7); every stage ends green on every project's checks with its own
+commits. Moves use `git mv`
 so history follows. Behaviour visible to users and the API contract do not change.
 
 **Tech Stack:** uv workspace (Python 3.12, FastAPI, pydantic-settings, SQLAlchemy, alembic,
@@ -30,9 +31,9 @@ plan only adds the decisions the spec leaves open).
   data rules are rewritten for the new path with identical meaning.
 - Backend coverage gate 85% (`--cov=src --cov-fail-under=85`); frontend 80% lines/statements.
 - Each part ends with every changed project's checks passing (commands in "Checks" below).
-- Vercel: after Part 2 merges the owner sets Root Directory to `services/backend` and
-  `services/frontend`; after Part 5 merges the owner deletes the Vercel variables Part 5 lists.
-  Each PR body says so in its first line.
+- Vercel and local env: the PR body starts with the owner's steps at merge — set Vercel Root
+  Directory to `services/backend` and `services/frontend`, delete the Vercel variables Part 5
+  lists, merge the local `.env` files with the command from Task 5.2.
 
 ### Checks (run from the project directory; paths after Part 2)
 
@@ -68,7 +69,7 @@ pre-commit run --all-files
 
 ---
 
-## Part 1 — PR "docs and devops" (branch `chore/repo-standardization`, already holds the spec)
+## Part 1 — docs and devops
 
 ### Task 1.1: Delete leftovers, keep the runbook
 
@@ -116,11 +117,10 @@ pre-commit run --all-files
 - [ ] **Step 4:** Update `demo_stack.sh` (paths to compose files, `GGUF_DIR` default `./ai-models/gguf` relative to the repo root found via `git rev-parse --show-toplevel`), `demo_video.py` usage line, and the lab's `runtime/compose.py` compose paths.
 - [ ] **Step 5:** Verify: `docker compose -f devops/compose/compose.yaml config -q` and the same with each override; `docker build -f devops/docker/backend.Dockerfile .` and `-f devops/docker/frontend.Dockerfile .` succeed; `cd pharma-lab && uv run pytest tests/demo tests/runtime -q` passes; `pre-commit run hadolint --all-files` checks both Dockerfiles.
 - [ ] **Step 6:** Commit `chore(devops): compose, Dockerfiles and model fetch under devops/; demo tooling in the lab`.
-- [ ] **Step 7:** Open PR 1 (body: what moved, the new compose invocation). Wait for merge.
 
 ---
 
-## Part 2 — PR "layout" (branch `chore/layout` from `main`)
+## Part 2 — layout
 
 ### Task 2.1: Move the projects
 
@@ -174,11 +174,11 @@ def test_config_files_use_the_new_project_paths() -> None:
   Run with `uv run pytest devops -q` (root dev group has pytest); add it to CI's lab job or a new `repo` job and to pre-commit.
 - [ ] **Step 2:** Run it: FAIL listing the stale paths. Fix them all. Run: PASS.
 - [ ] **Step 3:** Verify every Checks block passes; `act`-free CI check: push the branch and confirm every CI job ran (none skipped by a stale filter).
-- [ ] **Step 4:** Commit `chore: services/ and lab/ layout`; open PR 2, first body line: "After merge: set Vercel Root Directory to services/backend and services/frontend." Wait for merge and for the owner to confirm both Vercel deploys are green.
+- [ ] **Step 4:** Commit `chore: services/ and lab/ layout`.
 
 ---
 
-## Part 3 — PR "backend layers and scripts" (branch `refactor/backend-layers`)
+## Part 3 — backend layers and scripts
 
 All paths below are under `services/backend/`; package root `src/pharma_agent/`.
 
@@ -288,11 +288,11 @@ forbidden_modules = ["pharma_agent.api", "pharma_agent.main"]
 - [ ] **Step 1: Failing test** `test_lab_and_backend_build_the_same_agent`: build both from the same `Settings` with fake `llm`, `embedder`, `decision`, `agent_model`; assert equal: per-role `ResolvedEndpoint` (`settings.llm` resolution), retrieval stack parameters (`mode`, `prefetch_k`, `rrf_k`, `candidate_k`, rerank `top_n`/`max_candidates`), `deps.budget`, guard thresholds, and the set of graph node names. Run: FAIL (module missing).
 - [ ] **Step 2:** Write `agent_wiring.py`; switch the lab imports; add the contract. Run the test: PASS; `uv run lint-imports` passes.
 - [ ] **Step 3:** Kaggle kernel: `test_kernel_worker*` tests updated to the new calls pass; build the kernel source zip once (`pharma-lab` kaggle packaging command) and assert it contains `pharma_agent/settings.yaml`-ready package dir and the migrations.
-- [ ] **Step 4:** Commit `refactor(lab): wire the production agent without the backend's HTTP layer`; open PR 3. Wait for merge.
+- [ ] **Step 4:** Commit `refactor(lab): wire the production agent without the backend's HTTP layer`.
 
 ---
 
-## Part 4 — PR "auth split" (branch `refactor/auth-split`)
+## Part 4 — auth split
 
 ### Task 4.1: fastapi-users glue in `api/auth/`, database side in `infra/`
 
@@ -323,11 +323,11 @@ allow_indirect_imports = true
 
 - [ ] **Step 1: Failing test** `test_every_api_module_outside_composition_is_in_the_contract` (lists `api/*` modules and packages except `composition`, compares with `source_modules`). Run: FAIL.
 - [ ] **Step 2:** Add the contract; fix breaks by moving code (an `api` module needing a domain type gets it re-exported from the application feature that owns it). `uv run lint-imports && uv run pytest -m "" --cov=src --cov-fail-under=85 -q` pass.
-- [ ] **Step 3:** Commit `refactor(backend): api reaches infra only through its composition`; open PR 4. Wait for merge.
+- [ ] **Step 3:** Commit `refactor(backend): api reaches infra only through its composition`.
 
 ---
 
-## Part 5 — PR "settings" (branch `refactor/settings`)
+## Part 5 — settings
 
 ### Task 5.1: `settings.yaml` for values that are the same everywhere
 
@@ -363,13 +363,13 @@ YAML is the single source.
 **Interfaces:** `sync_env.select(env: dict[str, str], target: Literal["backend", "frontend"]) -> dict[str, str]` — backend: keys starting `PHARMA_` minus YAML-owned keys (prints those still set on Vercel as "delete on Vercel: …"); frontend: exactly `API_INTERNAL_URL`, `PUBLIC_SITE_URL`, `API_PROXY_SECRET`, `THEME_COOKIE_SECRET`.
 
 - [ ] **Step 1: Failing tests** above. Run: FAIL.
-- [ ] **Step 2:** Implement. Do not touch the owner's local `.env` files; the PR body gives the one-time merge command: `cat services/backend/.env services/frontend/.env lab/pharma-lab/.env .env 2>/dev/null > .env.merged` then review and rename, and the same for `.env.production`.
+- [ ] **Step 2:** Implement. Do not touch the owner's local `.env` files; the PR body will give the one-time merge command: `cat services/backend/.env services/frontend/.env lab/pharma-lab/.env .env 2>/dev/null > .env.merged` then review and rename, and the same for `.env.production`.
 - [ ] **Step 3:** Run every Checks block and `docker compose -f devops/compose/compose.yaml --env-file .env config -q`.
-- [ ] **Step 4:** Commit `feat: one root .env; settings.yaml for shared values`; open PR 5, first body lines: the Vercel variables to delete (the YAML-owned `PHARMA_*` names `sync_env.py` reports) and the merge command. Wait for merge.
+- [ ] **Step 4:** Commit `feat: one root .env; settings.yaml for shared values`; keep the list of Vercel variables to delete (the YAML-owned `PHARMA_*` names `sync_env.py` reports) for the PR body.
 
 ---
 
-## Part 6 — PR "frontend" (branch `refactor/frontend-standard`)
+## Part 6 — frontend and guide
 
 All paths under `services/frontend/`.
 
@@ -401,9 +401,44 @@ All paths under `services/frontend/`.
 - [ ] **Step 1: Failing test** `test_every_guide_rule_names_its_check`: every bullet and table row under the guide's rule sections ends with a bracketed check from the set `{import-linter, ruff <code>, pyrefly, biome, test_architecture, test_import_contracts, test_settings_sources, architecture.test, jsdoc.test, CI coverage, review}`. Run: FAIL on today's guide.
 - [ ] **Step 2:** Rewrite the guide modelled on the template's: sections Reuse, Backend layers (the spec's table and diagram), Backend code, Settings (.env vs YAML rule), Frontend (the rule table's "Now" column), Tests, API. One line per rule ending in its check. `AGENTS.md`: project list with new paths, the Checks block above, three workflow rules (fix never suppress; run every changed project's checks; never loosen a contract).
 - [ ] **Step 3:** Test PASS; total length of `AGENTS.md` + guide ≤ the current 172 lines.
-- [ ] **Step 4:** Commit `docs: short guide, every rule tied to its check`; open PR 6. Wait for merge.
+- [ ] **Step 4:** Commit `docs: short guide, every rule tied to its check`.
 
 ---
+
+---
+
+## Part 7 — template repository and the PR
+
+Paths under `~/personal/resource/uv-monorepo-template` (its own git repository). Its
+`AGENTS.md` says humans commit: leave these changes uncommitted and list them for the owner.
+
+### Task 7.1: Template rules match what ViPharmind follows
+
+**Files:**
+- Modify: `AGENTS.md` (the `ignore_imports` bullet), `docs/engineering-guide.md` ("Layers" table and tree, "Rules", "Configuration and Docker")
+- Test: `services/{catalog-service,order-service,import-worker}/tests/test_architecture.py::test_only_the_composition_root_is_ignored`
+
+- [ ] **Step 1: Failing test** in each service:
+
+```python
+def test_only_the_composition_root_is_ignored() -> None:
+    contracts = tomllib.loads(PYPROJECT.read_text())["tool"]["importlinter"][
+        "contracts"
+    ]
+    ignored = [i for c in contracts for i in c.get("ignore_imports", [])]
+    assert ignored == [f"{PACKAGE}.{ENTRY}.{ROOT} -> {PACKAGE}.infra.**"]
+```
+
+  with `ENTRY, ROOT` = `api, dependencies` for HTTP services and `worker, runner` for the
+  worker. Run: PASS today (it pins the current state); it fails if anyone adds an ignore.
+- [ ] **Step 2:** `AGENTS.md`: replace "fix the import, never loosen or `ignore_imports` a contract to make `lint-imports` pass" with "fix the import; never loosen a contract or add `ignore_imports` (the composition root's single entry is the only one)".
+- [ ] **Step 3:** Guide: add `scripts/` to the layer diagram (`api | worker | scripts ──► application ──► domain ◄── infra`), the tree (`services/<name>/scripts/`) and the table (row: "Operations, one file per task, wires what it uses | any layer; nothing imports it"); a Rules bullet "No CLI inside the package: operations are `scripts/`"; in "Configuration and Docker" a bullet "Secrets and values that differ per deployment go in the root `.env`; values the same in every deployment go in a committed `settings.yaml` inside the package (pydantic-settings YAML source; environment overrides it)".
+- [ ] **Step 4:** Run the template's checks in every service (its `AGENTS.md` block): all pass. `git status` there lists only the files above.
+
+### Task 7.2: Open the PR
+
+- [ ] **Step 1:** Every Checks block passes; `git grep -n -i -E "paper[-_ ]?v2"` prints nothing; CI runs every job on the pushed branch.
+- [ ] **Step 2:** Push `chore/repo-standardization` and open one PR. Body, in order: the owner's merge steps (Vercel Root Directories, Vercel variables to delete from Task 5.2, local `.env` merge command), then one section per stage listing what moved or changed, the shadcn difference list from Task 6.1, and the template changes left uncommitted. No attribution lines.
 
 ## Deviations from the spec (decided while planning)
 
@@ -416,5 +451,5 @@ All paths under `services/frontend/`.
 - The optional "infra adapters are independent" contract is not added: the spec makes it
   conditional, and the builder adds it in Task 3.4 only if `lint-imports` passes with it
   unchanged code; otherwise the PR says it was left out.
-- The guide is rewritten in Part 6 in one task rather than per PR, so each earlier PR only
+- The guide is rewritten in Part 6 in one task rather than per stage, so each earlier stage only
   updates path mentions; its rules describe the finished state.
