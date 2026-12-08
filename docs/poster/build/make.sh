@@ -4,9 +4,19 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 POSTER="$(dirname "$HERE")"
-SK="$(cd "$POSTER/../.." && pwd)/.claude/skills/ppt-master/scripts"
+REPO="$(cd "$POSTER/../.." && pwd)"
+# ppt-master comes from skills-lock.json: `npx skills install` puts it in .agents/skills
+# and links it from .claude/skills.
+SK=""
+for d in "$REPO/.agents/skills/ppt-master/scripts" "$REPO/.claude/skills/ppt-master/scripts"; do
+  if [ -f "$d/svg_to_pptx.py" ]; then SK="$d"; break; fi
+done
+if [ -z "$SK" ]; then
+  echo "error: ppt-master skill not found; from the repo root run: npx skills install -a claude-code" >&2
+  exit 1
+fi
 W="$POSTER/projects/poster_a0"
-PY=/usr/bin/python3
+PY="${PYTHON:-/usr/bin/python3}"
 OUT="${1:-}"
 
 if [ ! -f "$HERE/template-a0.pptx" ]; then

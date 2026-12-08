@@ -16,7 +16,7 @@ from lib import circle, fmt, mtext, path, rect, text
 
 FONTS = Path(__file__).resolve().parents[2] / "presentation" / "fonts"
 # Poppins has no Vietnamese glyphs (ụ ữ ơ ệ …); Vietnamese lines use Montserrat
-VI_FONT_DIR = Path.home() / ".local" / "share" / "fonts" / "Montserrat"
+VI_FONT_DIR = FONTS
 VI_FAMILY = "Montserrat"
 
 # palette (spec §4)

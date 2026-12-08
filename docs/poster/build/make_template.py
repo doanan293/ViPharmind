@@ -36,7 +36,7 @@ def drop_unused_fonts(prs) -> None:
         lst.remove(ef)
 
 
-VI_DIR = Path.home() / ".local" / "share" / "fonts" / "Montserrat"
+VI_DIR = HERE.parents[1] / "presentation" / "fonts"
 VI_FACES = [  # (role, variable source, weight)
     ("regular", "Montserrat-Variable.ttf", 400),
     ("bold", "Montserrat-Variable.ttf", 700),

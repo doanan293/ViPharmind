@@ -24,7 +24,7 @@ FACES = [
     ("IBM Plex Mono", "IBMPlexMono-Bold.ttf", 700, "normal"),
 ]
 # Vietnamese lines (Poppins lacks Vietnamese glyphs): Montserrat variable fonts
-VI_DIR = Path.home() / ".local" / "share" / "fonts" / "Montserrat"
+VI_DIR = FONTS
 VI_STATIC = [
     # (variable source, weight, style, static file)
     ("Montserrat-Variable.ttf", 400, "normal", "Montserrat-Regular.ttf"),
