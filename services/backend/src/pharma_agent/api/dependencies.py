@@ -6,8 +6,10 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from pharma_agent.api.composition.auth import (
+from pharma_agent.api.auth.client_ip import request_client_ip
+from pharma_agent.api.auth.users import (
     SESSION_COOKIE_NAME,
+    AppUser,
     Auth,
     SessionLogin,
 )
@@ -30,8 +32,6 @@ from pharma_agent.application.errors import (
     ServiceStarting,
 )
 from pharma_agent.application.feedback.service import FeedbackService
-from pharma_agent.infra.auth.client_ip import request_client_ip
-from pharma_agent.infra.persistence.postgres.tables import UserTable
 
 UserIdDependency = Callable[..., Awaitable[str]]
 
@@ -69,7 +69,7 @@ def require_feedback(container: Container) -> FeedbackService:
 
 def user_id_dependency(auth: Auth) -> UserIdDependency:
     async def current_user_id(
-        user: Annotated[UserTable, Depends(auth.current_active_user)],
+        user: Annotated[AppUser, Depends(auth.current_active_user)],
     ) -> str:
         return user.id.hex
 

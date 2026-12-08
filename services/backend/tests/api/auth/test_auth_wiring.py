@@ -6,10 +6,11 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi_users.authentication import CookieTransport
 from pydantic import SecretStr
 from starlette.routing import NoMatchFound
-
-from pharma_agent.api.composition.auth import build_auth, include_auth_routes
-from pharma_agent.shared.settings import AuthSettings
 from tests.api.asgi import running
+
+from pharma_agent.api.auth.users import include_auth_routes
+from pharma_agent.api.composition.auth import wire_auth
+from pharma_agent.shared.settings import AuthSettings
 
 SECRET = "s" * 40
 
@@ -21,7 +22,7 @@ def no_sessions(_request: Request) -> NoReturn:
 
 def auth_router(settings: AuthSettings) -> APIRouter:
     router = APIRouter()
-    include_auth_routes(router, build_auth(settings, no_sessions))
+    include_auth_routes(router, wire_auth(settings, no_sessions))
     return router
 
 
@@ -39,13 +40,13 @@ def test_routes_without_google() -> None:
     for name in ("oauth:google.cookie.authorize", "oauth:google.cookie.callback"):
         with pytest.raises(NoMatchFound):
             router.url_path_for(name)
-    auth = build_auth(settings, no_sessions)
+    auth = wire_auth(settings, no_sessions)
     assert auth.google is None
     assert [backend.name for backend in auth.users.authenticator.backends] == ["cookie"]
 
 
 def test_cookie_backend_follows_session_settings() -> None:
-    auth = build_auth(
+    auth = wire_auth(
         AuthSettings(
             jwt_secret=SecretStr(SECRET),
             session_lifetime_seconds=3600,
@@ -83,7 +84,7 @@ def test_routes_with_google_use_the_cookie_backend() -> None:
 
 def test_missing_secret_fails_fast() -> None:
     with pytest.raises(ValueError, match="PHARMA_AUTH__JWT_SECRET"):
-        build_auth(AuthSettings(), no_sessions)
+        wire_auth(AuthSettings(), no_sessions)
 
 
 @pytest.mark.parametrize("cookie_secure", [True, False])
@@ -91,7 +92,7 @@ async def test_google_authorize_state_cookie_follows_cookie_secure(
     *,
     cookie_secure: bool,
 ) -> None:
-    auth = build_auth(
+    auth = wire_auth(
         AuthSettings(
             jwt_secret=SecretStr(SECRET),
             google_client_id="id",

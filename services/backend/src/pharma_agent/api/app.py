@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from pharma_agent.api.composition.auth import build_auth, include_auth_routes
+from pharma_agent.api.auth.users import include_auth_routes
+from pharma_agent.api.composition.auth import wire_auth
 from pharma_agent.api.composition.container import ContainerFactory, open_container
 from pharma_agent.api.csrf import install_csrf
 from pharma_agent.api.dependencies import (
@@ -45,7 +46,7 @@ def create_app(
     until the app starts. `settings` defaults to `Settings()` from the environment.
     """
     resolved = settings if settings is not None else Settings()
-    auth = build_auth(resolved.auth, session_factory)
+    auth = wire_auth(resolved.auth, session_factory)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:

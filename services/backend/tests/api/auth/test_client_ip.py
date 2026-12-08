@@ -1,7 +1,7 @@
 import pytest
 from starlette.requests import Request
 
-from pharma_agent.infra.auth.client_ip import client_ip_of
+from pharma_agent.api.auth.client_ip import client_ip_of
 
 
 def request(forwarded: str | None, peer: str = "10.0.0.7") -> Request:
