@@ -5,18 +5,18 @@
 | `pharma-lab/` | Công cụ offline: nguồn nội bộ (Dược thư Quốc gia, tờ hướng dẫn sử dụng thuốc) → knowledge bundle, embedding trên Kaggle, đánh giá retrieval |
 | `backend/` | Backend AI agent (LangGraph, OpenAI SDK, Qdrant) |
 | `frontend/` | Web app (React Router, SSR) |
-| `devops/` | Cấu hình cho image bên thứ ba mà compose dùng (nginx, CLIProxyAPI) và `devops/vercel/sync_env.py` đẩy biến môi trường production lên Vercel |
-| `compose.yaml` | Stack local: Postgres, Qdrant, backend, frontend, nginx. Model gọi OpenRouter theo `backend/.env` |
-| `compose.local-models.yaml` | Override: embedding và reranker llama.cpp chạy CPU trên máy |
-| `compose.llm-proxy.yaml` | Override: các vai trò LLM gọi qua gateway CLIProxyAPI (Gemini, Claude, ...) |
+| `devops/` | Compose (`devops/compose/`), Dockerfile (`devops/docker/`), cấu hình cho image bên thứ ba (nginx, CLIProxyAPI), `fetch-models.sh` và `devops/vercel/sync_env.py` đẩy biến môi trường production lên Vercel |
+| `devops/compose/compose.yaml` | Stack local: Postgres, Qdrant, backend, frontend, nginx. Model gọi OpenRouter theo `backend/.env` |
+| `devops/compose/compose.local-models.yaml` | Override: embedding và reranker llama.cpp chạy CPU trên máy |
+| `devops/compose/compose.llm-proxy.yaml` | Override: các vai trò LLM gọi qua gateway CLIProxyAPI (Gemini, Claude, ...) |
 
 ## Chạy local
 
-Chạy từ repo root. Mọi biến của compose và `scripts/` (port, Postgres, thư mục GGUF và dữ liệu, file
+Chạy từ repo root. Mọi biến của compose và các script (port, Postgres, thư mục GGUF và dữ liệu, file
 model, số luồng CPU) có giá trị mặc định ngay trong file compose hoặc script; `.env.example` ở root liệt
 kê đủ các biến cùng giá trị mặc định. Muốn ghi đè thì chép thành `.env` ở root rồi sửa (docker compose
-và `scripts/demo-stack.sh` đều đọc), hoặc đặt biến shell cho một lệnh, ví dụ
-`WEB_PORT=8081 docker compose up -d`. Secret và nhà cung cấp model nằm trong `backend/.env`,
+và `pharma-lab/demo/demo_stack.sh` đều đọc), hoặc đặt biến shell cho một lệnh, ví dụ
+`WEB_PORT=8081 docker compose --project-directory . -f devops/compose/compose.yaml up -d`. Secret và nhà cung cấp model nằm trong `backend/.env`,
 `frontend/.env` và `pharma-lab/.env`, mỗi file có `.env.example` bên cạnh.
 
 Mặc định LLM, embedding và reranker đều gọi OpenRouter (Qwen3.5-9B, Qwen3-Embedding-4B 2560 chiều,
@@ -29,7 +29,7 @@ dùng, nên corpus import ở local không dùng được cho production và ng�
 Cách làm việc hằng ngày: chỉ chạy dữ liệu trong Docker, backend và frontend chạy trên máy.
 
 ```bash
-docker compose up -d postgres qdrant
+docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant
 uv run --directory backend pharma-agent migrate
 uv run --directory backend pharma-agent serve          # http://127.0.0.1:8000
 npm --prefix frontend run dev                          # http://localhost:3000, Vite chuyển /api sang backend
@@ -38,45 +38,45 @@ npm --prefix frontend run dev                          # http://localhost:3000, 
 Chạy cả stack trong Docker (trình duyệt vào qua nginx ở `http://localhost:8080`):
 
 ```bash
-docker compose up -d --build
-docker compose ps                              # chờ mọi service healthy
-docker compose exec backend pharma-agent check
-docker compose exec backend pharma-agent ask "Paracetamol người lớn uống tối đa bao nhiêu một ngày?"
+docker compose --project-directory . -f devops/compose/compose.yaml up -d --build
+docker compose --project-directory . -f devops/compose/compose.yaml ps                              # chờ mọi service healthy
+docker compose --project-directory . -f devops/compose/compose.yaml exec backend pharma-agent check
+docker compose --project-directory . -f devops/compose/compose.yaml exec backend pharma-agent ask "Paracetamol người lớn uống tối đa bao nhiêu một ngày?"
 ```
 
 - `backend-migrate` chạy `pharma-agent migrate` một lần trước khi backend khởi động.
 - Cookie phiên có cờ `Secure`, trình duyệt chỉ nhận qua `http://localhost`; mở stack qua HTTP bằng
   tên máy khác (ví dụ IP LAN) thì chạy với `COOKIE_SECURE=false`.
 - Lần đầu cần nạp corpus: `uv run --directory backend pharma-agent corpus import ../pharma-lab/data/corpus/formulary --collection formulary --publish`
-  (trong Docker: `docker compose cp pharma-lab/data/corpus/formulary backend:/tmp/bundle` rồi
-  `docker compose exec backend pharma-agent corpus import /tmp/bundle --collection formulary --publish`).
+  (trong Docker: `docker compose --project-directory . -f devops/compose/compose.yaml cp pharma-lab/data/corpus/formulary backend:/tmp/bundle` rồi
+  `docker compose --project-directory . -f devops/compose/compose.yaml exec backend pharma-agent corpus import /tmp/bundle --collection formulary --publish`).
   Embedding phải là model đã dùng khi import corpus; `/health` báo `CORPUS_NOT_READY` nếu metadata
   collection không khớp.
 
-### Demo local một lệnh (`scripts/demo-stack.sh`)
+### Demo local một lệnh (`pharma-lab/demo/demo_stack.sh`)
 
 Dựng cả stack dưới project compose riêng `vipharmind-demo` (volume riêng, không đụng stack mặc định):
 LLM Gemini qua CLIProxyAPI, embedding chạy CPU bằng llama.cpp, mã OTP và SMS ghi ra log backend.
 
 ```bash
-scripts/demo-stack.sh up        # build, chạy, nạp corpus nếu thiếu, kiểm tra; web http://localhost:8080
-scripts/demo-stack.sh reset-db  # xóa dữ liệu người dùng: Postgres, Qdrant mới, nạp lại corpus
-scripts/demo-stack.sh logs backend
-scripts/demo-stack.sh down
+pharma-lab/demo/demo_stack.sh up        # build, chạy, nạp corpus nếu thiếu, kiểm tra; web http://localhost:8080
+pharma-lab/demo/demo_stack.sh reset-db  # xóa dữ liệu người dùng: Postgres, Qdrant mới, nạp lại corpus
+pharma-lab/demo/demo_stack.sh logs backend
+pharma-lab/demo/demo_stack.sh down
 ```
 
 Chuẩn bị một lần trên máy mới:
 
-1. Model GGUF: `scripts/fetch-models.sh` (khoảng 9,2 GB vào `ai-models/gguf`, xem mục dưới).
+1. Model GGUF: `devops/fetch-models.sh` (khoảng 9,2 GB vào `ai-models/gguf`, xem mục dưới).
 2. Dữ liệu `pharma-lab/data` (corpus bundle kèm vector tính sẵn) từ archive Kaggle riêng: `uv run pharma-lab data pull --kaggle-account <acc>`
    trong `pharma-lab/` (xem `pharma-lab/data/README.md`).
 3. `devops/cli-proxy-api/config.yaml` theo bước 1 của mục "LLM qua CLIProxyAPI".
-4. Volume token Gemini `vipharmind-demo_cli_proxy_auth`: `compose.demo.yaml` khai báo nó là volume
+4. Volume token Gemini `vipharmind-demo_cli_proxy_auth`: `devops/compose/compose.demo.yaml` khai báo nó là volume
    external nên phải tạo trước, rồi đăng nhập vào đó dưới project `vipharmind-demo`:
 
    ```bash
    docker volume create vipharmind-demo_cli_proxy_auth
-   docker compose -p vipharmind-demo -f compose.yaml -f compose.llm-proxy.yaml -f compose.demo.yaml \
+   docker compose -p vipharmind-demo --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.llm-proxy.yaml -f devops/compose/compose.demo.yaml \
      run --rm --no-deps -p 51121:51121 cli-proxy-api ./CLIProxyAPI --antigravity-login -no-browser
    ```
 
@@ -88,17 +88,17 @@ Chuẩn bị một lần trên máy mới:
 - Rerank mặc định tắt (`DEMO_RERANKER=none`, chỉ hybrid RRF): CPU laptop xử lý khoảng 100 token/giây với model
   0.6B, một vòng rerank 15 đoạn mất vài phút. Bật bằng `DEMO_RERANKER=<file GGUF>`.
 
-### Chạy model trên CPU (`compose.local-models.yaml`)
+### Chạy model trên CPU (`devops/compose/compose.local-models.yaml`)
 
 Embedding và reranker chạy bằng llama.cpp trên máy thay cho OpenRouter, cần file GGUF trong
-`ai-models/gguf`. `scripts/fetch-models.sh` tải đúng các file compose và `scripts/demo-stack.sh` dùng
+`ai-models/gguf`. `devops/fetch-models.sh` tải đúng các file compose và `pharma-lab/demo/demo_stack.sh` dùng
 (embedding 4B, reranker 0.6B và 4B bản `-vimed`) theo repo, commit và sha256 ở
-`pharma-lab/docs/guides/evaluation.md` mục 5, và kiểm sha256 sau khi tải; `scripts/fetch-models.sh
+`pharma-lab/docs/guides/evaluation.md` mục 5, và kiểm sha256 sau khi tải; `devops/fetch-models.sh
 reranker-0.6b` chỉ tải một model.
 
 ```bash
-docker compose -f compose.yaml -f compose.local-models.yaml up -d                      # cả stack
-docker compose -f compose.yaml -f compose.local-models.yaml up -d llama-embedding llama-reranker  # chỉ model, backend chạy trên máy
+docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.local-models.yaml up -d                      # cả stack
+docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.local-models.yaml up -d llama-embedding llama-reranker  # chỉ model, backend chạy trên máy
 ```
 
 Backend chạy trên máy thì đổi các biến embedding và rerank trong `backend/.env` sang khối
@@ -117,7 +117,7 @@ Backend chạy trên máy thì đổi các biến embedding và rerank trong `ba
   rồi đặt các biến trong dòng `env=` lệnh in ra, với `RERANK_TIMEOUT_SECONDS` ít nhất gấp đôi
   `latency_p95_seconds`.
 
-### LLM qua CLIProxyAPI (`compose.llm-proxy.yaml`)
+### LLM qua CLIProxyAPI (`devops/compose/compose.llm-proxy.yaml`)
 
 1. Tạo `devops/cli-proxy-api/config.yaml` từ `config.example.yaml` cùng thư mục và thay `api-keys`;
    `PHARMA_LLM__DEFAULT__API_KEY` phải là một trong các key đó, model Gemini đặt theo khối
@@ -127,7 +127,7 @@ Backend chạy trên máy thì đổi các biến embedding và rerank trong `ba
    `cli_proxy_auth` và lệnh tự kết thúc.
 
    ```bash
-   docker compose -f compose.yaml -f compose.llm-proxy.yaml run --rm -p 51121:51121 cli-proxy-api ./CLIProxyAPI --antigravity-login -no-browser
+   docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.llm-proxy.yaml run --rm -p 51121:51121 cli-proxy-api ./CLIProxyAPI --antigravity-login -no-browser
    ```
 
    Nhà cung cấp khác dùng cờ tương ứng (`--codex-login`, `--claude-login`, ...), cổng callback đổi
@@ -145,8 +145,8 @@ Backend chạy trên máy thì đổi các biến embedding và rerank trong `ba
    `config.yaml` cũng có thể lấy từ `%APPDATA%\ProxyPal\proxy-config.yaml` (giữ khối `payload`,
    đổi `host` thành `""` và `auth-dir` thành `/root/.cli-proxy-api`). Credential là token OAuth
    có hạn, ProxyPal tự làm mới khi chạy, nên chép lại khi proxy của compose báo `auth_unavailable`.
-3. `docker compose -f compose.yaml -f compose.llm-proxy.yaml up -d`. Hai override dùng chung
-   được: thêm cả `-f compose.local-models.yaml`. `GET /v1/models` với key trong `config.yaml`
+3. `docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.llm-proxy.yaml up -d`. Hai override dùng chung
+   được: thêm cả `-f devops/compose/compose.local-models.yaml`. `GET /v1/models` với key trong `config.yaml`
    liệt kê model gọi được; model Codex chỉ gồm những model tài khoản ChatGPT được dùng.
 
 ## Production
@@ -203,8 +203,8 @@ Mọi project Python trong repo dùng cùng một chuẩn, không project nào �
   pre-commit chạy nó khi file `.py` hoặc `.toml` của project đổi. Không thêm `ignore_imports`.
 - **Phiên bản dev tool** (`ruff`, `pyrefly`, `pytest`, `pytest-asyncio`, `pre-commit`,
   `import-linter`) pin một lần trong dev group của `pyproject.toml` ở root.
-- **Dockerfile** nằm cạnh code nó build, kèm `Dockerfile.dockerignore`; hadolint kiểm tra trong
-  pre-commit.
+- **Dockerfile** nằm trong `devops/docker/<tên>.Dockerfile`, kèm `<tên>.Dockerfile.dockerignore`
+  (context build là root repo); hadolint kiểm tra trong pre-commit.
 
 Lỗi lint hoặc lỗi kiểu được sửa trong code, không dùng `# noqa`, `# type: ignore` hay tắt rule.
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Download the GGUF files that compose.local-models.yaml and scripts/demo-stack.sh load, pinned
+# Download the GGUF files that devops/compose/compose.local-models.yaml and pharma-lab/demo/demo_stack.sh load, pinned
 # to the Hugging Face commit and sha256 in pharma-lab/docs/guides/evaluation.md section 5.
 #
-#   scripts/fetch-models.sh                 every model below (about 9.2 GB)
-#   scripts/fetch-models.sh embedding-4b    only the named models
+#   devops/fetch-models.sh                 every model below (about 9.2 GB)
+#   devops/fetch-models.sh embedding-4b    only the named models
 #
 # Models:
-#   embedding-4b    qwen3-embedding-4b-q8_0.gguf          compose.local-models.yaml default
-#   reranker-0.6b   qwen3-reranker-0.6b-q8_0-vimed.gguf   scripts/demo-stack.sh default
-#   reranker-4b     qwen3-reranker-4b-q8_0-vimed.gguf     compose.local-models.yaml default
+#   embedding-4b    qwen3-embedding-4b-q8_0.gguf          devops/compose/compose.local-models.yaml default
+#   reranker-0.6b   qwen3-reranker-0.6b-q8_0-vimed.gguf   pharma-lab/demo/demo_stack.sh default
+#   reranker-4b     qwen3-reranker-4b-q8_0-vimed.gguf     devops/compose/compose.local-models.yaml default
 #
 # The rerankers get the Vietnamese medical rerank instruction (evaluation.md, "Reranker Qwen3
 # với instruction tiếng Việt y tế"); every file is checked against its documented sha256. A file

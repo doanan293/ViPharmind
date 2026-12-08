@@ -3,7 +3,7 @@ from itertools import pairwise
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
-    "demo_video", Path(__file__).with_name("demo-video.py")
+    "demo_video", Path(__file__).parents[2] / "demo" / "demo_video.py"
 )
 assert spec is not None and spec.loader is not None
 demo_video = importlib.util.module_from_spec(spec)

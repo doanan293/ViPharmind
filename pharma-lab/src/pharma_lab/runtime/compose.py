@@ -8,6 +8,7 @@ import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from pharma_lab.config.paths import REPO_ROOT
 from pharma_lab.runtime.catalog import ModelKind, ModelSpec
 from pharma_lab.runtime.client import LlamaCppClient
 from pharma_lab.runtime.runtime_profiles import (
@@ -94,8 +95,8 @@ class SubprocessRunner:
 
 
 class LlamaCppComposeManager:
-    """Starts the llama.cpp services: `compose_files` are compose.yaml and its
-    compose.local-models.yaml override, layered with one `-f` each."""
+    """Starts the llama.cpp services: `compose_files` are devops/compose/compose.yaml and
+    its compose.local-models.yaml override, layered with one `-f` each."""
 
     def __init__(
         self,
@@ -167,7 +168,9 @@ class LlamaCppComposeManager:
 
     def _compose(self) -> list[str]:
         files = [arg for path in self.compose_files for arg in ("-f", str(path))]
-        return ["docker", "compose", *files]
+        # The repository root is the project directory: the compose files live in
+        # devops/compose but their relative paths and the root .env are relative to it.
+        return ["docker", "compose", "--project-directory", str(REPO_ROOT), *files]
 
     def logs(
         self,

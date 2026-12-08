@@ -97,8 +97,8 @@ repos:
         entry: ghcr.io/hadolint/hadolint:v2.15.1 hadolint
         language: docker_image
         types: [dockerfile]
-        # identify also tags Dockerfile.dockerignore as a Dockerfile.
-        files: (^|/)Dockerfile$
+        # Dockerfiles are devops/docker/<name>.Dockerfile; their .dockerignore files are not linted.
+        files: (^|/)[^/]*Dockerfile$
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1

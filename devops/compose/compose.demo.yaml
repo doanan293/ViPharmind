@@ -1,5 +1,5 @@
-# Local demo stack: the overrides that make compose.yaml + compose.llm-proxy.yaml +
-# compose.local-models.yaml a self-contained demo. Started by scripts/demo-stack.sh under the
+# Local demo stack: the overrides that make devops/compose/compose.yaml + devops/compose/compose.llm-proxy.yaml +
+# devops/compose/compose.local-models.yaml a self-contained demo. Started by pharma-lab/demo/demo_stack.sh under the
 # compose project `vipharmind-demo`, so its volumes never touch the `vipharmind_*` volumes.
 # Overridable: PHARMA_DATA_DIR (pharma-lab/data with the corpus bundle and its precomputed
 # vectors, read only).

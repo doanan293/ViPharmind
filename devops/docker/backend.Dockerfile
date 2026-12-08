@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The backend is a uv workspace member, so the build context is the repository root:
-# docker build -f backend/Dockerfile .
+# docker build -f devops/docker/backend.Dockerfile .
 
 FROM python:3.12-slim-bookworm AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12.13 /uv /bin/uv

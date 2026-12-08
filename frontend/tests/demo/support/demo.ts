@@ -7,7 +7,7 @@ import { expect, type Page } from "@playwright/test"
 export type DemoUser = { email: string; name: string; password: string }
 
 /**
- * Waits for an answer, in milliseconds since the recording started; `scripts/demo-video.py`
+ * Waits for an answer, in milliseconds since the recording started; `pharma-lab/demo/demo_video.py`
  * speeds these up in the final video. The walkthrough sets `recording.startedAt`.
  */
 export const recording: {
@@ -27,7 +27,7 @@ export type DemoContext = {
 
 const STACK = path.resolve(
   import.meta.dirname,
-  "../../../../scripts/demo-stack.sh"
+  "../../../../pharma-lab/demo/demo_stack.sh"
 )
 
 /** A short pause between steps, so viewers can follow the video. */

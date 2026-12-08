@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test"
 
-// The demo walkthrough against the local demo stack (scripts/demo-stack.sh up). Chapters run
+// The demo walkthrough against the local demo stack (pharma-lab/demo/demo_stack.sh up). Chapters run
 // one by one while developing (`npm run demo -- -g <chapter>`); `npm run demo:video` records the
 // whole walkthrough as one video in demo-videos/.
 const video = process.env.DEMO_VIDEO === "1"

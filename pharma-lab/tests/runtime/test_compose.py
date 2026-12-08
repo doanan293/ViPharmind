@@ -7,6 +7,7 @@ from pharma_lab.config.paths import (
     COMPOSE_FILE,
     LOCAL_MODELS_COMPOSE_FILE,
     LOCAL_MODELS_COMPOSE_FILES,
+    REPO_ROOT,
 )
 from pharma_lab.runtime.catalog import LOCAL_RERANK_SEARCH_SPACE, require_model
 from pharma_lab.runtime.compose import (
@@ -127,9 +128,11 @@ def test_the_manager_layers_the_local_models_file_over_the_base(
         "reranker", _spec(tmp_path, "qwen3-reranker:4b-q8_0"), tmp_path
     )
     command, _environment = runner.calls[0]
-    assert command[:6] == [
+    assert command[:8] == [
         "docker",
         "compose",
+        "--project-directory",
+        str(REPO_ROOT),
         "-f",
         str(tmp_path / "compose.yaml"),
         "-f",

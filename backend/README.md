@@ -11,9 +11,9 @@ cd backend
 cp .env.example .env            # điền key OpenRouter và các secret auth
 ```
 
-Cần Postgres và Qdrant từ `compose.yaml` ở repo root (`docker compose up -d postgres qdrant`).
+Cần Postgres và Qdrant từ `devops/compose/compose.yaml` ở repo root (`docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant`).
 LLM, embedding và reranker mặc định gọi OpenRouter theo `.env`; muốn chạy model trên máy hoặc LLM
-qua CLIProxyAPI thì xem `compose.local-models.yaml` và `compose.llm-proxy.yaml` trong README ở
+qua CLIProxyAPI thì xem `devops/compose/compose.local-models.yaml` và `devops/compose/compose.llm-proxy.yaml` trong README ở
 root. Corpus nằm trong schema `corpus` của Postgres; Qdrant chỉ là
 index (alias `chunks_current`). Nạp một knowledge bundle và publish trước khi hỏi:
 
@@ -33,13 +33,13 @@ uv run pharma-agent ask "..." --json           # kèm trace đầy đủ
 
 ## Chạy toàn bộ bằng Docker
 
-Stack đầy đủ (backend, frontend, nginx, Postgres, Qdrant) chạy bằng `compose.yaml` ở repo root; xem
+Stack đầy đủ (backend, frontend, nginx, Postgres, Qdrant) chạy bằng `devops/compose/compose.yaml` ở repo root; xem
 mục *Chạy local* trong README ở root.
 
 ## Chạy HTTP API
 
 ```bash
-docker compose up -d postgres qdrant     # chạy từ repo root
+docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant     # chạy từ repo root
 cd backend
 uv run pharma-agent migrate
 uv run pharma-agent serve            # http://127.0.0.1:8000/docs
@@ -184,7 +184,7 @@ LLM giả theo kịch bản và embedding giả 4 chiều. Mọi thứ giả n�
 không có cờ "chế độ giả".
 
 ```bash
-docker compose up -d postgres qdrant     # chạy từ repo root
+docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant     # chạy từ repo root
 cd backend
 uv run python -m tests.e2e.server --port 8001
 ```

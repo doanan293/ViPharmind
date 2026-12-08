@@ -83,9 +83,13 @@ LEAFLET_MARKDOWN_INTERIM_DIR = BUILD_WORK_DIR / "leaflet_markdown"
 BUNDLE_EMBED_WORK_DIR = WORK_DIR / "bundle-embed"
 EVALUATION_CHUNKS_PATH = WORK_DIR / "evaluation-chunks" / "chunks.jsonl"
 
-COMPOSE_FILE = PROJECT_ROOT.parent / "compose.yaml"
+# The repository root: compose is run with it as the project directory, so the compose
+# files' relative paths and the root .env resolve there.
+REPO_ROOT = PROJECT_ROOT.parent
+COMPOSE_DIR = REPO_ROOT / "devops" / "compose"
+COMPOSE_FILE = COMPOSE_DIR / "compose.yaml"
 # The llama.cpp embedding and reranker servers live in this override of compose.yaml.
-LOCAL_MODELS_COMPOSE_FILE = PROJECT_ROOT.parent / "compose.local-models.yaml"
+LOCAL_MODELS_COMPOSE_FILE = COMPOSE_DIR / "compose.local-models.yaml"
 LOCAL_MODELS_COMPOSE_FILES = (COMPOSE_FILE, LOCAL_MODELS_COMPOSE_FILE)
 GGUF_ROOT = PROJECT_ROOT.parent / "ai-models" / "gguf"
 BACKEND_ENV_FILE = PROJECT_ROOT.parent / "backend" / ".env"

@@ -73,7 +73,7 @@ def _check_raw_inputs(project_root: Path) -> list[PreflightIssue]:
 
 
 def _check_compose(project_root: Path) -> list[PreflightIssue]:
-    compose = project_root.parent / COMPOSE_FILE.name
+    compose = project_root.parent / "devops" / "compose" / COMPOSE_FILE.name
     if compose.is_file():
         return []
     return [PreflightIssue("compose", "Docker Compose file is missing", str(compose))]

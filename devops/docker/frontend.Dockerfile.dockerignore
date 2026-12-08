@@ -1,0 +1,16 @@
+# The build context is the repository root; send only the frontend.
+*
+!frontend
+**/__pycache__
+**/node_modules
+frontend/build
+frontend/.react-router
+frontend/.vercel
+frontend/tests
+frontend/coverage
+frontend/playwright-report
+frontend/test-results
+frontend/.vitest
+**/__screenshots__
+frontend/.env
+frontend/.env.*

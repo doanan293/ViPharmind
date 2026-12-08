@@ -5,7 +5,7 @@ The walkthrough (`npm --prefix frontend run demo:video`) writes `video.webm` and
 plays ordinary steps BASE_SPEED times faster, the waits WAIT_SPEED times faster, and the
 REVEAL_S seconds after each answer arrives at normal speed; writes an H.264 MP4.
 
-    uv run python scripts/demo-video.py frontend/demo-videos/walkthrough.demo.ts-walkthrough out.mp4
+    uv run python pharma-lab/demo/demo_video.py frontend/demo-videos/walkthrough.demo.ts-walkthrough out.mp4
 """
 
 import argparse

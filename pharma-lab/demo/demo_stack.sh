@@ -2,19 +2,19 @@
 # Local demo stack: Postgres, Qdrant, backend, frontend and nginx, the LLM through the Gemini
 # proxy, embedding and reranker on this machine with llama.cpp. Web: http://localhost:8080.
 #
-#   scripts/demo-stack.sh up        build, start, wait until healthy, import the corpus if missing
-#   scripts/demo-stack.sh status    service health
-#   scripts/demo-stack.sh logs [S]  logs of every service or of S (e.g. backend)
-#   scripts/demo-stack.sh exec S CMD run CMD in service S (e.g. exec backend pharma-agent check)
-#   scripts/demo-stack.sh reset-db  drop user data: fresh Postgres and Qdrant, corpus imported again
-#   scripts/demo-stack.sh down      stop and remove the containers (volumes stay)
+#   pharma-lab/demo/demo_stack.sh up        build, start, wait until healthy, import the corpus if missing
+#   pharma-lab/demo/demo_stack.sh status    service health
+#   pharma-lab/demo/demo_stack.sh logs [S]  logs of every service or of S (e.g. backend)
+#   pharma-lab/demo/demo_stack.sh exec S CMD run CMD in service S (e.g. exec backend pharma-agent check)
+#   pharma-lab/demo/demo_stack.sh reset-db  drop user data: fresh Postgres and Qdrant, corpus imported again
+#   pharma-lab/demo/demo_stack.sh down      stop and remove the containers (volumes stay)
 #
 # The corpus import only loads the bundle's precomputed vectors; nothing is embedded again.
-# Variables: GGUF_DIR (default ./ai-models/gguf, filled by scripts/fetch-models.sh),
+# Variables: GGUF_DIR (default ./ai-models/gguf, filled by devops/fetch-models.sh),
 # PHARMA_DATA_DIR (default ./pharma-lab/data), DEMO_RERANKER (GGUF file name of the reranker, or none).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 # The root .env (see .env.example) fills variables the shell does not set, as docker compose does.
 if [ -f .env ]; then
@@ -41,8 +41,9 @@ export LLAMA_RERANKER_MODEL_NAME="${name/qwen3-reranker-/qwen3-reranker:}"
 
 PROJECT=vipharmind-demo
 compose() {
-  docker compose -p "$PROJECT" -f compose.yaml -f compose.llm-proxy.yaml \
-    -f compose.local-models.yaml -f compose.demo.yaml "$@"
+  docker compose -p "$PROJECT" --project-directory . \
+    -f devops/compose/compose.yaml -f devops/compose/compose.llm-proxy.yaml \
+    -f devops/compose/compose.local-models.yaml -f devops/compose/compose.demo.yaml "$@"
 }
 
 # One-off backend containers: the long-running backend only turns healthy once the corpus exists.

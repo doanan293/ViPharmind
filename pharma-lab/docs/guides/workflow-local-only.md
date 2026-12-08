@@ -1,13 +1,13 @@
 # Local-only workflow
 
-Mọi model chạy local qua llama.cpp trong `../compose.local-models.yaml` (override của `../compose.yaml`); không dùng Kaggle.
+Mọi model chạy local qua llama.cpp trong `../devops/compose/compose.local-models.yaml` (override của `../devops/compose/compose.yaml`); không dùng Kaggle.
 
 ## 1. Kiểm tra môi trường
 
 ```bash
 uv sync --directory ..    # ở repo root: một .venv chung cho uv workspace
 uv run pharma-lab doctor --backend local
-docker compose -f ../compose.yaml -f ../compose.local-models.yaml up -d postgres qdrant llama-embedding llama-reranker
+docker compose --project-directory .. -f ../devops/compose/compose.yaml -f ../devops/compose/compose.local-models.yaml up -d postgres qdrant llama-embedding llama-reranker
 ```
 
 ## 2. Build, validate, export và embed
