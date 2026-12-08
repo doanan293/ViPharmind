@@ -1,11 +1,12 @@
 "use client"
 
+import * as React from "react"
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
-import { XIcon } from "lucide-react"
-import type * as React from "react"
-import { useTranslation } from "react-i18next"
+
 import { Button } from "~/components/ui/button"
+import { XIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -46,6 +47,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  // The close label is read by screen readers: it follows the interface language.
   const { t } = useTranslation("common")
   return (
     <SheetPortal>
@@ -71,7 +73,8 @@ function SheetContent({
               />
             }
           >
-            <XIcon />
+            <XIcon
+            />
             <span className="sr-only">{t("actions.close")}</span>
           </SheetPrimitive.Close>
         )}
@@ -128,11 +131,11 @@ function SheetDescription({
 
 export {
   Sheet,
+  SheetTrigger,
   SheetClose,
   SheetContent,
-  SheetDescription,
-  SheetFooter,
   SheetHeader,
+  SheetFooter,
   SheetTitle,
-  SheetTrigger,
+  SheetDescription,
 }

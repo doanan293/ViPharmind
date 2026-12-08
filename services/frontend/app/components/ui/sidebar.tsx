@@ -1,13 +1,13 @@
 "use client"
 
+import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
 import Cookies from "js-cookie"
-import { PanelLeftIcon } from "lucide-react"
-import * as React from "react"
-import { useTranslation } from "react-i18next"
+import { cn } from "cn"
+
+import { useIsMobile } from "~/hooks/use-mobile"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { Separator } from "~/components/ui/separator"
@@ -24,24 +24,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip"
-import { useIsMobile } from "~/hooks/use-mobile"
-import { SECONDS_PER_DAY } from "~/lib/time"
+import { PanelLeftIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_DAYS = 7
-const _SIDEBAR_COOKIE_MAX_AGE = SECONDS_PER_DAY * SIDEBAR_COOKIE_DAYS
-const SKELETON_MIN_WIDTH_PERCENT = 50
-const SKELETON_WIDTH_RANGE_PERCENT = 40
-type CssVariables = Record<`--${string}`, string>
-
-/** Keeps the sidebar state in a cookie so server rendering can restore it. */
-function persistSidebarState(open: boolean): void {
-  Cookies.set(SIDEBAR_COOKIE_NAME, String(open), {
-    path: "/",
-    expires: SIDEBAR_COOKIE_DAYS,
-  })
-}
-
 const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
@@ -98,17 +85,19 @@ function SidebarProvider({
       }
 
       // This sets the cookie to keep the sidebar state.
-      persistSidebarState(openState)
+      // js-cookie instead of cookieStore: the Cookie Store API is missing in some browsers.
+      Cookies.set(SIDEBAR_COOKIE_NAME, String(openState), {
+        path: "/",
+        expires: SIDEBAR_COOKIE_DAYS,
+      })
     },
     [setOpenProp, open]
   )
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile
-      ? setOpenMobile((value) => !value)
-      : setOpen((value) => !value)
-  }, [isMobile, setOpen])
+    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
+  }, [isMobile, setOpen, setOpenMobile])
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -140,7 +129,7 @@ function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
   )
 
   return (
@@ -179,6 +168,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
+  // The mobile sheet title is read by screen readers: it follows the interface language.
   const { t } = useTranslation("common")
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
 
@@ -198,9 +188,6 @@ function Sidebar({
   }
 
   if (isMobile) {
-    const mobileStyle: React.CSSProperties & CssVariables = {
-      "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-    }
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
@@ -209,7 +196,11 @@ function Sidebar({
           data-slot="sidebar"
           data-mobile="true"
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={mobileStyle}
+          style={
+            {
+              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+            } as React.CSSProperties
+          }
           side={side}
         >
           <SheetHeader className="sr-only">
@@ -250,7 +241,7 @@ function Sidebar({
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)] p-2"
+            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
@@ -623,11 +614,8 @@ function SidebarMenuSkeleton({
 }) {
   // Random width between 50 to 90%.
   const [width] = React.useState(() => {
-    return `${Math.floor(Math.random() * SKELETON_WIDTH_RANGE_PERCENT) + SKELETON_MIN_WIDTH_PERCENT}%`
+    return `${Math.floor(Math.random() * 40) + 50}%`
   })
-  const skeletonStyle: React.CSSProperties & CssVariables = {
-    "--skeleton-width": width,
-  }
 
   return (
     <div
@@ -645,7 +633,11 @@ function SidebarMenuSkeleton({
       <Skeleton
         className="h-4 max-w-(--skeleton-width) flex-1"
         data-sidebar="menu-skeleton-text"
-        style={skeletonStyle}
+        style={
+          {
+            "--skeleton-width": width,
+          } as React.CSSProperties
+        }
       />
     </div>
   )

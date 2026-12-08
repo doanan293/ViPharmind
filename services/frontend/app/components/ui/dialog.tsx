@@ -1,9 +1,10 @@
+import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
-import { XIcon } from "lucide-react"
-import type * as React from "react"
-import { useTranslation } from "react-i18next"
+
 import { Button } from "~/components/ui/button"
+import { XIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -45,6 +46,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  // The close label is read by screen readers: it follows the interface language.
   const { t } = useTranslation("common")
   return (
     <DialogPortal>
@@ -69,7 +71,8 @@ function DialogContent({
               />
             }
           >
-            <XIcon />
+            <XIcon
+            />
             <span className="sr-only">{t("actions.close")}</span>
           </DialogPrimitive.Close>
         )}

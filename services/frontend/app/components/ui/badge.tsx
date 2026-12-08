@@ -8,6 +8,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
+        // Darken on hover for AA contrast, as the button does.
         default:
           "bg-primary text-primary-foreground [a]:hover:bg-[color-mix(in_oklch,var(--primary),black_15%)]",
         secondary:
