@@ -94,7 +94,7 @@ COMPOSE_FILE = COMPOSE_DIR / "compose.yaml"
 LOCAL_MODELS_COMPOSE_FILE = COMPOSE_DIR / "compose.local-models.yaml"
 LOCAL_MODELS_COMPOSE_FILES = (COMPOSE_FILE, LOCAL_MODELS_COMPOSE_FILE)
 GGUF_ROOT = REPO_ROOT / "ai-models" / "gguf"
-BACKEND_ENV_FILE = REPO_ROOT / "services" / "backend" / ".env"
+BACKEND_ENV_FILE = REPO_ROOT / ".env"
 
 
 def run_dir(run: str) -> Path:

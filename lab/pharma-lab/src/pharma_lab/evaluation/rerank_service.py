@@ -466,7 +466,7 @@ class KaggleRerankBackend:
         )
         if context is None:
             raise ValueError(
-                f"No Kaggle account profile in pharma-lab/.env has username {owner}"
+                f"No Kaggle account profile in the root .env has username {owner}"
             )
         kernels = KernelService(context.runner, context.owners.execution)
         remote = kernels.inspect_state(reference)

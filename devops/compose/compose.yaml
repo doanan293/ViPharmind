@@ -6,7 +6,7 @@
 # shell variable, e.g. `WEB_PORT=8081 docker compose --project-directory . -f devops/compose/compose.yaml up -d`. Overridable: ports (WEB_PORT, POSTGRES_PORT,
 # QDRANT_HTTP_PORT), COOKIE_SECURE and POSTGRES_USER/PASSWORD/DB.
 #
-# By default the backend calls the model providers configured in services/backend/.env (OpenRouter).
+# By default the backend calls the model providers configured in the root .env (OpenRouter).
 # Two override files add local alternatives:
 #   devops/compose/compose.local-models.yaml  llama.cpp embedding and reranker servers on this machine (CPU)
 #   devops/compose/compose.llm-proxy.yaml     the cli-proxy-api gateway (Gemini, Claude, ...) for the LLM roles
@@ -23,7 +23,7 @@ x-backend: &backend
     dockerfile: devops/docker/backend.Dockerfile
   image: vipharmind-pharma-agent:local
   env_file:
-    - path: ./services/backend/.env
+    - path: ./.env
       required: false
   environment:
     PHARMA_API__HOST: "0.0.0.0"
@@ -37,7 +37,7 @@ x-backend: &backend
     PHARMA_QDRANT__URL: "http://qdrant:6333"
     # nginx appends the browser's address to X-Forwarded-For; per-IP limits read it.
     PHARMA_API__TRUSTED_PROXY_HOPS: "1"
-    # Models (LLM, embedding, reranker) come from services/backend/.env; the override files above
+    # Models (LLM, embedding, reranker) come from the root .env; the override files above
     # point them at local containers instead.
 
 services:
@@ -103,11 +103,11 @@ services:
       args:
         PUBLIC_SITE_URL: "http://localhost:${WEB_PORT:-8080}"
     image: vipharmind-pharma-web:local
-    env_file:
-      - path: ./services/frontend/.env
-        required: false
     environment:
       HOST: "0.0.0.0"
+      # From the root .env when set there; the backend's secrets stay out of this container.
+      API_PROXY_SECRET:
+      THEME_COOKIE_SECRET:
       API_INTERNAL_URL: "http://backend:8000"
       PUBLIC_SITE_URL: "http://localhost:${WEB_PORT:-8080}"
     restart: unless-stopped

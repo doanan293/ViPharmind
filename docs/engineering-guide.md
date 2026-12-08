@@ -45,7 +45,7 @@ api ──► infrastructure ──► application ──► domain
 - Async end to end; no blocking I/O on an async path.
 - Business errors subclass `application.errors.ApplicationError`; they leave the API as
   problem+json with a `code` from `errors.json`.
-- Deployment values go in `Settings` (`PHARMA_` prefix, documented in `backend/.env.example`);
+- Deployment values go in `Settings` (`PHARMA_` prefix, documented in the root `.env.example`);
   business limits and allowed values are named constants or policies in `domain`. No magic
   numbers or literal lists in logic.
 - Fix a broken import contract by fixing the import, never the contract.

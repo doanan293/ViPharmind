@@ -4,7 +4,7 @@
 
 ## 1. Chuẩn bị
 
-Harness gọi backend trong cùng tiến trình, như `pharma-lab retrieve`, với settings đọc từ `../../services/backend/.env` (`--backend-env-file`).
+Harness gọi backend trong cùng tiến trình, như `pharma-lab retrieve`, với settings đọc từ `../../.env` (`--backend-env-file`).
 
 **Cần sẵn sàng:**
 - Postgres và Qdrant đã import và publish release. Alias `chunks_current` trỏ vào collection của `qwen3-embedding:4b-q8_0`.
@@ -26,7 +26,7 @@ Harness gọi backend trong cùng tiến trình, như `pharma-lab retrieve`, v�
 
 **Endpoint LLM còn phục vụ judge**, mặc định `gpt-5-mini` với reasoning `medium`. Proxy antigravity không có model này. Run `e2e-gemini` chấm bằng `--judge-model gemini-3.1-flash-lite`: model này khác model trả lời (`gemini-3.8-flash-high`), nhanh (khoảng 3 giây mỗi lần gọi), và có quota lớn nhất trong các model đã thử.
 
-**Chạy với model open-weight.** Run `e2e-qwen35-9b` dùng Qwen3.5-9B (9,65 tỉ tham số, Apache 2.0) cho mọi bước của pipeline; judge vẫn dùng endpoint mặc định trong `backend/.env`.
+**Chạy với model open-weight.** Run `e2e-qwen35-9b` dùng Qwen3.5-9B (9,65 tỉ tham số, Apache 2.0) cho mọi bước của pipeline; judge vẫn dùng endpoint mặc định trong `.env` ở root.
 
 *File GGUF.* Model là bản Q8_0 Unsloth công bố (`qwen3.5:9b-q8_0`, 9,5 GB), tải theo commit và kiểm sha256 cùng các model khác ([Đánh giá retrieval](evaluation.md), mục "File GGUF"). Template chat trong file nhận `chat_template_kwargs.enable_thinking: false`. Lần chạy stage đầu tiên tự đưa file lên dataset Kaggle `vector-cache-gguf-qwen3-5-9b-q8-0`. Bản llama.cpp trên Kaggle (b9637) đã hỗ trợ kiến trúc `qwen35`.
 
@@ -53,7 +53,7 @@ Máy là nơi giữ trạng thái; kernel chỉ là nơi tính. Đơn vị việ
 
 Lệnh tạo `data/work/e2e-kaggle/<run>/`: danh sách shard, `jobs.json`, và với mỗi shard `e2e_job.json` cùng golden, `backend_requirements.txt` xuất từ `uv.lock` và bản corpus chỉ giữ embedding `qwen3-embedding:4b-q8_0`. Phần nặng (corpus, golden, danh sách thư viện) thành một dataset private theo nội dung cho mỗi account, tạo một lần rồi dùng lại cho mọi shard; mỗi shard chỉ thêm một dataset nhỏ chứa lát câu hỏi của nó.
 
-*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `pharma-lab/.env`); khi đó đặt endpoint từng bước bằng tay:
+*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `.env` ở root); khi đó đặt endpoint từng bước bằng tay:
 
 ```bash
 set -a; . ./.env; set +a

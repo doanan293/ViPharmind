@@ -4,7 +4,7 @@ Build, import, retrieve và metrics chạy ở local; Kaggle chạy embedding (b
 
 ## 1. Kiểm tra môi trường
 
-Khai báo profile Kaggle trong `pharma-lab/.env`:
+Khai báo profile Kaggle trong `.env` ở root của repo:
 
 ```dotenv
 KAGGLE_ACCOUNT_DEFAULT=acc1

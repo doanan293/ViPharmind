@@ -1,9 +1,9 @@
 # Embedding and reranker models on this machine with llama.cpp (CPU-only, measured on an
-# Intel i5-13420H, 12 threads), instead of the provider in services/backend/.env. Use with devops/compose/compose.yaml:
+# Intel i5-13420H, 12 threads), instead of the provider in the root .env. Use with devops/compose/compose.yaml:
 #   docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.local-models.yaml up -d
 # For a backend on the host (`uv run python -m pharma_agent.main`), start only the model servers:
 #   docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.local-models.yaml up -d llama-embedding llama-reranker
-# and point services/backend/.env at http://localhost:11434/v1 and http://localhost:11435.
+# and point the root .env at http://localhost:11434/v1 and http://localhost:11435.
 # Overridable: ports (LLAMA_EMBEDDING_PORT, LLAMA_RERANKER_PORT), model files (GGUF_DIR,
 # LLAMA_EMBEDDING_MODEL[_NAME], LLAMA_RERANKER_MODEL[_NAME], LLAMA_RERANKER_PROTOCOL) and CPU
 # tuning (LLAMA_EMBEDDING_PARALLEL, LLAMA_EMBEDDING_CONTEXT_PER_SLOT, LLAMA_EMBEDDING_THREADS,

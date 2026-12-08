@@ -4,9 +4,10 @@ import os
 from collections.abc import MutableMapping
 from pathlib import Path
 
-from pharma_lab.config.paths import PROJECT_ROOT
+from pharma_lab.config.paths import REPO_ROOT
 
-PROJECT_ENV_FILE = PROJECT_ROOT / ".env"
+# The repository's single .env (see .env.example at the repository root).
+PROJECT_ENV_FILE = REPO_ROOT / ".env"
 
 
 def parse_env_file(path: Path) -> dict[str, str]:

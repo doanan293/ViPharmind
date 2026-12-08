@@ -1,8 +1,8 @@
 # The LLM roles through cli-proxy-api, an OpenAI-compatible gateway to the providers it holds
 # OAuth logins for (Gemini via Antigravity, Claude, Codex, ...), instead of the provider in
-# services/backend/.env. Setup: devops/cli-proxy-api/config.example.yaml. Use with:
+# the root .env. Setup: devops/cli-proxy-api/config.example.yaml. Use with:
 #   docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.llm-proxy.yaml up -d
-# The API key and model names stay in services/backend/.env (see its PHARMA_LLM__* comments).
+# The API key and model names stay in the root .env (see its PHARMA_LLM__* comments).
 # Overridable: CLI_PROXY_API_PORT.
 
 services:

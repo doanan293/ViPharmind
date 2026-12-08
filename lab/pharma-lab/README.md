@@ -36,7 +36,7 @@ pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rera
 ## Mental model cho retrieval evaluation
 
 - `--run` là tên workspace/thí nghiệm dùng chung cho retrieve, rerank và metrics; tên này không chọn thuật toán.
-- `pharma-lab retrieve` gọi `build_retrieval_service(settings, embedder=...)` của backend trên Postgres và Qdrant dev đã import và publish release. Settings đọc từ `../../services/backend/.env` (`--backend-env-file`). `--retriever` là `bm25`, `dense` hoặc `hybrid`; `--prefetch-k`, `--candidate-k`, `--rrf-k` được đưa vào cấu hình retrieval của backend. Với `dense` và `hybrid`, vector query lấy từ cache của `pharma-lab embed queries` (`--query-embeddings`); thiếu query nào thì lệnh dừng và báo, không embed lại qua endpoint.
+- `pharma-lab retrieve` gọi `build_retrieval_service(settings, embedder=...)` của backend trên Postgres và Qdrant dev đã import và publish release. Settings đọc từ `../../.env` (`--backend-env-file`). `--retriever` là `bm25`, `dense` hoặc `hybrid`; `--prefetch-k`, `--candidate-k`, `--rrf-k` được đưa vào cấu hình retrieval của backend. Với `dense` và `hybrid`, vector query lấy từ cache của `pharma-lab embed queries` (`--query-embeddings`); thiếu query nào thì lệnh dừng và báo, không embed lại qua endpoint.
 - Run identity ghi `release_id`, `chunker_version` và `embedding_model`; release khác thì dùng tên run mới.
 - `--model` của `pharma-lab rerank` là reranker model; `pharma-lab metrics` không chạy model.
 - Mỗi run nằm trong một thư mục `data/evaluation/runs/<run>/`; `run.json` ghi identity và `origin` (`backend` hoặc `imported`). Mở lại run với input khác thì lệnh dừng và nêu các trường khác nhau; `--force` thay thế.
@@ -46,7 +46,7 @@ pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rera
 - `uv`, Docker và Docker Compose.
 - PDF Dược thư, HTML tờ hướng dẫn và các file nguồn nhỏ (mappings, glossary, curated tables, danh sách âm tiết) dưới `data/sources/`; lần crawl đầu cần `pharma-lab source crawl --sitemap-url`.
 - GGUF dưới `../ai-models/gguf/`.
-- `backend/.env` cho `pharma-lab retrieve` và `python scripts/corpus.py import`; `.env` của pharma-lab cho Kaggle và OpenRouter.
+- `.env` ở root của repo cho mọi thứ: `pharma-lab retrieve`, `python scripts/corpus.py import`, Kaggle và OpenRouter.
 
 ## Đầu ra
 

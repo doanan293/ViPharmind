@@ -1,9 +1,9 @@
 from pharma_lab.config.environment import parse_env_file
-from pharma_lab.config.paths import PROJECT_ROOT
+from pharma_lab.config.paths import REPO_ROOT
 
 
 def test_env_example_documents_numbered_kaggle_profiles():
-    values = parse_env_file(PROJECT_ROOT / ".env.example")
+    values = parse_env_file(REPO_ROOT / ".env.example")
     assert values["KAGGLE_ACCOUNT_DEFAULT"] == "acc1"
     assert values["KAGGLE_SHARED_OWNER"] == "your_primary_kaggle_username_here"
     assert values["KAGGLE_ACC1_USERNAME"] == "your_primary_kaggle_username_here"

@@ -1,10 +1,13 @@
-"""Push the backend's production settings to the Vercel project and redeploy it.
+"""Push the production settings in the root .env.production to a Vercel project and redeploy it.
 
-Every PHARMA_* variable in services/backend/.env.production, and its CRON_SECRET (the name Vercel
-Cron reads), becomes an encrypted Production environment variable of the `vipharmind-api`
-project, plus the settings below that only apply to Vercel. Needs a logged-in Vercel CLI (`vercel login`).
+`--target backend` (default): every PHARMA_* variable that settings.yaml does not own, and
+CRON_SECRET (the name Vercel Cron reads), becomes an encrypted Production environment variable of
+the `vipharmind-api` project, plus the settings below that only apply to Vercel.
+`--target frontend`: the four frontend variables go to the project services/frontend/ is
+linked to. Variables that settings.yaml owns and that are still set on Vercel are listed so you
+can delete them there. Needs a logged-in Vercel CLI (`vercel login`).
 
-    uv run python devops/vercel/sync_env.py
+    uv run python devops/vercel/sync_env.py [--target frontend]
 """
 
 import argparse
@@ -12,9 +15,21 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from typing import Literal
+
+import yaml
+from pharma_agent.shared.settings import settings_yaml_path
 
 ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = ROOT / "services" / "backend" / ".env.production"
+ENV_FILE = ROOT / ".env.production"
+BACKEND = "backend"
+FRONTEND = "frontend"
+FRONTEND_VARIABLES = (
+    "API_INTERNAL_URL",
+    "PUBLIC_SITE_URL",
+    "API_PROXY_SECRET",
+    "THEME_COOKIE_SECRET",
+)
 # The CLI selects a project by id, not by name, through VERCEL_PROJECT_ID.
 PROJECT_ID = "prj_SskPeExKM3zehi0Vr3f4Lt1TKjW4"  # vipharmind-api
 PRODUCTION_URL = "https://vipharmind-api.vercel.app"
@@ -29,6 +44,37 @@ VERCEL_SETTINGS = {
     "PHARMA_AUTH__FRONTEND_URL": "https://vipharmind.vercel.app",
     "PHARMA_SMS__PROVIDER": "none",
 }
+
+
+def _flatten(document: dict[str, object], prefix: str = "") -> list[str]:
+    names: list[str] = []
+    for key, value in document.items():
+        name = f"{prefix}{key}".upper()
+        if isinstance(value, dict):
+            names.extend(_flatten(value, f"{name}__"))
+        else:
+            names.append(name)
+    return names
+
+
+def yaml_owned_variables() -> set[str]:
+    """The PHARMA_* names whose values settings.yaml owns (they must not be set on Vercel)."""
+    loaded = yaml.safe_load(settings_yaml_path().read_text(encoding="utf-8"))
+    return {f"PHARMA_{name}" for name in _flatten(loaded)}
+
+
+def select(
+    env: dict[str, str], target: Literal["backend", "frontend"]
+) -> dict[str, str]:
+    """The variables of `env` that belong on the `target` Vercel project."""
+    if target == FRONTEND:
+        return {k: v for k, v in env.items() if k in FRONTEND_VARIABLES}
+    owned = yaml_owned_variables()
+    return {
+        k: v
+        for k, v in env.items()
+        if (k.startswith("PHARMA_") and k not in owned) or k == "CRON_SECRET"
+    }
 
 
 def read_env(path: Path) -> dict[str, str]:
@@ -46,6 +92,14 @@ def linked_team() -> str | None:
     return json.loads(link.read_text())["orgId"] if link.exists() else None
 
 
+def project_of(target: Literal["backend", "frontend"]) -> str:
+    """The Vercel project id of `target`: fixed for the backend, the linked one for the frontend."""
+    if target == BACKEND:
+        return PROJECT_ID
+    link = ROOT / "services" / "frontend" / ".vercel" / "project.json"
+    return json.loads(link.read_text())["projectId"]
+
+
 def vercel(*args: str, project: str) -> None:
     # VERCEL_PROJECT_ID selects the project without a .vercel link in the repository.
     env = os.environ | {"VERCEL_PROJECT_ID": project}
@@ -57,7 +111,8 @@ def vercel(*args: str, project: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--project", default=PROJECT_ID, help="Vercel project id")
+    parser.add_argument("--target", choices=("backend", "frontend"), default="backend")
+    parser.add_argument("--project", default=None, help="Vercel project id")
     parser.add_argument(
         "--team",
         default=os.environ.get("VERCEL_ORG_ID") or linked_team(),
@@ -69,19 +124,23 @@ def main() -> None:
         os.environ["VERCEL_ORG_ID"] = args.team
 
     env = read_env(ENV_FILE)
-    variables = {
-        k: v for k, v in env.items() if k.startswith("PHARMA_") or k == "CRON_SECRET"
-    } | VERCEL_SETTINGS
+    project = args.project or project_of(args.target)
+    variables = select(env, args.target)
+    if args.target == BACKEND:
+        variables |= VERCEL_SETTINGS
+        stale = sorted(yaml_owned_variables() & env.keys())
+        if stale:
+            print("delete on Vercel (settings.yaml owns them now): " + ", ".join(stale))
     for key, value in sorted(variables.items()):
         vercel(
             "env", "add", key, "production", "--value", value, "--sensitive",
-            "--force", "--yes", project=args.project,
+            "--force", "--yes", project=project,
         )  # fmt: skip
-    print(f"{len(variables)} variables set on {args.project}")
+    print(f"{len(variables)} variables set on {project}")
     if not args.no_redeploy:
         vercel(
             "redeploy", PRODUCTION_URL, "--target", "production",
-            project=args.project,
+            project=project,
         )  # fmt: skip
 
 

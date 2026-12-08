@@ -148,7 +148,7 @@ def resolve_session_contexts(
         raise ValueError(
             "Kaggle sessions need account profiles: set KAGGLE_ACCOUNT_DEFAULT, "
             "KAGGLE_SHARED_OWNER and KAGGLE_ACC<N>_USERNAME/KAGGLE_ACC<N>_API_TOKEN "
-            "in pharma-lab/.env"
+            "in the root .env"
         )
     return contexts
 

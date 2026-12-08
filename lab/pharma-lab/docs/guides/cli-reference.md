@@ -62,7 +62,7 @@ Global `--json` in envelope máy đọc được, `--debug` bật traceback. `uv
 
 `pharma-lab retrieve` dựng retrieval stack của backend bằng `build_retrieval_service(settings, embedder=...)`:
 
-- Settings đọc từ `--backend-env-file` (mặc định `../../services/backend/.env`), gồm Postgres, Qdrant, tên và số chiều của model embedding.
+- Settings đọc từ `--backend-env-file` (mặc định `../../.env`), gồm Postgres, Qdrant, tên và số chiều của model embedding.
 - Lệnh ghi đè `retrieval.mode`, `candidate_k`, `prefetch_k`, `rrf_k`, `collections = [--collection]` (mặc định `formulary`), tắt rerank (`protocol = none`) và Langfuse.
 - `dense` và `hybrid` dùng vector query có sẵn trong cache của `pharma-lab embed queries` (`--query-embeddings`, mặc định `data/cache/query_embeddings/<model-slug>.jsonl` theo `PHARMA_RETRIEVAL__EMBEDDING__MODEL`). Thiếu vector của query nào thì lệnh dừng trước khi retrieve; evaluation không bao giờ embed query qua endpoint. `bm25` không cần vector query.
 - Phải có release đã import và publish; release lấy từ query đầu tiên và mọi hit sau phải cùng release.

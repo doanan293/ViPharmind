@@ -8,7 +8,7 @@ the current backend architecture and corpus specifications.
 ```bash
 uv sync                         # ở repo root: một .venv chung cho cả uv workspace
 cd services/backend
-cp .env.example .env            # điền key OpenRouter và các secret auth
+cp ../../.env.example ../../.env   # điền key OpenRouter và các secret auth (một .env chung ở root)
 ```
 
 Cần Postgres và Qdrant từ `devops/compose/compose.yaml` ở repo root (`docker compose --project-directory . -f devops/compose/compose.yaml up -d postgres qdrant`).

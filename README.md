@@ -6,7 +6,7 @@
 | `services/backend/` | Backend AI agent (LangGraph, OpenAI SDK, Qdrant) |
 | `services/frontend/` | Web app (React Router, SSR) |
 | `devops/` | Compose (`devops/compose/`), Dockerfile (`devops/docker/`), cấu hình cho image bên thứ ba (nginx, CLIProxyAPI), `fetch-models.sh` và `devops/vercel/sync_env.py` đẩy biến môi trường production lên Vercel |
-| `devops/compose/compose.yaml` | Stack local: Postgres, Qdrant, backend, frontend, nginx. Model gọi OpenRouter theo `services/backend/.env` |
+| `devops/compose/compose.yaml` | Stack local: Postgres, Qdrant, backend, frontend, nginx. Model gọi OpenRouter theo `.env` ở root |
 | `devops/compose/compose.local-models.yaml` | Override: embedding và reranker llama.cpp chạy CPU trên máy |
 | `devops/compose/compose.llm-proxy.yaml` | Override: các vai trò LLM gọi qua gateway CLIProxyAPI (Gemini, Claude, ...) |
 
@@ -16,14 +16,15 @@ Chạy từ repo root. Mọi biến của compose và các script (port, Postgre
 model, số luồng CPU) có giá trị mặc định ngay trong file compose hoặc script; `.env.example` ở root liệt
 kê đủ các biến cùng giá trị mặc định. Muốn ghi đè thì chép thành `.env` ở root rồi sửa (docker compose
 và `lab/pharma-lab/demo/demo_stack.sh` đều đọc), hoặc đặt biến shell cho một lệnh, ví dụ
-`WEB_PORT=8081 docker compose --project-directory . -f devops/compose/compose.yaml up -d`. Secret và nhà cung cấp model nằm trong `services/backend/.env`,
-`services/frontend/.env` và `lab/pharma-lab/.env`, mỗi file có `.env.example` bên cạnh.
+`WEB_PORT=8081 docker compose --project-directory . -f devops/compose/compose.yaml up -d`. Secret và nhà cung cấp model nằm trong một file `.env` ở root
+(chép từ `.env.example`: backend, frontend, lab và compose cùng đọc file này). Giá trị giống nhau ở mọi môi trường
+(tham số retrieval, quota, giới hạn) nằm trong `services/backend/src/pharma_agent/settings.yaml`.
 
 Mặc định LLM, embedding và reranker đều gọi OpenRouter (Qwen3.5-9B, Qwen3-Embedding-4B 2560 chiều,
 Qwen3-Reranker-8B, bản Qwen3 reranker duy nhất OpenRouter phục vụ). Production cũng gọi OpenRouter nhưng embedding là Qwen3-Embedding-8B 4096 chiều
-(`services/backend/.env.production.example`). Corpus phải được import bằng đúng model embedding mà backend
-dùng, nên corpus import ở local không dùng được cho production và ngược lại. Tạo `services/backend/.env` từ
-`services/backend/.env.example`, điền cùng một key OpenRouter vào ba biến `..._API_KEY`, rồi
+(`.env.production.example`). Corpus phải được import bằng đúng model embedding mà backend
+dùng, nên corpus import ở local không dùng được cho production và ngược lại. Tạo `.env` ở root từ
+`.env.example`, điền cùng một key OpenRouter vào ba biến `..._API_KEY`, rồi
 `PHARMA_AUTH__JWT_SECRET`, `PHARMA_AUTH__CSRF_SECRET` và `PHARMA_AUTH__OTP_SECRET`.
 
 Cách làm việc hằng ngày: chỉ chạy dữ liệu trong Docker, backend và frontend chạy trên máy.
@@ -101,8 +102,8 @@ docker compose --project-directory . -f devops/compose/compose.yaml -f devops/co
 docker compose --project-directory . -f devops/compose/compose.yaml -f devops/compose/compose.local-models.yaml up -d llama-embedding llama-reranker  # chỉ model, backend chạy trên máy
 ```
 
-Backend chạy trên máy thì đổi các biến embedding và rerank trong `services/backend/.env` sang khối
-"llama.cpp" có sẵn trong `services/backend/.env.example`; container backend thì file override tự đặt.
+Backend chạy trên máy thì đổi các biến embedding và rerank trong `.env` ở root sang khối
+"llama.cpp" có sẵn trong `.env.example`; container backend thì file override tự đặt.
 
 - Hai model 4B chạy trên CPU nên lần đầu nạp model mất vài phút; backend chỉ khởi động khi
   embedding và reranker đã healthy.
@@ -121,7 +122,7 @@ Backend chạy trên máy thì đổi các biến embedding và rerank trong `se
 
 1. Tạo `devops/cli-proxy-api/config.yaml` từ `config.example.yaml` cùng thư mục và thay `api-keys`;
    `PHARMA_LLM__DEFAULT__API_KEY` phải là một trong các key đó, model Gemini đặt theo khối
-   "Gemini" trong `services/backend/.env.example`.
+   "Gemini" trong `.env.example`.
 2. Đăng nhập tài khoản Antigravity (Google) cho CLIProxyAPI. Lệnh in ra một URL: mở URL bằng trình
    duyệt trên cùng máy và đăng nhập; Google chuyển về `localhost:51121`, token được lưu vào volume
    `cli_proxy_auth` và lệnh tự kết thúc.
@@ -161,12 +162,12 @@ gọi `/api/v1/health` mỗi ngày để Qdrant free không bị tạm dừng v�
 - Các bước dựng lần đầu và đường scale: `devops/README.md`.
 - Backend: Vercel build khi push `main` (`[tool.vercel]` trong `services/backend/pyproject.toml`,
   `services/backend/vercel.json`). Chạy migration trước bằng
-  `uv run python scripts/migrate.py --env-file .env.production` trong `services/backend/`. Đẩy lại biến môi
-  trường từ `services/backend/.env.production` rồi redeploy: `uv run python devops/vercel/sync_env.py`.
+  `uv run python scripts/migrate.py --env-file ../../.env.production` trong `services/backend/`. Đẩy lại biến môi
+  trường từ `.env.production` rồi redeploy: `uv run python devops/vercel/sync_env.py`.
   Không deploy backend bằng `vercel deploy` từ máy: CLI sẽ tải cả file `.env` lên.
 - Frontend: mục *Deploy to Vercel* trong `services/frontend/README.md`.
-- Script trỏ vào production từ máy mình (trong `services/backend/`): `uv run python scripts/<tên>.py --env-file .env.production ...`
-  (mẫu ở `services/backend/.env.production.example`).
+- Script trỏ vào production từ máy mình (trong `services/backend/`): `uv run python scripts/<tên>.py --env-file ../../.env.production ...`
+  (mẫu ở `.env.production.example`).
 
 ## Môi trường Python
 
