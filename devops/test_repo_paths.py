@@ -57,7 +57,7 @@ def test_config_files_use_the_new_project_paths() -> None:
 REMOVED_CLI = re.compile(
     r"pharma-agent[\"',\s]+(?:serve|superadmin|corpus|migrate|ask|check|cleanup)\b"
 )
-HISTORICAL = ("docs/superpowers/", "devops/history/", "uv.lock")
+HISTORICAL = ("docs/superpowers/", "uv.lock")
 
 
 def test_nothing_calls_the_removed_pharma_agent_command() -> None:

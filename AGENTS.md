@@ -8,6 +8,8 @@ Projects: `services/backend/` (Clean Architecture), `services/frontend/` (featur
 - Reuse before writing: repo → framework → popular library → own code; UI from shadcn.
 - Fix lint and type errors in the code; never suppress them, loosen a rule or `ignore_imports`
   a contract.
+- Never run `git commit` or `git push`, and never bypass hooks or CI (`--no-verify`); humans
+  commit, push and open PRs.
 - Before saying a task is done, run the checks of every project you changed; all must pass.
 - Writing or changing an LLM prompt: follow `docs/prompting-instruction.md`.
 
