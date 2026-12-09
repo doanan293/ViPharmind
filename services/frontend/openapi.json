@@ -2267,12 +2267,16 @@
           },
           "phase": {
             "$ref": "#/components/schemas/PhaseData"
+          },
+          "reset": {
+            "$ref": "#/components/schemas/ResetData"
           }
         },
         "required": [
           "phase",
           "evidence",
-          "conversation"
+          "conversation",
+          "reset"
         ],
         "title": "PharmaDataParts",
         "type": "object"
@@ -2607,6 +2611,24 @@
           "current"
         ],
         "title": "ReleaseView",
+        "type": "object"
+      },
+      "ResetData": {
+        "description": "Payload of a `data-reset` stream part.\n\nThe answer text streamed before it is discarded: the client shows only the text parts\nafter the last reset, which is what the server stores.",
+        "properties": {
+          "reason": {
+            "enum": [
+              "error",
+              "timeout"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ResetData",
         "type": "object"
       },
       "Role": {
@@ -3121,6 +3143,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -3134,6 +3157,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }
@@ -3284,16 +3308,6 @@
             },
             "description": "Successful Response"
           },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
           "401": {
             "content": {
               "application/problem+json": {
@@ -3398,16 +3412,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -3553,16 +3557,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -3750,6 +3744,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -3763,6 +3758,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }
@@ -3971,6 +3967,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -3984,6 +3981,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }
@@ -4153,6 +4151,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -4166,6 +4165,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }
@@ -4328,6 +4328,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -4341,6 +4342,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }
@@ -4435,6 +4437,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -4448,6 +4451,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }
@@ -4610,16 +4614,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
           },
           "403": {
             "content": {
@@ -5097,16 +5091,6 @@
           "204": {
             "description": "Successful Response"
           },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -5140,16 +5124,6 @@
         "responses": {
           "204": {
             "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
           },
           "403": {
             "content": {
@@ -5552,6 +5526,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -6586,6 +6570,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -8533,6 +8527,7 @@
             }
           },
           {
+            "description": "`next_cursor` of the previous page; omit for the first page",
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -8546,6 +8541,7 @@
                   "type": "null"
                 }
               ],
+              "description": "`next_cursor` of the previous page; omit for the first page",
               "title": "Cursor"
             }
           }

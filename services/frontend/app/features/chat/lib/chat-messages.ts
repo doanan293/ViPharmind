@@ -50,6 +50,30 @@ export function olderMessagesFrom(
     .flatMap((page) => page.items.map(toPharmaMessage))
 }
 
+/**
+ * The message as the server stored it: a `data-reset` part discards the answer text
+ * streamed before it (a mid-stream failure), so only the text after the last reset stays.
+ * Messages without a reset come back unchanged.
+ */
+export function withoutDiscardedText(
+  message: PharmaUIMessage
+): PharmaUIMessage {
+  const lastReset = message.parts.findLastIndex(
+    (part) => part.type === "data-reset"
+  )
+  if (lastReset < 0) {
+    return message
+  }
+  return {
+    ...message,
+    parts: message.parts.filter(
+      (part, index) =>
+        part.type !== "data-reset" &&
+        (index > lastReset || part.type !== "text")
+    ),
+  }
+}
+
 /** The concatenated text parts of a message, without sources or data parts. */
 export function textOf(message: PharmaUIMessage): string {
   return message.parts

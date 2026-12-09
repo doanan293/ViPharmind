@@ -193,3 +193,17 @@ export function problemHandler(
 export function networkErrorHandler(): HttpHandler {
   return http.post(STREAM_URL, () => HttpResponse.error())
 }
+
+/** Serves a recorded backend stream (`tests/contract/fixtures/ui-stream/*.sse`) verbatim. */
+export function recordedStreamHandler(sse: string): HttpHandler {
+  return http.post(
+    STREAM_URL,
+    () =>
+      new HttpResponse(sse, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "x-vercel-ai-ui-message-stream": "v1",
+        },
+      })
+  )
+}

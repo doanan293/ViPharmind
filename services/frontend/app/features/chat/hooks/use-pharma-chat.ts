@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react"
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { ApiError } from "~/api/problem"
@@ -10,7 +10,7 @@ import {
   updateConversationTitle,
 } from "~/features/conversations/lib/conversation-cache"
 
-import { dropTrailingTurn } from "../lib/chat-messages"
+import { dropTrailingTurn, withoutDiscardedText } from "../lib/chat-messages"
 import { createChatTransport } from "../lib/chat-transport"
 import {
   messageMetadataSchema,
@@ -58,7 +58,8 @@ function useMessageFlags() {
 /**
  * The AI SDK chat of one conversation, wired to the Pharma stream transport and the
  * conversations cache. Besides the `useChat` result it tracks which answers were stopped,
- * which failed, and which one is being retried.
+ * which failed, and which one is being retried. A `data-reset` part clears the partial
+ * answer streamed before it, so `messages` show the fallback alone, as the server stores it.
  */
 export function usePharmaChat({
   conversationId,
@@ -106,5 +107,9 @@ export function usePharmaChat({
     },
   })
 
-  return { ...chat, ...flags }
+  const messages = useMemo(
+    () => chat.messages.map(withoutDiscardedText),
+    [chat.messages]
+  )
+  return { ...chat, ...flags, messages }
 }

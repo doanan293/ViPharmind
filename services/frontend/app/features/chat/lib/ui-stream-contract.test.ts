@@ -95,6 +95,13 @@ describe("scenario specifics", () => {
       sourceCount: 2,
     },
     {
+      scenario: "answer-failed",
+      status: "error",
+      finishReason: "error",
+      persisted: true,
+      sourceCount: 0,
+    },
+    {
       scenario: "no-evidence",
       status: "abstained",
       finishReason: "stop",

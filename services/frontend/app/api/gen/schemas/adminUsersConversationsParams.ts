@@ -11,5 +11,8 @@ export type AdminUsersConversationsParams = {
    * @maximum 100
    */
   limit?: number
+  /**
+   * `next_cursor` of the previous page; omit for the first page
+   */
   cursor?: string | null
 }

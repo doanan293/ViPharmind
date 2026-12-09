@@ -50,6 +50,7 @@ export const pharmaDataPartSchemas = {
   }),
   evidence: z.object({ items: z.array(evidenceItemSchema) }),
   conversation: z.object({ id: z.string(), title: z.string() }),
+  reset: z.object({ reason: z.enum(["error", "timeout"]) }),
 } satisfies NonNullable<ChatInit<PharmaUIMessage>["dataPartSchemas"]>
 
 /** The schema `useChat` validates message metadata with, taken from the generated history response schema. */

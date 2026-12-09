@@ -16,7 +16,9 @@ import {
   textOf,
   toPharmaMessage,
   withFeedback,
+  withoutDiscardedText,
 } from "./chat-messages"
+import type { PharmaUIMessage } from "./message-schema"
 
 describe("toPharmaMessage", () => {
   test("keeps text, source documents and metadata", () => {
@@ -101,5 +103,33 @@ describe("message helpers", () => {
     expect(dropTrailingTurn(messages)).toEqual([])
     expect(dropTrailingTurn(messages.slice(0, 1))).toEqual([])
     expect(dropTrailingTurn([])).toEqual([])
+  })
+})
+
+describe("withoutDiscardedText", () => {
+  const reset = { type: "data-reset", data: { reason: "error" } } as const
+
+  test("keeps only the text after the last reset and drops the reset parts", () => {
+    const message: PharmaUIMessage = {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        { type: "data-phase", id: "phase", data: { phase: "answering" } },
+        { type: "text", text: "Người lớn" },
+        reset,
+        { type: "text", text: "Lần hai" },
+        reset,
+        { type: "text", text: "Xin lỗi." },
+      ],
+    }
+    expect(withoutDiscardedText(message).parts).toEqual([
+      { type: "data-phase", id: "phase", data: { phase: "answering" } },
+      { type: "text", text: "Xin lỗi." },
+    ])
+  })
+
+  test("returns a message without a reset unchanged", () => {
+    const message = toPharmaMessage(apiAssistantMessage("a1", "Liều 500 mg."))
+    expect(withoutDiscardedText(message)).toBe(message)
   })
 })

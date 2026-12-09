@@ -7,6 +7,7 @@
 import type { ConversationData } from "./conversationData"
 import type { EvidenceData } from "./evidenceData"
 import type { PhaseData } from "./phaseData"
+import type { ResetData } from "./resetData"
 
 /**
  * AI SDK `DataParts` of the chat stream: part `data-<field>` carries the field's payload.
@@ -15,4 +16,5 @@ export interface PharmaDataParts {
   conversation: ConversationData
   evidence: EvidenceData
   phase: PhaseData
+  reset: ResetData
 }

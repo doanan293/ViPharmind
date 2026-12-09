@@ -22,7 +22,8 @@ export const AuditMineQueryParams = zod.object({
     .default(auditMineQueryLimitDefault),
   cursor: zod
     .union([zod.string().max(auditMineQueryCursorOneMax), zod.null()])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AuditMineResponse = zod
@@ -338,7 +339,8 @@ export const AdminAuditQueryParams = zod.object({
     .default(adminAuditQueryLimitDefault),
   cursor: zod
     .union([zod.string().max(adminAuditQueryCursorOneMax), zod.null()])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AdminAuditResponse = zod
@@ -488,7 +490,8 @@ export const AdminOrganizationsListQueryParams = zod.object({
       zod.string().max(adminOrganizationsListQueryCursorOneMax),
       zod.null(),
     ])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AdminOrganizationsListResponse = zod
@@ -577,7 +580,8 @@ export const AdminUsersListQueryParams = zod.object({
     .default(adminUsersListQueryLimitDefault),
   cursor: zod
     .union([zod.string().max(adminUsersListQueryCursorOneMax), zod.null()])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AdminUsersListResponse = zod
@@ -678,7 +682,8 @@ export const AdminUsersConversationsQueryParams = zod.object({
       zod.string().max(adminUsersConversationsQueryCursorOneMax),
       zod.null(),
     ])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AdminUsersConversationsResponse = zod
@@ -731,7 +736,8 @@ export const AdminConversationsMessagesQueryParams = zod.object({
       zod.string().max(adminConversationsMessagesQueryCursorOneMax),
       zod.null(),
     ])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AdminConversationsMessagesResponse = zod
@@ -2434,7 +2440,8 @@ export const AuditOrganizationQueryParams = zod.object({
     .default(auditOrganizationQueryLimitDefault),
   cursor: zod
     .union([zod.string().max(auditOrganizationQueryCursorOneMax), zod.null()])
-    .optional(),
+    .optional()
+    .describe("`next_cursor` of the previous page; omit for the first page"),
 })
 
 export const AuditOrganizationResponse = zod

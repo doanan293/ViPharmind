@@ -622,6 +622,7 @@ export const getChatStreamResponseMock = (
       undefined,
     ]),
   },
+  reset: { reason: faker.helpers.arrayElement(["error", "timeout"] as const) },
   ...overrideResponse,
 })
 

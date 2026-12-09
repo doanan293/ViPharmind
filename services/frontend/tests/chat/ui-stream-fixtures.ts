@@ -20,6 +20,7 @@ export const CONTRACT_SCENARIOS = [
   "blocked",
   "timeout",
   "persist-failed",
+  "answer-failed",
   "no-evidence",
 ] as const
 
@@ -89,6 +90,8 @@ export function dataPartMatchesSchema(name: string, data: unknown): boolean {
       return pharmaDataPartSchemas.evidence.safeParse(data).success
     case "conversation":
       return pharmaDataPartSchemas.conversation.safeParse(data).success
+    case "reset":
+      return pharmaDataPartSchemas.reset.safeParse(data).success
     default:
       return false
   }
