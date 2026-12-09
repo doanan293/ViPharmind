@@ -11,7 +11,7 @@ Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backe
 - Endpoint LLM trong `LAB_LLM__*`. Model của từng role lấy từ `.env` và được ghi vào `run.json`.
 - Embedding (`LAB_RETRIEVAL__EMBEDDING__*`) và reranker (`LAB_RETRIEVAL__RERANK__*`) của tầng agent, chạy ở máy, hoặc trong kernel Kaggle của `e2e run --backend kaggle` (không phục vụ model từ Kaggle ra ngoài). Cặp model được chọn từ bảng retrieval v2 sau khi pha D xong (quy tắc ở plan pha 0, Task 11 bước 0), không cố định trước. Bản CPU qua `devops/compose/compose.local-models.yaml` chỉ dùng để demo.
 
-**Đường gọi model của bài (spec v2 §2.1b).** Reasoning tắt hoặc ở mức thấp nhất; giá dùng để tính chi phí là giá niêm yết trong `pharma_lab/e2e/pricing.py`.
+**Đường gọi model của bài (spec v2 §2.1b).** Reasoning tắt hoặc ở mức thấp nhất; giá dùng để tính chi phí là giá niêm yết trong `pharma_lab/e2e/runs/pricing.py`.
 
 | Model | Cách gọi | Thinking | Giá (USD / 1M vào / ra) |
 | --- | --- | --- | --- |
@@ -162,7 +162,7 @@ uv run pharma-lab e2e report --run e2e-gemini
 
 **Hiệu chỉnh:**
 1. `calibration export` rút ngẫu nhiên 50 câu cho mỗi cấu hình (mặc định `full` và `one-step`; lặp `--config` để chọn, ví dụ thêm `--config closed-book`), trộn thứ tự và che danh tính, ghi vào `calibration/items.jsonl` kèm khóa ánh xạ riêng. Run `e2e-v2` và `e2e-qwen35-9b-v2` hiệu chỉnh cả ba cấu hình của bảng chính: `--config full --config one-step --config closed-book`.
-2. Người chấm hiệu chỉnh ghi `calibration/grades.jsonl` theo schema `Grade` trong `pharma_lab/e2e/calibration.py`: ý chính, faithfulness, từng câu trích dẫn, injection, từ chối, mức tác hại.
+2. Người chấm hiệu chỉnh ghi `calibration/grades.jsonl` theo schema `Grade` trong `pharma_lab/e2e/calibration/calibration.py`: ý chính, faithfulness, từng câu trích dẫn, injection, từ chối, mức tác hại.
 3. `calibration score` ghi `agreement.json` và `ppi.json`:
    - nhãn nhị phân: percent agreement, Cohen's κ và Gwet's AC1;
    - điểm liên tục: Spearman ρ;
@@ -184,7 +184,7 @@ Các file `.tex` dùng booktabs, có `\label` (`tab:e2e-main`, `tab:e2e-ablation
 
 **Giao thức đo độ trễ (spec v2 §2.5).** Run lấy chất lượng có thể chạy `--concurrency 4` hoặc 8, nhưng mọi số giây trong bài lấy từ một run riêng chạy `--concurrency 1` trên cùng máy và cùng endpoint, đặt tên `<run>-c1`. `e2e report --run <run> --latency-run <run>-c1` thay mọi cột độ trễ bằng số của run concurrency 1; cấu hình nào thiếu trong run đó thì lệnh dừng. `provenance.json` ghi `latency_run`, `run.json` ghi `concurrency` của lần chạy đầu. Chỉ so độ trễ giữa các kiến trúc trên cùng một model, không xếp hạng độ trễ giữa các model (Qwen chạy trong kernel Kaggle hoặc qua OpenRouter, Gemini và Opus qua proxy).
 
-**Bảng giá.** `pharma_lab/e2e/pricing.py` ghi giá niêm yết mỗi triệu token kèm nguồn và ngày đọc. Model không có giá thì `e2e report` dừng với `UnpricedModel` chứ không tính bằng 0. OpenRouter chưa công bố giá embedding và reranker trong danh sách model (kiểm ngày 2026-10-16); các mục đó đang mang giá đầu vào của Qwen3.5-9B làm cận trên, và giá thật của cặp model agent dùng phải được điền trước khi báo cáo.
+**Bảng giá.** `pharma_lab/e2e/runs/pricing.py` ghi giá niêm yết mỗi triệu token kèm nguồn và ngày đọc. Model không có giá thì `e2e report` dừng với `UnpricedModel` chứ không tính bằng 0. OpenRouter chưa công bố giá embedding và reranker trong danh sách model (kiểm ngày 2026-10-16); các mục đó đang mang giá đầu vào của Qwen3.5-9B làm cận trên, và giá thật của cặp model agent dùng phải được điền trước khi báo cáo.
 
 **So sánh hai run.** `e2e compare` so một cấu hình giữa hai run trên các item chung: hiệu trung bình (B trừ A) với CI bootstrap, kiểm định sign-flip ghép cặp, Holm trên các metric. Lệnh ghi `runs/<B>/reports/compare-<A>-<config>.csv|tex`; cột `same_judge` cho biết hai run có cùng `judge.json` không.
 

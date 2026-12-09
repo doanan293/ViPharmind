@@ -8,7 +8,7 @@ from openai.types import ReasoningEffort
 from pydantic import BaseModel
 
 from pharma_lab.common.settings import LabSettings, LlmEndpoint, LlmSettings
-from pharma_lab.e2e.golden import GoldenItem
+from pharma_lab.e2e.golden.golden import GoldenItem
 from pharma_lab.e2e.judging.code_metrics import cited_sentences, context_blocks
 from pharma_lab.models.llm.models import LlmRole, system, user
 from pharma_lab.models.llm.openai_adapter import OpenAiLlmAdapter

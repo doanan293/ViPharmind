@@ -11,7 +11,7 @@ from typing import Any, NoReturn
 
 import typer
 
-from pharma_lab.integrations.kaggle.errors import KaggleDetached
+from pharma_lab.kaggle.errors import KaggleDetached
 
 
 class CommandStatus(StrEnum):

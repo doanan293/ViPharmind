@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pharma_lab.config.paths import PROJECT_ROOT
+from pharma_lab.common.config.paths import PROJECT_ROOT
 
 
 def _is_ignored(path: str) -> bool:

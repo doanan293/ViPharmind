@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 from pharma_lab.common.identity import LegacyRunError
-from pharma_lab.e2e.run_identity import RunIdentity, open_run
-from pharma_lab.evaluation.run_workspace import load_run_record
+from pharma_lab.e2e.runs.run_identity import RunIdentity, open_run
+from pharma_lab.retrieval.runs.run_workspace import load_run_record
 
 TOOL = Path(__file__).resolve().parents[2] / "tools" / "migrate_runs.py"
 SPEC = importlib.util.spec_from_file_location("migrate_runs", TOOL)

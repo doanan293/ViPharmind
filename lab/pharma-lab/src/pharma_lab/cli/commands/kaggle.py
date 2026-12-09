@@ -15,13 +15,13 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.paths import WORK_DIR
-from pharma_lab.integrations.kaggle.api import dataset_list_mine_command
-from pharma_lab.integrations.kaggle.dataset_service import DatasetService
-from pharma_lab.integrations.kaggle.job_registry import JobRegistry, ShardRecord
-from pharma_lab.integrations.kaggle.parsers import parse_dataset_references
-from pharma_lab.integrations.kaggle.quota import read_account_quota
-from pharma_lab.integrations.kaggle.service import (
+from pharma_lab.common.config.paths import WORK_DIR
+from pharma_lab.kaggle.api import dataset_list_mine_command
+from pharma_lab.kaggle.dataset_service import DatasetService
+from pharma_lab.kaggle.job_registry import JobRegistry, ShardRecord
+from pharma_lab.kaggle.parsers import parse_dataset_references
+from pharma_lab.kaggle.quota import read_account_quota
+from pharma_lab.kaggle.service import (
     KaggleExecutionContext,
     resolve_session_contexts,
 )

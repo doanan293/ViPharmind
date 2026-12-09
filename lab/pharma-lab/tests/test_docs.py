@@ -5,7 +5,7 @@ import pytest
 from typer.testing import CliRunner
 
 from pharma_lab.cli.app import app
-from pharma_lab.config.paths import PROJECT_ROOT
+from pharma_lab.common.config.paths import PROJECT_ROOT
 
 GUIDES = PROJECT_ROOT / "docs" / "guides"
 DOCS = (PROJECT_ROOT / "README.md", *sorted(GUIDES.glob("*.md")))

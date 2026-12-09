@@ -5,7 +5,7 @@ from typer.testing import CliRunner
 
 import pharma_lab.cli.commands.retrieve as retrieve_command
 from pharma_lab.cli.app import app
-from pharma_lab.config.paths import BUNDLE_DIR, run_dir
+from pharma_lab.common.config.paths import BUNDLE_DIR, run_dir
 
 runner = CliRunner()
 

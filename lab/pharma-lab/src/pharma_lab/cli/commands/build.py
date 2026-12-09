@@ -12,7 +12,7 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.orchestration.build_corpus import default_config, run_build
+from pharma_lab.corpus.build import default_config, run_build
 
 
 def build_command(

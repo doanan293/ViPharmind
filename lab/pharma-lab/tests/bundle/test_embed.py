@@ -22,14 +22,7 @@ from pharma_lab.bundle.files import (
     read_bundle,
     read_bundle_embeddings,
 )
-from pharma_lab.cache.text_embeddings import (
-    EmbeddingInput,
-    TextEmbeddingError,
-    read_embedding_inputs,
-    text_sha256,
-    write_embedding_inputs,
-)
-from pharma_lab.embeddings.service import (
+from pharma_lab.models.embedding.service import (
     OPENROUTER_BATCH_SIZE,
     OpenRouterTextEmbeddingBackend,
     TextEmbeddingRequest,
@@ -37,7 +30,14 @@ from pharma_lab.embeddings.service import (
     open_text_cache,
     openrouter_api_key,
 )
-from pharma_lab.runtime.catalog import require_model
+from pharma_lab.models.embedding.text_embeddings import (
+    EmbeddingInput,
+    TextEmbeddingError,
+    read_embedding_inputs,
+    text_sha256,
+    write_embedding_inputs,
+)
+from pharma_lab.models.runtime.catalog import require_model
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
 MODEL = "qwen3-embedding:4b-q8_0"

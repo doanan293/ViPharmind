@@ -5,8 +5,8 @@ import pytest
 from typer.testing import CliRunner
 
 import pharma_lab.cli.commands.data as data_command
+from pharma_lab.archive.service import PullResult, PushResult
 from pharma_lab.cli.app import app
-from pharma_lab.data_archive.service import PullResult, PushResult
 
 runner = CliRunner()
 

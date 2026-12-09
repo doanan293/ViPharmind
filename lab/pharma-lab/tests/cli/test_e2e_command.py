@@ -5,22 +5,22 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from tests.e2e.test_kaggle_shards import ITEMS, adapter, key
-from tests.e2e.test_work_state import done, write_answers
+from tests.e2e.runs.kaggle.test_kaggle_shards import ITEMS, adapter, key
+from tests.e2e.runs.test_work_state import done, write_answers
 from typer.testing import CliRunner
 
 import pharma_lab.cli.commands.e2e as e2e_command
 from pharma_lab.cli.app import app
-from pharma_lab.e2e.kaggle_launch import (
+from pharma_lab.e2e.runs.kaggle.kaggle_launch import (
     EXIT_PAUSED,
     EXIT_STUCK,
     LaunchOptions,
     LaunchOutcome,
 )
-from pharma_lab.e2e.kaggle_shards import E2EShardAdapter
-from pharma_lab.integrations.kaggle.job_registry import JobRegistry, ShardRecord
-from pharma_lab.integrations.kaggle.quota import AccountQuota
-from pharma_lab.integrations.kaggle.scheduler import SchedulerStop
+from pharma_lab.e2e.runs.kaggle.kaggle_shards import E2EShardAdapter
+from pharma_lab.kaggle.job_registry import JobRegistry, ShardRecord
+from pharma_lab.kaggle.quota import AccountQuota
+from pharma_lab.kaggle.scheduler import SchedulerStop
 
 runner = CliRunner()
 BASE = [
@@ -246,13 +246,13 @@ def test_status_lists_live_shards_and_quota(wired, monkeypatch):
 def test_credential_session_lists_uploads_and_deletes_the_dataset(
     tmp_path, monkeypatch, capsys
 ):
-    from tests.e2e.test_kaggle_shards import FULL
-    from tests.integrations.kaggle.test_scheduler import contexts
+    from tests.e2e.runs.kaggle.test_kaggle_shards import FULL
+    from tests.kaggle.test_scheduler import contexts
 
-    import pharma_lab.integrations.kaggle.service as kaggle_service
-    from pharma_lab.e2e.kaggle_shards import make_plan
-    from pharma_lab.e2e.llm_presets import PRESETS
-    from pharma_lab.integrations.kaggle.dataset_service import DatasetService
+    import pharma_lab.kaggle.service as kaggle_service
+    from pharma_lab.e2e.runs.kaggle.kaggle_shards import make_plan
+    from pharma_lab.e2e.runs.llm_presets import PRESETS
+    from pharma_lab.kaggle.dataset_service import DatasetService
 
     auth = tmp_path / "auth"
     auth.mkdir()
@@ -291,10 +291,10 @@ def test_credential_session_lists_uploads_and_deletes_the_dataset(
 
 
 def test_no_credential_session_for_a_kernel_llm(tmp_path):
-    from tests.e2e.test_kaggle_shards import FULL
+    from tests.e2e.runs.kaggle.test_kaggle_shards import FULL
 
-    from pharma_lab.e2e.kaggle_shards import make_plan
-    from pharma_lab.e2e.llm_presets import PRESETS
+    from pharma_lab.e2e.runs.kaggle.kaggle_shards import make_plan
+    from pharma_lab.e2e.runs.llm_presets import PRESETS
 
     plan = make_plan(
         run_name="r1",
@@ -369,10 +369,10 @@ def test_judge_flag_hands_the_follower_to_the_adapter(wired, monkeypatch):
 
 
 def test_judging_context_starts_and_stops_the_follower(tmp_path, monkeypatch):
-    from tests.e2e.test_kaggle_shards import FULL
+    from tests.e2e.runs.kaggle.test_kaggle_shards import FULL
 
-    from pharma_lab.e2e.kaggle_shards import make_plan
-    from pharma_lab.e2e.llm_presets import PRESETS
+    from pharma_lab.e2e.runs.kaggle.kaggle_shards import make_plan
+    from pharma_lab.e2e.runs.llm_presets import PRESETS
 
     events: list[str] = []
 
@@ -436,8 +436,8 @@ def test_judging_context_starts_and_stops_the_follower(tmp_path, monkeypatch):
 
 
 def test_a_second_command_on_the_same_run_is_refused(wired, monkeypatch, tmp_path):
-    from pharma_lab.config import paths
-    from pharma_lab.integrations.kaggle.job_lock import kaggle_job_lock
+    from pharma_lab.common.config import paths
+    from pharma_lab.kaggle.job_lock import kaggle_job_lock
 
     monkeypatch.setattr(paths, "LOCK_DIR", tmp_path / "locks")
     launcher = Launcher(outcome(0, SchedulerStop.COMPLETE))
@@ -451,10 +451,10 @@ def test_a_second_command_on_the_same_run_is_refused(wired, monkeypatch, tmp_pat
 
 
 def test_kaggle_adapter_hands_on_merged_to_the_adapter(monkeypatch, tmp_path):
-    from tests.e2e.test_kaggle_shards import FULL
+    from tests.e2e.runs.kaggle.test_kaggle_shards import FULL
 
-    from pharma_lab.e2e.kaggle_shards import make_plan
-    from pharma_lab.e2e.llm_presets import PRESETS
+    from pharma_lab.e2e.runs.kaggle.kaggle_shards import make_plan
+    from pharma_lab.e2e.runs.llm_presets import PRESETS
 
     captured: dict[str, object] = {}
 
@@ -484,13 +484,13 @@ def test_kaggle_adapter_hands_on_merged_to_the_adapter(monkeypatch, tmp_path):
 def test_a_dataset_left_by_a_killed_run_is_removed_before_the_new_upload(
     tmp_path, monkeypatch, capsys
 ):
-    from tests.e2e.test_kaggle_shards import FULL
-    from tests.integrations.kaggle.test_scheduler import contexts
+    from tests.e2e.runs.kaggle.test_kaggle_shards import FULL
+    from tests.kaggle.test_scheduler import contexts
 
-    import pharma_lab.integrations.kaggle.service as kaggle_service
-    from pharma_lab.e2e.kaggle_shards import make_plan
-    from pharma_lab.e2e.llm_presets import PRESETS
-    from pharma_lab.integrations.kaggle.dataset_service import DatasetService
+    import pharma_lab.kaggle.service as kaggle_service
+    from pharma_lab.e2e.runs.kaggle.kaggle_shards import make_plan
+    from pharma_lab.e2e.runs.llm_presets import PRESETS
+    from pharma_lab.kaggle.dataset_service import DatasetService
 
     auth = tmp_path / "auth"
     auth.mkdir()

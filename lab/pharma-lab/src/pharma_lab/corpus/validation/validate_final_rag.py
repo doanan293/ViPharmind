@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.paths import (
     CANONICAL_INTERIM_DIR,
     LEAFLET_MARKDOWN_INTERIM_DIR,
     RAG_FINAL_DIR,

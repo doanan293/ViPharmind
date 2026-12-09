@@ -6,14 +6,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from tests.integrations.kaggle.test_scheduler import contexts
+from tests.kaggle.test_scheduler import contexts
 from typer.testing import CliRunner
 
 import pharma_lab.cli.commands.kaggle as kaggle_command
 from pharma_lab.cli.app import app
-from pharma_lab.integrations.kaggle.api import KaggleCommandRunner
-from pharma_lab.integrations.kaggle.job_registry import JobRegistry, ShardRecord
-from pharma_lab.integrations.kaggle.quota import AccountQuota
+from pharma_lab.kaggle.api import KaggleCommandRunner
+from pharma_lab.kaggle.job_registry import JobRegistry, ShardRecord
+from pharma_lab.kaggle.quota import AccountQuota
 
 runner = CliRunner()
 NOW = datetime.now(UTC)
@@ -190,7 +190,7 @@ def test_the_oldest_kernel_is_the_longest_running_not_the_largest_string(
 
 
 def test_status_can_delete_the_leftover_credential_datasets(work, monkeypatch) -> None:
-    from pharma_lab.integrations.kaggle.dataset_service import DatasetService
+    from pharma_lab.kaggle.dataset_service import DatasetService
 
     deleted: list[tuple[str, str]] = []
     monkeypatch.setattr(
@@ -215,7 +215,7 @@ def test_status_can_delete_the_leftover_credential_datasets(work, monkeypatch) -
 def test_leftovers_are_kept_while_a_run_may_still_be_using_them(
     work, monkeypatch
 ) -> None:
-    from pharma_lab.integrations.kaggle.dataset_service import DatasetService
+    from pharma_lab.kaggle.dataset_service import DatasetService
 
     monkeypatch.setattr(
         DatasetService,

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from pharma_lab.runtime.catalog import MODEL_CATALOG, ModelSpec
+from pharma_lab.models.runtime.catalog import MODEL_CATALOG, ModelSpec
 
 TOOL = Path(__file__).resolve().parents[2] / "tools" / "check_readiness.py"
 _SPEC = importlib.util.spec_from_file_location("check_readiness", TOOL)

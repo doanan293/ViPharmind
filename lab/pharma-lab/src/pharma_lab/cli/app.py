@@ -16,7 +16,7 @@ from pharma_lab.cli.commands.retrieve import retrieve
 from pharma_lab.cli.commands.source import source_app
 from pharma_lab.cli.commands.validate import validate
 from pharma_lab.cli.runtime import CliState
-from pharma_lab.config.environment import load_project_env
+from pharma_lab.common.config.environment import load_project_env
 
 app = typer.Typer(
     name="pharma-lab",

@@ -165,7 +165,7 @@ def test_bundle_embed_command_openrouter_embeds_with_the_given_dimension(
     from tests.bundle.test_embed import REMOTE_DIMS, REMOTE_MODEL, FakeOpenRouter
 
     import pharma_lab.cli.commands.bundle as bundle_command
-    from pharma_lab.embeddings.service import OpenRouterTextEmbeddingBackend
+    from pharma_lab.models.embedding.service import OpenRouterTextEmbeddingBackend
 
     _export(tmp_path / "bundle")
     fake = FakeOpenRouter()

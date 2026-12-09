@@ -15,6 +15,7 @@ from pharma_lab.bundle.contract import (
 )
 from pharma_lab.bundle.embed import BundleEmbedRequest, embed_bundle
 from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.kaggle_embed import KaggleTextEmbeddingBackend
 from pharma_lab.bundle.rechunk import RechunkRequest, rechunk_bundle
 from pharma_lab.cli.runtime import (
     CommandResult,
@@ -22,18 +23,17 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.defaults import (
+from pharma_lab.common.config.defaults import (
     DEFAULT_BUDGET_SECONDS,
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
 )
-from pharma_lab.config.enums import Backend
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.enums import Backend
+from pharma_lab.common.config.paths import (
     BUNDLE_EMBED_WORK_DIR,
     RAG_FINAL_DIR,
     SOURCES_DIR,
 )
-from pharma_lab.embeddings.service import (
-    KaggleTextEmbeddingBackend,
+from pharma_lab.models.embedding.service import (
     LocalTextEmbeddingBackend,
     OpenRouterTextEmbeddingBackend,
     TextEmbeddingBackend,

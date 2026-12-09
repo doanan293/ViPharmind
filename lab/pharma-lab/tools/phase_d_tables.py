@@ -7,7 +7,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from pharma_lab.evaluation.statistics import holm, paired_test
+from pharma_lab.common.stats import holm, paired_test
 
 RUNS = Path("data/evaluation/runs")
 groups: dict[str, str] = {}

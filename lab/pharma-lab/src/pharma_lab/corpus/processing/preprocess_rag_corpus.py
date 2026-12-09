@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from pharma_lab.config.paths import TEXT_INTERIM_DIR
+from pharma_lab.common.config.paths import TEXT_INTERIM_DIR
 from pharma_lab.corpus.processing.clean_markdown_corpus import SPLIT_WORDS_REPAIRS
 
 SOURCE_NAME = (

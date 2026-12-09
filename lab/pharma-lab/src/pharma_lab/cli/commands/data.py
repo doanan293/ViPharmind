@@ -5,16 +5,16 @@ from typing import Annotated
 
 import typer
 
+from pharma_lab.archive.service import DATASET_SLUG, pull_data, push_data
 from pharma_lab.cli.runtime import (
     CommandResult,
     CommandStatus,
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.paths import PROJECT_ROOT
-from pharma_lab.data_archive.service import DATASET_SLUG, pull_data, push_data
-from pharma_lab.integrations.kaggle.dataset_service import DatasetService
-from pharma_lab.integrations.kaggle.service import resolve_execution_context
+from pharma_lab.common.config.paths import PROJECT_ROOT
+from pharma_lab.kaggle.dataset_service import DatasetService
+from pharma_lab.kaggle.service import resolve_execution_context
 
 data_app = typer.Typer(
     help="Store Git-ignored data/ files in a private Kaggle dataset and restore them.",

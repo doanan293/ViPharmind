@@ -7,14 +7,14 @@ import sys
 
 import pytest
 
-from pharma_lab.config import environment
-from pharma_lab.config.environment import PROJECT_ENV_FILE
-from pharma_lab.integrations.kaggle.api import KaggleCommandRunner, quota_command
-from pharma_lab.integrations.kaggle.service import (
+from pharma_lab.common.config import environment
+from pharma_lab.common.config.environment import PROJECT_ENV_FILE
+from pharma_lab.corpus import preflight
+from pharma_lab.kaggle.api import KaggleCommandRunner, quota_command
+from pharma_lab.kaggle.service import (
     load_kaggle_env,
     resolve_profile_execution_contexts,
 )
-from pharma_lab.orchestration import preflight
 
 GUARD_MESSAGE = "must not launch the real Kaggle CLI"
 

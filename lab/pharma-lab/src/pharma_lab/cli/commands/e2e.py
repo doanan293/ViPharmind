@@ -14,7 +14,6 @@ import typer
 from openai.types import ReasoningEffort
 from pydantic import TypeAdapter
 
-from pharma_lab.artifacts.manifest import sha256_file
 from pharma_lab.bundle.corpus_text import (
     chunk_texts,
     corpus_text,
@@ -28,8 +27,8 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.common.settings import LabSettings
-from pharma_lab.config.paths import (
+from pharma_lab.common.artifacts.manifest import sha256_file
+from pharma_lab.common.config.paths import (
     BUNDLE_DIR,
     DECISION_CALIBRATION_DIR,
     E2E_AUTHORING_DIR,
@@ -40,32 +39,30 @@ from pharma_lab.config.paths import (
     e2e_run_dir,
     run_dir,
 )
-from pharma_lab.e2e.calibration import CONFIGS as CALIBRATION_CONFIGS
-from pharma_lab.e2e.calibration import (
+from pharma_lab.common.settings import LabSettings
+from pharma_lab.e2e.calibration.calibration import CONFIGS as CALIBRATION_CONFIGS
+from pharma_lab.e2e.calibration.calibration import (
     export_calibration,
     refresh_calibration,
     score_calibration,
 )
-from pharma_lab.e2e.citation_analysis import REPORT_FILE, write_citation_report
-from pharma_lab.e2e.compare import SIGNIFICANCE, compare_runs
-from pharma_lab.e2e.configs import E2EConfig, config_label
-from pharma_lab.e2e.decision_calibration import (
+from pharma_lab.e2e.calibration.decision_calibration import (
     build_judge_set,
     draft_guard_set,
     load_rows,
 )
-from pharma_lab.e2e.decision_probe import (
+from pharma_lab.e2e.calibration.decision_probe import (
     longest_chunk_texts,
     probe_state,
     recommended_evidence_chars,
     run_probe,
 )
-from pharma_lab.e2e.decision_scoring import (
+from pharma_lab.e2e.calibration.decision_scoring import (
     score_decision_set,
     score_inputs,
     write_scores,
 )
-from pharma_lab.e2e.golden import (
+from pharma_lab.e2e.golden.golden import (
     ANSWERABLE_GROUP_QUOTAS,
     CONVERSATIONAL_GROUP,
     EVAL_GROUPS,
@@ -77,14 +74,14 @@ from pharma_lab.e2e.golden import (
     read_items,
     validate_items,
 )
-from pharma_lab.e2e.golden_audit import (
+from pharma_lab.e2e.golden.golden_audit import (
     PACK_SIZE,
     render_pack,
     review_rows,
     review_score,
     row_is_current,
 )
-from pharma_lab.e2e.golden_draft import (
+from pharma_lab.e2e.golden.golden_draft import (
     DRAFT_MODEL,
     FAMILIES,
     MULTI_HOP,
@@ -100,8 +97,16 @@ from pharma_lab.e2e.golden_draft import (
     used_query_ids,
     write_drafts,
 )
-from pharma_lab.e2e.harness import E2ERunRequest, run_e2e
-from pharma_lab.e2e.judge_follower import JudgeFollower
+from pharma_lab.e2e.golden.sampling import (
+    multi_hop_candidates,
+    replacement_candidates,
+    sample_answerable,
+    sample_multi_turn,
+    write_authoring_batches,
+    write_replacement_batch,
+)
+from pharma_lab.e2e.judging.citation_analysis import REPORT_FILE, write_citation_report
+from pharma_lab.e2e.judging.judge_follower import JudgeFollower
 from pharma_lab.e2e.judging.service import (
     JudgeRequest,
     run_citation_rejudge,
@@ -112,19 +117,24 @@ from pharma_lab.e2e.judging.structured import (
     JUDGE_MODEL,
     judge_llm,
 )
-from pharma_lab.e2e.kaggle_launch import (
+from pharma_lab.e2e.reports.compare import SIGNIFICANCE, compare_runs
+from pharma_lab.e2e.reports.report import write_report
+from pharma_lab.e2e.runs.configs import E2EConfig, config_label
+from pharma_lab.e2e.runs.harness import E2ERunRequest, run_e2e
+from pharma_lab.e2e.runs.kaggle.e2e_stage import E2E_MODELS
+from pharma_lab.e2e.runs.kaggle.kaggle_launch import (
     LaunchOptions,
     launch,
     registry_for,
     run_status,
 )
-from pharma_lab.e2e.kaggle_run import (
+from pharma_lab.e2e.runs.kaggle.kaggle_run import (
     DEFAULT_BUDGET_SECONDS,
     E2E_KAGGLE_WORK_DIR,
     build_static_inputs,
     reranker_profile,
 )
-from pharma_lab.e2e.kaggle_shards import (
+from pharma_lab.e2e.runs.kaggle.kaggle_shards import (
     CredentialSource,
     E2EPlan,
     E2EShardAdapter,
@@ -132,30 +142,23 @@ from pharma_lab.e2e.kaggle_shards import (
     check_no_decision_roles,
     make_plan,
 )
-from pharma_lab.e2e.llm_presets import preset_named
-from pharma_lab.e2e.proxy_credentials import (
+from pharma_lab.e2e.runs.kaggle.proxy_credentials import (
     DOCKER_VOLUME,
     CredentialDataset,
     export_credentials_from_volume,
     list_credentials,
     select_credentials,
 )
-from pharma_lab.e2e.report import write_report
-from pharma_lab.e2e.run_identity import git_commit
-from pharma_lab.e2e.sampling import (
-    multi_hop_candidates,
-    replacement_candidates,
-    sample_answerable,
-    sample_multi_turn,
-    write_authoring_batches,
-    write_replacement_batch,
-)
-from pharma_lab.evaluation.relevance_judgments import judgments_path, load_judgments
-from pharma_lab.integrations.kaggle.e2e_stage import E2E_MODELS
-from pharma_lab.integrations.kaggle.job_lock import kaggle_job_lock
-from pharma_lab.integrations.kaggle.quota import AccountQuota
-from pharma_lab.integrations.kaggle.workspace import unwind_on_sigterm
+from pharma_lab.e2e.runs.llm_presets import preset_named
+from pharma_lab.e2e.runs.run_identity import git_commit
+from pharma_lab.kaggle.job_lock import kaggle_job_lock
+from pharma_lab.kaggle.quota import AccountQuota
+from pharma_lab.kaggle.workspace import unwind_on_sigterm
 from pharma_lab.models.llm.systemone import SystemOneAdapter
+from pharma_lab.retrieval.benchmark.relevance_judgments import (
+    judgments_path,
+    load_judgments,
+)
 from pharma_lab.retrieval.runs.retrieve import load_query_rows
 
 GOLD_PATH = GOLD_DIR / "section_retrieval_eval.jsonl"
@@ -675,8 +678,8 @@ def kaggle_adapter(
     on_merged: Callable[[Sequence[str]], None] | None = None,
 ) -> E2EShardAdapter:
     """The plan's work as shards, with the real Kaggle stage runner and inputs."""
-    from pharma_lab.integrations.kaggle.service import run_kaggle_stage
-    from pharma_lab.runtime.runtime_profiles import RuntimeCandidate
+    from pharma_lab.kaggle.service import run_kaggle_stage
+    from pharma_lab.models.runtime.runtime_profiles import RuntimeCandidate
 
     profiles: dict[str, RuntimeCandidate] = {}
 
@@ -764,8 +767,8 @@ def credential_session(
 
     Prints which files go up; they are staged outside the checkout, uploaded to a private
     dataset per account, and deleted from Kaggle when the block ends."""
-    from pharma_lab.integrations.kaggle.dataset_service import DatasetService
-    from pharma_lab.integrations.kaggle.service import resolve_session_contexts
+    from pharma_lab.kaggle.dataset_service import DatasetService
+    from pharma_lab.kaggle.service import resolve_session_contexts
 
     if not plan.llm.needs_proxy:
         yield None
@@ -821,8 +824,8 @@ def credential_session(
 
 
 def account_quotas(kaggle_account: str | None) -> list[AccountQuota]:
-    from pharma_lab.integrations.kaggle.quota import read_account_quota
-    from pharma_lab.integrations.kaggle.service import resolve_session_contexts
+    from pharma_lab.kaggle.quota import read_account_quota
+    from pharma_lab.kaggle.service import resolve_session_contexts
 
     return [
         read_account_quota(context)
@@ -1035,7 +1038,7 @@ def run(
         )
 
         def kaggle_handler() -> CommandResult:
-            from pharma_lab.integrations.kaggle.service import resolve_session_contexts
+            from pharma_lab.kaggle.service import resolve_session_contexts
 
             check_no_decision_roles(env_file)
             with (

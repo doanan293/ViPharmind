@@ -16,24 +16,27 @@ from pharma_lab.bundle.files import (
     read_bundle,
     write_bundle_embeddings,
 )
-from pharma_lab.cache.paths import text_embedding_cache_path
-from pharma_lab.cache.text_embeddings import (
+from pharma_lab.common.config.defaults import (
+    DEFAULT_BUDGET_SECONDS,
+    DEFAULT_REQUEST_TIMEOUT_SECONDS,
+)
+from pharma_lab.common.config.paths import (
+    BUNDLE_EMBED_WORK_DIR,
+    TEXT_EMBEDDING_CACHE_DIR,
+)
+from pharma_lab.models.cache_paths import text_embedding_cache_path
+from pharma_lab.models.embedding.service import (
+    TextEmbeddingBackend,
+    TextEmbeddingRequest,
+    open_text_cache,
+)
+from pharma_lab.models.embedding.text_embeddings import (
     EmbeddingInput,
     TextEmbeddingCache,
     TextEmbeddingError,
     write_embedding_inputs,
 )
-from pharma_lab.config.defaults import (
-    DEFAULT_BUDGET_SECONDS,
-    DEFAULT_REQUEST_TIMEOUT_SECONDS,
-)
-from pharma_lab.config.paths import BUNDLE_EMBED_WORK_DIR, TEXT_EMBEDDING_CACHE_DIR
-from pharma_lab.embeddings.service import (
-    TextEmbeddingBackend,
-    TextEmbeddingRequest,
-    open_text_cache,
-)
-from pharma_lab.runtime.catalog import require_model
+from pharma_lab.models.runtime.catalog import require_model
 
 
 @dataclass(frozen=True)

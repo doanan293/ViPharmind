@@ -138,7 +138,7 @@ Mọi model tự host là bản Q8_0 đã công bố, tải theo commit và ki�
 | `qwen3-reranker:4b-q8_0` | `Voodisss/Qwen3-Reranker-4B-GGUF-llama_cpp` | `1b452c803342e73ac3644551b727dfd51a09fd5b` | `Qwen3-Reranker-4B.Q8_0.gguf` | `102ac400d68f02877c2fdfecf0732872652298448352b6faf28ec7f8dca8c913` |
 | `qwen3-reranker:8b-q8_0` | `sinjab/Qwen3-Reranker-8B-Q8_0-GGUF` | `1a752c69213196777ef126e132a4a679fbb16af3` | `Qwen3-Reranker-8B-Q8_0.gguf` | `b0f8d65d024ad587a9d14ba91f1f0e3fc2ad59e11e46a3b7e00249c5efa11096` |
 
-Tải một file ở thư mục gốc repo bằng `hf` của workspace, kiểm sha256, rồi đặt dưới tên `canonical_filename` của catalog (`runtime/catalog.py`). Ví dụ với embedding 4B:
+Tải một file ở thư mục gốc repo bằng `hf` của workspace, kiểm sha256, rồi đặt dưới tên `canonical_filename` của catalog (`models/runtime/catalog.py`). Ví dụ với embedding 4B:
 
 ```bash
 uv run hf download Qwen/Qwen3-Embedding-4B-GGUF Qwen3-Embedding-4B-Q8_0.gguf \

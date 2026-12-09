@@ -7,7 +7,7 @@ from pathlib import Path
 
 import fitz
 
-from pharma_lab.config.paths import FORMULARY_PDF_PATH, TEXT_INTERIM_DIR
+from pharma_lab.common.config.paths import FORMULARY_PDF_PATH, TEXT_INTERIM_DIR
 
 DEFAULT_PDF = FORMULARY_PDF_PATH
 DEFAULT_OUTPUT = TEXT_INTERIM_DIR / "full.md"

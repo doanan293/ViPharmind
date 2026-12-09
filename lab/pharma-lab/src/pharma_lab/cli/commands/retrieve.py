@@ -13,12 +13,12 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.defaults import (
+from pharma_lab.common.config.defaults import (
     DEFAULT_CANDIDATE_K,
     DEFAULT_RETRIEVER,
     DEFAULT_RRF_K,
 )
-from pharma_lab.config.paths import BUNDLE_DIR, GOLD_DIR, run_dir
+from pharma_lab.common.config.paths import BUNDLE_DIR, GOLD_DIR, run_dir
 from pharma_lab.retrieval.runs.retrieve import RetrieveRequest, run_retrieval
 
 

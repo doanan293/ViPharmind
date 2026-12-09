@@ -5,26 +5,26 @@ from typing import Annotated
 
 import typer
 
-from pharma_lab.cache.paths import query_embedding_cache_path
 from pharma_lab.cli.runtime import (
     CommandResult,
     CommandStatus,
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.defaults import DEFAULT_EMBEDDING_MODEL
-from pharma_lab.config.enums import Backend
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.defaults import DEFAULT_EMBEDDING_MODEL
+from pharma_lab.common.config.enums import Backend
+from pharma_lab.common.config.paths import (
     GOLD_DIR,
 )
-from pharma_lab.evaluation.query_embedding_service import (
+from pharma_lab.models.cache_paths import query_embedding_cache_path
+from pharma_lab.models.runtime.catalog import require_model
+from pharma_lab.retrieval.queries.query_embedding_service import (
     KaggleQueryEmbeddingBackend,
     LocalQueryEmbeddingBackend,
     QueryEmbeddingBackend,
     QueryEmbeddingRequest,
     QueryEmbeddingStageResult,
 )
-from pharma_lab.runtime.catalog import require_model
 
 embed_app = typer.Typer(no_args_is_help=True, add_completion=False)
 

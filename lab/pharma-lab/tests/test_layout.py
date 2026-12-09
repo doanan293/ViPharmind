@@ -18,3 +18,28 @@ def test_src_holds_no_test_modules() -> None:
         if _is_test_module(path)
     )
     assert stray == []
+
+
+PACKAGES = {
+    "agents",
+    "archive",
+    "bundle",
+    "cli",
+    "common",
+    "corpus",
+    "e2e",
+    "kaggle",
+    "models",
+    "retrieval",
+}
+
+
+def test_top_level_packages_are_the_workflows() -> None:
+    """pharma_lab holds one package per workflow layer and no loose modules."""
+    root = SRC / "pharma_lab"
+    entries = {
+        path.name
+        for path in root.iterdir()
+        if path.name not in {"__init__.py", "__pycache__", "py.typed"}
+    }
+    assert entries == PACKAGES

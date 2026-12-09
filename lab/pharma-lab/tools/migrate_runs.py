@@ -23,8 +23,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from pharma_lab.artifacts.manifest import write_json
 from pharma_lab.bundle.files import read_bundle
+from pharma_lab.common.artifacts.manifest import write_json
 from pharma_lab.common.identity import IDENTITY_VERSION, release_id_for_bundle
 from pharma_lab.retrieval.engine.bundle_reader import bundle_digest
 

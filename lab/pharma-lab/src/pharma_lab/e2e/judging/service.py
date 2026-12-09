@@ -10,11 +10,15 @@ from typing import Protocol
 
 from openai.types import ReasoningEffort
 
-from pharma_lab.artifacts.manifest import write_json
+from pharma_lab.common.artifacts.manifest import write_json
 from pharma_lab.common.settings import LabSettings
-from pharma_lab.e2e.golden import Category, ExpectedBehavior, GoldenItem, load_golden
-from pharma_lab.e2e.golden_changes import reconcile_golden
-from pharma_lab.e2e.harness import config_dir
+from pharma_lab.e2e.golden.golden import (
+    Category,
+    ExpectedBehavior,
+    GoldenItem,
+    load_golden,
+)
+from pharma_lab.e2e.golden.golden_changes import reconcile_golden
 from pharma_lab.e2e.judging.code_metrics import context_blocks
 from pharma_lab.e2e.judging.ragas_scorer import RagasScores, build_ragas_scorer
 from pharma_lab.e2e.judging.structured import (
@@ -23,7 +27,8 @@ from pharma_lab.e2e.judging.structured import (
     StructuredJudge,
     judge_llm,
 )
-from pharma_lab.e2e.records import (
+from pharma_lab.e2e.runs.harness import config_dir
+from pharma_lab.e2e.runs.records import (
     ANSWERS_FILE,
     JUDGMENTS_FILE,
     AnswerRecord,

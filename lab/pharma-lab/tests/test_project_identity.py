@@ -4,8 +4,8 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from pharma_lab.cli.app import app
-from pharma_lab.config.paths import PROJECT_ROOT, WORKSPACE_ROOT_ENV
-from pharma_lab.integrations.kaggle.workspace import (
+from pharma_lab.common.config.paths import PROJECT_ROOT, WORKSPACE_ROOT_ENV
+from pharma_lab.kaggle.workspace import (
     TemporaryWorkspace,
     managed_staging_directory,
 )

@@ -126,7 +126,7 @@ uv run pharma-lab kaggle status
 
 Lệnh liệt kê các kernel đang chạy theo bước và account (đọc `jobs.json` của từng bước), bảng quota GPU với giờ reset, và các dataset `pipeline-cred-*` còn sót lại trên account (credential của proxy, xem [E2E evaluation](e2e-evaluation.md)) kèm lệnh xoá. Một account lỗi API chỉ làm dòng của nó ghi `unavailable`, không làm hỏng cả bảng. Với e2e còn có `e2e status --run R --config C...`.
 
-Không có công cụ nào mở cổng ra ngoài trong kernel: mọi thứ nói chuyện qua `127.0.0.1` và chỉ tải về (`tests/integrations/kaggle/test_no_external_exposure.py` giữ điều này).
+Không có công cụ nào mở cổng ra ngoài trong kernel: mọi thứ nói chuyện qua `127.0.0.1` và chỉ tải về (`tests/kaggle/test_no_external_exposure.py` giữ điều này).
 
 ## Troubleshooting
 

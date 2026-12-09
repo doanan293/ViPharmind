@@ -11,10 +11,10 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.enums import Backend
-from pharma_lab.config.environment import PROJECT_ENV_FILE
-from pharma_lab.config.paths import PROJECT_ROOT
-from pharma_lab.orchestration.preflight import run_preflight
+from pharma_lab.common.config.enums import Backend
+from pharma_lab.common.config.environment import PROJECT_ENV_FILE
+from pharma_lab.common.config.paths import PROJECT_ROOT
+from pharma_lab.corpus.preflight import run_preflight
 
 DEFAULT_ENV_FILE = PROJECT_ENV_FILE
 

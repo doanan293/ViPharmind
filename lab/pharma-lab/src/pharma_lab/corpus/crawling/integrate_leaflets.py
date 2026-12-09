@@ -5,7 +5,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from pharma_lab.config.paths import SOURCES_DIR
+from pharma_lab.common.config.paths import SOURCES_DIR
 from pharma_lab.corpus.metadata.payload_layers import compact_colloquial_mapping
 from pharma_lab.corpus.processing.preprocess_rag_corpus import slugify
 

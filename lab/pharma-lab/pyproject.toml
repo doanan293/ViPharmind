@@ -70,28 +70,22 @@ containers = ["pharma_lab"]
 exhaustive = true
 layers = [
     "cli",
-    "e2e | data_archive",
+    "e2e | archive",
     "agents",
     "retrieval",
-    "evaluation | orchestration",
     "bundle",
-    "embeddings",
-    "integrations",
     "corpus",
-    "artifacts",
-    "cache",
-    "runtime",
+    "kaggle",
     "models",
     "common",
-    "config | hashing",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Kaggle workers do not import the local data layout"
 type = "forbidden"
-source_modules = ["pharma_lab.integrations.kaggle.workers"]
-# The kernel has no pharma-lab workspace: config.paths raises ConfigurationError there.
-forbidden_modules = ["pharma_lab.config.paths"]
+source_modules = ["pharma_lab.kaggle.workers"]
+# The kernel has no pharma-lab workspace: common.config.paths raises ConfigurationError there.
+forbidden_modules = ["pharma_lab.common.config.paths"]
 
 [[tool.importlinter.contracts]]
 name = "pharma_lab never imports the backend"

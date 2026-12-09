@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from pharma_lab.config import environment, paths
+from pharma_lab.common.config import environment, paths
 
 KAGGLE_ENVIRONMENT_PREFIX = "KAGGLE_"
 

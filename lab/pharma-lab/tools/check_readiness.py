@@ -19,24 +19,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from pharma_lab.config.environment import PROJECT_ENV_FILE, parse_env_file
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.environment import PROJECT_ENV_FILE, parse_env_file
+from pharma_lab.common.config.paths import (
     BUNDLE_DIR,
     CACHE_DIR,
     DATA_DIR,
     EVALUATION_DIR,
     GOLDEN_E2E_PATH,
 )
-from pharma_lab.integrations.kaggle.api import (
+from pharma_lab.kaggle.api import (
     KaggleCommandError,
     KaggleCommandRunner,
     dataset_files_command,
 )
-from pharma_lab.integrations.kaggle.config import (
+from pharma_lab.kaggle.config import (
     profile_runner_environment,
     resolve_account_profile,
 )
-from pharma_lab.runtime.catalog import (
+from pharma_lab.models.runtime.catalog import (
     EMBEDDING_MODELS,
     MODEL_CATALOG,
     ModelSpec,

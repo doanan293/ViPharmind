@@ -16,7 +16,7 @@ def test_evaluation_build_derives_chunks_from_the_bundle(tmp_path, monkeypatch):
 
     from tests.legacy_bundle import export_legacy_bundle
 
-    from pharma_lab.evaluation.build_dataset import EvaluationBuildResult
+    from pharma_lab.retrieval.benchmark.build_dataset import EvaluationBuildResult
 
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
     export_legacy_bundle(tmp_path / "bundle")

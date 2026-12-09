@@ -6,14 +6,14 @@ from typer.testing import CliRunner
 
 import pharma_lab.cli.commands.metrics as metrics_command
 from pharma_lab.cli.app import app
-from pharma_lab.config.paths import run_dir
-from pharma_lab.evaluation.config_selection import (
+from pharma_lab.common.config.paths import run_dir
+from pharma_lab.retrieval.runs.config_selection import (
     ConfigReport,
     Selection,
     StageResult,
 )
-from pharma_lab.evaluation.metrics_artifacts import MetricsArtifactResult
-from pharma_lab.evaluation.metrics_service import MetricsRequest, MetricsResult
+from pharma_lab.retrieval.runs.metrics_artifacts import MetricsArtifactResult
+from pharma_lab.retrieval.runs.metrics_service import MetricsRequest, MetricsResult
 
 runner = CliRunner()
 

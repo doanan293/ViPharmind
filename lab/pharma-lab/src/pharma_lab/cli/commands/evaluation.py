@@ -17,21 +17,23 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.paths import (
     BUNDLE_DIR,
     E2E_AUTHORING_DIR,
     EVALUATION_CHUNKS_PATH,
     GOLD_DIR,
     RAG_FINAL_SECTIONS_PATH,
 )
-from pharma_lab.e2e.benchmark_extension import MULTI_HOP_ROWS, assemble_benchmark
-from pharma_lab.e2e.benchmark_repair import repair_rows
-from pharma_lab.e2e.golden_generate import generate
-from pharma_lab.evaluation.build_dataset import (
+from pharma_lab.e2e.golden.benchmark_extension import MULTI_HOP_ROWS, assemble_benchmark
+from pharma_lab.e2e.golden.benchmark_repair import repair_rows
+from pharma_lab.e2e.golden.golden_generate import generate
+from pharma_lab.retrieval.benchmark.build_dataset import (
     EvaluationBuildRequest,
     build_evaluation_dataset,
 )
-from pharma_lab.evaluation.relevance_judgments import build_evaluation_judgments
+from pharma_lab.retrieval.benchmark.relevance_judgments import (
+    build_evaluation_judgments,
+)
 
 evaluation_app = typer.Typer(no_args_is_help=True, add_completion=False)
 GOLD_EVALUATION_PATH = GOLD_DIR / "section_retrieval_eval.jsonl"

@@ -11,15 +11,15 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.defaults import DEFAULT_TOP_K
-from pharma_lab.config.paths import DATA_DIR, run_dir
-from pharma_lab.evaluation.config_selection import (
+from pharma_lab.common.config.defaults import DEFAULT_TOP_K
+from pharma_lab.common.config.paths import DATA_DIR, run_dir
+from pharma_lab.retrieval.runs.config_selection import (
     ConfigReport,
     select_config,
     selection_details,
 )
-from pharma_lab.evaluation.metrics_service import MetricsRequest, run_metrics
-from pharma_lab.evaluation.run_workspace import (
+from pharma_lab.retrieval.runs.metrics_service import MetricsRequest, run_metrics
+from pharma_lab.retrieval.runs.run_workspace import (
     load_run_record,
     resolve_evaluation_reference,
 )

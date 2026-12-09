@@ -13,21 +13,21 @@ from pharma_lab.bundle.contract import KnowledgeBundle
 from pharma_lab.bundle.files import read_bundle
 from pharma_lab.common.identity import release_id_for_bundle
 from pharma_lab.common.settings import LabSettings
-from pharma_lab.evaluation.cached_query_embedder import (
-    CachedQueryEmbedder,
-    QueryEmbeddingMissing,
-)
-from pharma_lab.evaluation.query_embedding_cache import QueryEmbeddingCache
-from pharma_lab.evaluation.run_workspace import load_run_record
 from pharma_lab.retrieval.engine.bundle_reader import bundle_digest
 from pharma_lab.retrieval.engine.models import Hit, Query
 from pharma_lab.retrieval.engine.service import SearchResult
+from pharma_lab.retrieval.queries.cached_query_embedder import (
+    CachedQueryEmbedder,
+    QueryEmbeddingMissing,
+)
+from pharma_lab.retrieval.queries.query_embedding_cache import QueryEmbeddingCache
 from pharma_lab.retrieval.runs.retrieve import (
     RetrieveRequest,
     load_query_rows,
     run_retrieval,
     sample_quotas,
 )
+from pharma_lab.retrieval.runs.run_workspace import load_run_record
 
 MODEL = "fake-embedding-4d"
 BUNDLE = (

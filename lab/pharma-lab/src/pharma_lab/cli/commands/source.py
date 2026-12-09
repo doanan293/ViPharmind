@@ -14,7 +14,7 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.paths import (
     LEAFLETS_DIR,
 )
 from pharma_lab.corpus.sources.crawl import (

@@ -11,15 +11,15 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
-from pharma_lab.config.defaults import (
+from pharma_lab.common.config.defaults import (
     DEFAULT_BUDGET_SECONDS,
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
     DEFAULT_RERANKER_MODEL,
 )
-from pharma_lab.config.enums import Backend
-from pharma_lab.config.paths import run_dir
-from pharma_lab.evaluation.rerank_log import open_rerank_log
-from pharma_lab.evaluation.rerank_service import (
+from pharma_lab.common.config.enums import Backend
+from pharma_lab.common.config.paths import run_dir
+from pharma_lab.retrieval.rerank.rerank_log import open_rerank_log
+from pharma_lab.retrieval.rerank.rerank_service import (
     KaggleRerankBackend,
     LocalRerankBackend,
     RerankRequest,

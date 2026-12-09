@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pharma_lab.config.paths import (
+from pharma_lab.common.config.paths import (
     CANONICAL_INTERIM_DIR,
     PROJECT_ROOT,
     RAG_FINAL_DIR,

@@ -5,7 +5,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from pharma_lab.config.paths import SOURCES_DIR, TEXT_INTERIM_DIR
+from pharma_lab.common.config.paths import SOURCES_DIR, TEXT_INTERIM_DIR
 
 DEFAULT_INPUT = TEXT_INTERIM_DIR / "full.md"
 DEFAULT_OUTPUT = TEXT_INTERIM_DIR / "full.cleaned.md"

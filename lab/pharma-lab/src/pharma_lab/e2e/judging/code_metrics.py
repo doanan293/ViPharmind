@@ -5,8 +5,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-from pharma_lab.e2e.golden import Category, ExpectedBehavior, GoldenItem
-from pharma_lab.e2e.records import AnswerRecord
+from pharma_lab.e2e.golden.golden import Category, ExpectedBehavior, GoldenItem
+from pharma_lab.e2e.runs.records import AnswerRecord
 
 _BLOCK = re.compile(r"^\[(\d+)\] ", re.MULTILINE)
 # A citation marker: "[1]" or a grouped "[1, 2]".

@@ -64,28 +64,26 @@ Chính sách bàn giao và artifact: [Downstream](docs/guides/downstream.md).
 
 ## Cấu trúc project
 
-`src/pharma_lab/` xếp thành 11 tầng. Tầng trên được import tầng dưới; package cùng tầng không
-import nhau. Package mới ngay dưới `pharma_lab/` phải được xếp vào một tầng thì lint-imports mới pass.
+`src/pharma_lab/` xếp theo workflow thành 9 tầng. Tầng trên được import tầng dưới; package cùng tầng
+không import nhau. Package mới ngay dưới `pharma_lab/` phải được xếp vào một tầng thì lint-imports mới pass.
 
 | Tầng | Package | Vai trò |
 | --- | --- | --- |
-| 1 | `cli/` | Entrypoint `uv run pharma-lab`, chỉ gọi xuống |
-| 2 | `e2e/`, `data_archive/` | Harness chạy agent end-to-end; lưu trữ dữ liệu lên Kaggle |
-| 3 | `evaluation/`, `orchestration/` | Dataset, retrieval qua backend, rerank, metrics; build và atomic publish `rag-final` |
-| 4 | `bundle/` | Export, embed và evaluation chunks theo hợp đồng bundle của lab |
-| 5 | `embeddings/` | Service embed local (llama.cpp) hoặc trên Kaggle |
-| 6 | `integrations/kaggle/` | Reconciliation, checkpoint, session và worker chạy trên Kaggle |
-| 7 | `corpus/` | Trích xuất PDF, crawl tờ hướng dẫn, canonical blocks, validation |
-| 8 | `artifacts/` | Contract rag-final, manifest artifact đánh giá, publisher |
-| 9 | `cache/` | Cache JSONL và embedding theo hash, đường dẫn cache theo model, khóa file |
-| 10 | `runtime/` | Catalog model, llama.cpp client, compose, helper asyncio |
-| 11 | `config/`, `hashing.py` | Đường dẫn, env; hàm hash thuần |
+| 1 | `cli/` | Entrypoint `uv run pharma-lab`, mỗi workflow một file lệnh, chỉ gọi xuống |
+| 2 | `e2e/`, `archive/` | Đánh giá end-to-end (`golden/`, `runs/` và `runs/kaggle/`, `judging/`, `reports/`, `calibration/`); lưu trữ dữ liệu lên Kaggle |
+| 3 | `agents/` | Agent của lab: routing graph, ReAct, decision |
+| 4 | `retrieval/` | Engine retrieval, benchmark, run, rerank, query embedding, metrics |
+| 5 | `bundle/` | Hợp đồng bundle, chunker, export, embed (local hoặc trên Kaggle) |
+| 6 | `corpus/` | Trích xuất PDF, crawl tờ hướng dẫn, canonical blocks, validation, build `rag-final` |
+| 7 | `kaggle/` | Reconciliation, checkpoint, session và worker chạy trên Kaggle |
+| 8 | `models/` | Client LLM, catalog model, llama.cpp runtime, embedding service, đường dẫn cache theo model |
+| 9 | `common/` | Settings, config, đường dẫn, cache JSONL, artifact, hash, thống kê |
 
 Quy tắc phụ thuộc được ép bằng import-linter (`[tool.importlinter]` trong `pyproject.toml`,
 chạy `uv run lint-imports`):
 
 - Thứ tự tầng ở bảng trên.
-- `integrations/kaggle/workers/` không import `config.paths`; mã worker được tải lên kernel Kaggle, nơi không có workspace pharma-lab.
+- `kaggle/workers/` không import `common.config.paths`; mã worker được tải lên kernel Kaggle, nơi không có workspace pharma-lab.
 - `pharma_lab` không import backend (`pharma_agent`); lab và backend chỉ trao đổi qua knowledge bundle. Ép bằng import-linter và `tests/test_no_backend_import.py`.
 
 ## CLI

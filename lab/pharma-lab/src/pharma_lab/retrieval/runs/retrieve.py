@@ -14,37 +14,37 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
-from pharma_lab.artifacts.manifest import sha256_file
 from pharma_lab.bundle.chunker import CHUNKER_VERSION
 from pharma_lab.bundle.chunks import gold_chunk_label
 from pharma_lab.bundle.contract import KnowledgeBundle
 from pharma_lab.bundle.export import COLLECTION_KEY
 from pharma_lab.bundle.files import read_bundle
-from pharma_lab.cache.paths import query_embedding_cache_path
+from pharma_lab.common.artifacts.manifest import sha256_file
+from pharma_lab.common.config.paths import BUNDLE_DIR, DATA_DIR
 from pharma_lab.common.identity import release_id_for_bundle
 from pharma_lab.common.settings import LabSettings
-from pharma_lab.config.paths import BUNDLE_DIR, DATA_DIR
-from pharma_lab.evaluation.cached_query_embedder import (
-    CachedQueryEmbedder,
-    cached_query_embedder,
-)
-from pharma_lab.evaluation.query_embedding_cache import QueryEmbeddingCache
-from pharma_lab.evaluation.retrieval_candidate_artifact import (
-    CandidateArtifact,
-    CandidateArtifactReader,
-    build_candidate_artifact,
-)
-from pharma_lab.evaluation.retrieval_types import RetrievalCandidate
-from pharma_lab.evaluation.run_workspace import (
-    RunIdentity,
-    RunWorkspace,
-    evaluation_reference,
-)
+from pharma_lab.models.cache_paths import query_embedding_cache_path
+from pharma_lab.models.runtime.catalog import require_model
 from pharma_lab.retrieval.engine.bundle_reader import bundle_digest
 from pharma_lab.retrieval.engine.models import Hit, Query, QueryOrigin
 from pharma_lab.retrieval.engine.service import SearchResult
 from pharma_lab.retrieval.engine.stack import build_engine
-from pharma_lab.runtime.catalog import require_model
+from pharma_lab.retrieval.queries.cached_query_embedder import (
+    CachedQueryEmbedder,
+    cached_query_embedder,
+)
+from pharma_lab.retrieval.queries.query_embedding_cache import QueryEmbeddingCache
+from pharma_lab.retrieval.runs.retrieval_candidate_artifact import (
+    CandidateArtifact,
+    CandidateArtifactReader,
+    build_candidate_artifact,
+)
+from pharma_lab.retrieval.runs.retrieval_types import RetrievalCandidate
+from pharma_lab.retrieval.runs.run_workspace import (
+    RunIdentity,
+    RunWorkspace,
+    evaluation_reference,
+)
 
 RETRIEVERS = ("bm25", "dense", "hybrid")
 SAMPLE_STRATUM = "eval_group"
