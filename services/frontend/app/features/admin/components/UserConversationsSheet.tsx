@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { useAdminUsersConversationsInfinite } from "~/api/gen/endpoints"
 import type { AdminUserView } from "~/api/gen/schemas"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "~/components/ui/empty"
@@ -22,7 +23,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet"
-import { Spinner } from "~/components/ui/spinner"
 
 import { loadedPages } from "../lib/pages"
 import { ReadOnlyThread } from "./ReadOnlyThread"
@@ -51,48 +51,55 @@ function ConversationList({
     }
   )
   const pages = loadedPages(query.data)
-  if (pages === undefined) return <Spinner />
-  const items = pages.flatMap((page) => page.items)
-  if (items.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyDescription>{t("conversations.empty")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
   return (
-    <ItemGroup className="gap-2">
-      {items.map((conversation) => (
-        <Item
-          key={conversation.id}
-          variant="outline"
-          size="sm"
-          render={<ButtonPrimitive />}
-          onClick={() => onOpen(conversation.id)}
-          className="text-start"
-        >
-          <ItemContent>
-            <ItemTitle>{conversation.title}</ItemTitle>
-            <ItemDescription>
-              {t("conversations.turns", { count: conversation.turn_count })} ·{" "}
-              {format.format(new Date(conversation.updated_at))}
-            </ItemDescription>
-          </ItemContent>
-        </Item>
-      ))}
-      {query.hasNextPage ? (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={query.isFetchingNextPage}
-          onClick={() => void query.fetchNextPage()}
-        >
-          {t("users.more")}
-        </Button>
-      ) : null}
-    </ItemGroup>
+    <QueryBoundary query={{ ...query, data: pages }}>
+      {(data) => {
+        const items = data.flatMap((page) => page.items)
+        if (items.length === 0) {
+          return (
+            <Empty>
+              <EmptyHeader>
+                <EmptyDescription>{t("conversations.empty")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )
+        }
+        return (
+          <ItemGroup className="gap-2">
+            {items.map((conversation) => (
+              <Item
+                key={conversation.id}
+                variant="outline"
+                size="sm"
+                render={<ButtonPrimitive />}
+                onClick={() => onOpen(conversation.id)}
+                className="text-start"
+              >
+                <ItemContent>
+                  <ItemTitle>{conversation.title}</ItemTitle>
+                  <ItemDescription>
+                    {t("conversations.turns", {
+                      count: conversation.turn_count,
+                    })}{" "}
+                    · {format.format(new Date(conversation.updated_at))}
+                  </ItemDescription>
+                </ItemContent>
+              </Item>
+            ))}
+            {query.hasNextPage ? (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={query.isFetchingNextPage}
+                onClick={() => void query.fetchNextPage()}
+              >
+                {t("users.more")}
+              </Button>
+            ) : null}
+          </ItemGroup>
+        )
+      }}
+    </QueryBoundary>
   )
 }
 

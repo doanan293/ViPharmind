@@ -2,7 +2,8 @@
   "appName": "ViPharmind",
   "actions": {
     "close": "Close",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "retry": "Try again"
   },
   "nav": {
     "chat": "Chat",

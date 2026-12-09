@@ -301,6 +301,11 @@ describe("new conversation submitted twice", () => {
           conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 })
         )
       }),
+      http.get("*/api/v1/conversations/c-new", () =>
+        HttpResponse.json(
+          conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 })
+        )
+      ),
       getListMessagesMockHandler(messagePage([])),
       chatStreamHandler([answerChat(QUESTION, { conversationId: "c-new" })])
     )
@@ -347,6 +352,11 @@ describe("new conversation submitted twice", () => {
           conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 })
         )
       }),
+      http.get("*/api/v1/conversations/c-new", () =>
+        HttpResponse.json(
+          conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 })
+        )
+      ),
       getListMessagesMockHandler(messagePage([])),
       chatStreamHandler([answerChat(QUESTION, { conversationId: "c-new" })])
     )

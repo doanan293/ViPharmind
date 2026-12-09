@@ -9,10 +9,10 @@ import {
   useCollectionsSections,
 } from "~/api/gen/endpoints"
 import type { ColloquialMappingRecord, SectionChoice } from "~/api/gen/schemas"
+import { QueryBoundary } from "~/components/query-boundary"
 import { TagsInput } from "~/components/tags-input"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import { Spinner } from "~/components/ui/spinner"
 import { toast } from "~/components/ui/toast"
 import { apiErrorMessage } from "~/i18n/error-message"
 
@@ -212,15 +212,20 @@ export function ColloquialTab({
 }) {
   const records = useCollectionsColloquialGet(collectionId)
   const sections = useCollectionsSections(collectionId)
-  if (records.data === undefined || sections.data === undefined) {
-    return <Spinner />
-  }
   return (
-    <ColloquialEditor
-      collectionId={collectionId}
-      records={records.data}
-      choices={sections.data}
-      editable={editable}
-    />
+    <QueryBoundary query={records}>
+      {(recordData) => (
+        <QueryBoundary query={sections}>
+          {(choices) => (
+            <ColloquialEditor
+              collectionId={collectionId}
+              records={recordData}
+              choices={choices}
+              editable={editable}
+            />
+          )}
+        </QueryBoundary>
+      )}
+    </QueryBoundary>
   )
 }

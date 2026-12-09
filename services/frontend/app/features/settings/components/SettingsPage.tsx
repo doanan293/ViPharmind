@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router"
 
 import { useUsersCurrentUser } from "~/api/gen/endpoints"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
-import { Spinner } from "~/components/ui/spinner"
 import { isErrorCode } from "~/i18n/error-message"
 
 import { AccountSection } from "./AccountSection"
@@ -36,11 +36,9 @@ export function SettingsPage() {
           <CardTitle>{t("profile.heading")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {user.data === undefined ? (
-            <Spinner />
-          ) : (
-            <ProfileForm key={user.data.id} user={user.data} />
-          )}
+          <QueryBoundary query={user}>
+            {(data) => <ProfileForm key={data.id} user={data} />}
+          </QueryBoundary>
         </CardContent>
       </Card>
       <Card>
@@ -48,11 +46,9 @@ export function SettingsPage() {
           <CardTitle>{t("account.heading")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {user.data === undefined ? (
-            <Spinner />
-          ) : (
-            <AccountSection user={user.data} />
-          )}
+          <QueryBoundary query={user}>
+            {(data) => <AccountSection user={data} />}
+          </QueryBoundary>
         </CardContent>
       </Card>
       <Card>
@@ -60,14 +56,14 @@ export function SettingsPage() {
           <CardTitle>{t("password.heading")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {user.data === undefined ? (
-            <Spinner />
-          ) : (
-            <PasswordForm
-              passwordSet={user.data.password_set}
-              hasVerifiedEmail={user.data.email_verified}
-            />
-          )}
+          <QueryBoundary query={user}>
+            {(data) => (
+              <PasswordForm
+                passwordSet={data.password_set}
+                hasVerifiedEmail={data.email_verified}
+              />
+            )}
+          </QueryBoundary>
         </CardContent>
       </Card>
       <Card>

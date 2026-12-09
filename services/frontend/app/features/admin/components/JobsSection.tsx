@@ -7,9 +7,9 @@ import {
 } from "~/api/gen/endpoints"
 import type { JobStatus, JobStep, JobView } from "~/api/gen/schemas"
 import { DataTable, dataTableColumns } from "~/components/data-table"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Badge } from "~/components/ui/badge"
 import { Progress } from "~/components/ui/progress"
-import { Spinner } from "~/components/ui/spinner"
 
 import {
   AdminHeader,
@@ -126,13 +126,18 @@ export function JobsSection() {
       },
     }
   )
-  if (jobs.data === undefined) return <Spinner />
   return (
-    <DataTable
-      data={jobs.data}
-      columns={COLUMNS}
-      columnLabels={labels}
-      getRowId={(job) => job.id}
-    />
+    <QueryBoundary query={jobs}>
+      {(data) => {
+        return (
+          <DataTable
+            data={data}
+            columns={COLUMNS}
+            columnLabels={labels}
+            getRowId={(job) => job.id}
+          />
+        )
+      }}
+    </QueryBoundary>
   )
 }

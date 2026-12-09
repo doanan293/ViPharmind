@@ -8,10 +8,10 @@ import {
   useCollectionsGlossaryPut,
 } from "~/api/gen/endpoints"
 import type { GlossaryEntry } from "~/api/gen/schemas"
+import { QueryBoundary } from "~/components/query-boundary"
 import { TagsInput } from "~/components/tags-input"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import { Spinner } from "~/components/ui/spinner"
 import { toast } from "~/components/ui/toast"
 import { apiErrorMessage } from "~/i18n/error-message"
 
@@ -201,14 +201,17 @@ export function GlossaryTab({
   editable: boolean
 }) {
   const glossary = useCollectionsGlossaryGet(collectionId)
-  if (glossary.data === undefined) {
-    return <Spinner />
-  }
   return (
-    <GlossaryEditor
-      collectionId={collectionId}
-      entries={glossary.data}
-      editable={editable}
-    />
+    <QueryBoundary query={glossary}>
+      {(data) => {
+        return (
+          <GlossaryEditor
+            collectionId={collectionId}
+            entries={data}
+            editable={editable}
+          />
+        )
+      }}
+    </QueryBoundary>
   )
 }

@@ -68,7 +68,6 @@
     "title": "My activity",
     "description": "Changes to your account and your personal collections.",
     "empty": "No activity yet.",
-    "loadMore": "Load more",
-    "failed": "Could not load the log."
+    "loadMore": "Load more"
   }
 }

@@ -8,6 +8,7 @@ import {
 } from "~/api/gen/endpoints"
 import type { CollectionView } from "~/api/gen/schemas"
 import { NameForm } from "~/components/name-form"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Badge } from "~/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader } from "~/components/ui/empty"
@@ -20,7 +21,6 @@ import {
   ItemTitle,
 } from "~/components/ui/item"
 import { Progress } from "~/components/ui/progress"
-import { Spinner } from "~/components/ui/spinner"
 
 import { COLLECTION_TITLE_MAX_LENGTH } from "../lib/limits"
 
@@ -136,36 +136,36 @@ export function CollectionsPage() {
           <QuotaBar />
         </CardContent>
       </Card>
-      {groups.data === undefined ? (
-        <Spinner />
-      ) : (
-        <div className="flex flex-col gap-6">
-          <CollectionList title={t("list.mine")} items={groups.data.mine} />
-          {groups.data.organizations.map((group) => (
-            <CollectionList
-              key={group.organization_id}
-              title={group.name}
-              items={group.items}
-            />
-          ))}
-          <CollectionList title={t("list.public")} items={groups.data.public} />
-          <CollectionList title={t("list.others")} items={groups.data.others} />
-          {groups.data.mine.length +
-            groups.data.public.length +
-            groups.data.others.length +
-            groups.data.organizations.reduce(
-              (total, group) => total + group.items.length,
-              0
-            ) ===
-          0 ? (
-            <Empty className="border">
-              <EmptyHeader>
-                <EmptyDescription>{t("list.empty")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : null}
-        </div>
-      )}
+      <QueryBoundary query={groups}>
+        {(data) => (
+          <div className="flex flex-col gap-6">
+            <CollectionList title={t("list.mine")} items={data.mine} />
+            {data.organizations.map((group) => (
+              <CollectionList
+                key={group.organization_id}
+                title={group.name}
+                items={group.items}
+              />
+            ))}
+            <CollectionList title={t("list.public")} items={data.public} />
+            <CollectionList title={t("list.others")} items={data.others} />
+            {data.mine.length +
+              data.public.length +
+              data.others.length +
+              data.organizations.reduce(
+                (total, group) => total + group.items.length,
+                0
+              ) ===
+            0 ? (
+              <Empty className="border">
+                <EmptyHeader>
+                  <EmptyDescription>{t("list.empty")}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : null}
+          </div>
+        )}
+      </QueryBoundary>
     </div>
   )
 }

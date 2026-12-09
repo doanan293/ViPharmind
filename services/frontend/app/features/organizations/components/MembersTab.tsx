@@ -9,6 +9,7 @@ import {
   useOrganizationsMembersSetRole,
 } from "~/api/gen/endpoints"
 import { type MemberItem, Role } from "~/api/gen/schemas"
+import { QueryBoundary } from "~/components/query-boundary"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -20,7 +21,6 @@ import {
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select"
-import { Spinner } from "~/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -192,55 +192,62 @@ export function MembersTab({
   const fail = (error: unknown) =>
     toast.add({ type: "error", title: apiErrorMessage(error, tErrors) })
 
-  if (members.data === undefined) {
-    return <Spinner />
-  }
   return (
-    <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("members.name")}</TableHead>
-            <TableHead>{t("members.email")}</TableHead>
-            <TableHead>{t("members.role")}</TableHead>
-            {canManage ? <TableHead /> : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.data.map((member) => (
-            <MemberRow
-              key={member.user_id}
-              member={member}
-              isMe={member.user_id === currentUserId}
-              canManage={canManage}
-              onRoleChange={(role) =>
-                setRole.mutate(
-                  { organizationId, userId: member.user_id, data: { role } },
-                  { onSuccess: () => void refresh(), onError: fail }
+    <QueryBoundary query={members}>
+      {(data) => {
+        return (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("members.name")}</TableHead>
+                  <TableHead>{t("members.email")}</TableHead>
+                  <TableHead>{t("members.role")}</TableHead>
+                  {canManage ? <TableHead /> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.map((member) => (
+                  <MemberRow
+                    key={member.user_id}
+                    member={member}
+                    isMe={member.user_id === currentUserId}
+                    canManage={canManage}
+                    onRoleChange={(role) =>
+                      setRole.mutate(
+                        {
+                          organizationId,
+                          userId: member.user_id,
+                          data: { role },
+                        },
+                        { onSuccess: () => void refresh(), onError: fail }
+                      )
+                    }
+                    onRemove={setRemoving}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+            <RemoveMemberDialog
+              removing={removing}
+              pending={remove.isPending}
+              onClose={() => setRemoving(null)}
+              onConfirm={(target) =>
+                remove.mutate(
+                  { organizationId, userId: target.userId },
+                  {
+                    onSuccess: () => {
+                      setRemoving(null)
+                      void refresh()
+                    },
+                    onError: fail,
+                  }
                 )
               }
-              onRemove={setRemoving}
             />
-          ))}
-        </TableBody>
-      </Table>
-      <RemoveMemberDialog
-        removing={removing}
-        pending={remove.isPending}
-        onClose={() => setRemoving(null)}
-        onConfirm={(target) =>
-          remove.mutate(
-            { organizationId, userId: target.userId },
-            {
-              onSuccess: () => {
-                setRemoving(null)
-                void refresh()
-              },
-              onError: fail,
-            }
-          )
-        }
-      />
-    </>
+          </>
+        )
+      }}
+    </QueryBoundary>
   )
 }

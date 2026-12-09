@@ -5,10 +5,9 @@ import type {
 import { useTranslation } from "react-i18next"
 
 import type { AuditPage, Problem } from "~/api/gen/schemas"
-import { Alert, AlertDescription } from "~/components/ui/alert"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Button } from "~/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "~/components/ui/empty"
-import { Spinner } from "~/components/ui/spinner"
 
 import { describeEvent } from "../lib/describe-event"
 
@@ -25,52 +24,48 @@ export function AuditList({ query }: { query: AuditQuery }) {
     dateStyle: "medium",
     timeStyle: "short",
   })
-  if (query.isPending) {
-    return <Spinner />
-  }
-  if (query.isError && query.data === undefined) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>{t("page.failed")}</AlertDescription>
-      </Alert>
-    )
-  }
-  const events = query.data?.pages.flatMap((page) => page.items) ?? []
-  if (events.length === 0) {
-    return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyDescription>{t("page.empty")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
   return (
-    <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-2">
-        {events.map((event) => (
-          <li key={event.id} className="flex flex-col text-sm">
-            <span>{describeEvent(event, t)}</span>
-            <time
-              dateTime={event.occurred_at}
-              className="text-xs text-muted-foreground"
-            >
-              {format.format(new Date(event.occurred_at))}
-            </time>
-          </li>
-        ))}
-      </ol>
-      {query.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={query.isFetchingNextPage}
-          onClick={() => void query.fetchNextPage()}
-        >
-          {t("page.loadMore")}
-        </Button>
-      ) : null}
-    </div>
+    <QueryBoundary query={query}>
+      {(data) => {
+        const events = data.pages.flatMap((page) => page.items)
+        if (events.length === 0) {
+          return (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyDescription>{t("page.empty")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )
+        }
+        return (
+          <div className="flex flex-col gap-3">
+            <ol className="flex flex-col gap-2">
+              {events.map((event) => (
+                <li key={event.id} className="flex flex-col text-sm">
+                  <span>{describeEvent(event, t)}</span>
+                  <time
+                    dateTime={event.occurred_at}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {format.format(new Date(event.occurred_at))}
+                  </time>
+                </li>
+              ))}
+            </ol>
+            {query.hasNextPage ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="self-start"
+                disabled={query.isFetchingNextPage}
+                onClick={() => void query.fetchNextPage()}
+              >
+                {t("page.loadMore")}
+              </Button>
+            ) : null}
+          </div>
+        )
+      }}
+    </QueryBoundary>
   )
 }

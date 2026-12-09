@@ -57,8 +57,11 @@ export function PublishButton({ collectionId }: { collectionId: string }) {
   const job = useJobsGet(jobId ?? "", {
     query: {
       enabled: jobId !== null,
+      // A job that cannot be read is not polled again; the user starts a new publish.
       refetchInterval: (query) =>
-        finished(query.state.data) ? false : POLL_MS,
+        finished(query.state.data) || query.state.status === "error"
+          ? false
+          : POLL_MS,
     },
   })
   const done = finished(job.data)
@@ -73,7 +76,7 @@ export function PublishButton({ collectionId }: { collectionId: string }) {
     })
   }, [job.data?.status, collectionId, queryClient])
 
-  const running = publish.isPending || (jobId !== null && !done)
+  const running = publish.isPending || (jobId !== null && !done && !job.isError)
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
@@ -94,7 +97,16 @@ export function PublishButton({ collectionId }: { collectionId: string }) {
       >
         {running ? t("publish.running") : t("publish.button")}
       </Button>
-      {job.data === undefined ? null : <JobProgress job={job.data} />}
+      {job.isError ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {apiErrorMessage(job.error, tErrors)}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {job.data === undefined || job.isError ? null : (
+        <JobProgress job={job.data} />
+      )}
     </div>
   )
 }

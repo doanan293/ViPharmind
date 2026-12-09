@@ -9,8 +9,8 @@ import {
 } from "~/api/gen/endpoints"
 import type { AdminOrganizationView } from "~/api/gen/schemas"
 import { DataTable, dataTableColumns } from "~/components/data-table"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Button } from "~/components/ui/button"
-import { Spinner } from "~/components/ui/spinner"
 import { toast } from "~/components/ui/toast"
 import { loadedPages } from "../lib/pages"
 import {
@@ -95,48 +95,53 @@ export function OrganizationsSection() {
   const labels = useColumnLabels(LABELS)
 
   const pages = loadedPages(organizations.data)
-  if (pages === undefined) return <Spinner />
-  const items = pages.flatMap((page) => page.items)
   return (
-    <EditQuota value={setEditing}>
-      <div className="flex flex-col gap-4">
-        <DataTable
-          data={items}
-          columns={COLUMNS}
-          columnLabels={labels}
-          getRowId={(organization) => organization.id}
-        />
-        {organizations.hasNextPage ? (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={organizations.isFetchingNextPage}
-            onClick={() => void organizations.fetchNextPage()}
-          >
-            {t("users.more")}
-          </Button>
-        ) : null}
-        {editing === null ? null : (
-          <QuotaDialog
-            name={editing.name}
-            quota={editing}
-            open
-            onOpenChange={(open) => {
-              if (!open) setEditing(null)
-            }}
-            onSave={async (quota) => {
-              await update.mutateAsync({
-                organizationId: editing.id,
-                data: quota,
-              })
-              toast.add({ type: "success", title: t("quota.saved") })
-              await queryClient.invalidateQueries({
-                queryKey: getAdminOrganizationsListInfiniteQueryKey(),
-              })
-            }}
-          />
-        )}
-      </div>
-    </EditQuota>
+    <QueryBoundary query={{ ...organizations, data: pages }}>
+      {(data) => {
+        const items = data.flatMap((page) => page.items)
+        return (
+          <EditQuota value={setEditing}>
+            <div className="flex flex-col gap-4">
+              <DataTable
+                data={items}
+                columns={COLUMNS}
+                columnLabels={labels}
+                getRowId={(organization) => organization.id}
+              />
+              {organizations.hasNextPage ? (
+                <Button
+                  variant="outline"
+                  className="self-center"
+                  disabled={organizations.isFetchingNextPage}
+                  onClick={() => void organizations.fetchNextPage()}
+                >
+                  {t("users.more")}
+                </Button>
+              ) : null}
+              {editing === null ? null : (
+                <QuotaDialog
+                  name={editing.name}
+                  quota={editing}
+                  open
+                  onOpenChange={(open) => {
+                    if (!open) setEditing(null)
+                  }}
+                  onSave={async (quota) => {
+                    await update.mutateAsync({
+                      organizationId: editing.id,
+                      data: quota,
+                    })
+                    toast.add({ type: "success", title: t("quota.saved") })
+                    await queryClient.invalidateQueries({
+                      queryKey: getAdminOrganizationsListInfiniteQueryKey(),
+                    })
+                  }}
+                />
+              )}
+            </div>
+          </EditQuota>
+        )
+      }}
+    </QueryBoundary>
   )
 }

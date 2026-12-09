@@ -14,6 +14,7 @@ import {
 } from "~/api/gen/endpoints"
 import type { AdminUserPage, AdminUserView } from "~/api/gen/schemas"
 import { DataTable, dataTableColumns } from "~/components/data-table"
+import { QueryBoundary } from "~/components/query-boundary"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -30,7 +31,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "~/components/ui/input-group"
-import { Spinner } from "~/components/ui/spinner"
 import { toast } from "~/components/ui/toast"
 import { apiErrorMessage } from "~/i18n/error-message"
 
@@ -291,42 +291,45 @@ function UsersTable() {
   const labels = useColumnLabels(LABELS)
   const items = usersOf(users.data)
 
-  if (items === undefined) {
-    return <Spinner />
-  }
   return (
-    <DataTable
-      data={items}
-      columns={COLUMNS}
-      columnLabels={labels}
-      getRowId={(user) => user.id}
-      toolbar={
-        <InputGroup className="max-w-md">
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label={t("users.search")}
-            placeholder={t("users.search")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+    <QueryBoundary query={{ ...users, data: items }}>
+      {(data) => {
+        return (
+          <DataTable
+            data={data}
+            columns={COLUMNS}
+            columnLabels={labels}
+            getRowId={(user) => user.id}
+            toolbar={
+              <InputGroup className="max-w-md">
+                <InputGroupAddon>
+                  <SearchIcon aria-hidden />
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  aria-label={t("users.search")}
+                  placeholder={t("users.search")}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </InputGroup>
+            }
+            footer={
+              users.hasNextPage ? (
+                <Button
+                  variant="outline"
+                  className="self-center"
+                  disabled={users.isFetchingNextPage}
+                  onClick={() => void users.fetchNextPage()}
+                >
+                  {t("users.more")}
+                </Button>
+              ) : null
+            }
           />
-        </InputGroup>
-      }
-      footer={
-        users.hasNextPage ? (
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={users.isFetchingNextPage}
-            onClick={() => void users.fetchNextPage()}
-          >
-            {t("users.more")}
-          </Button>
-        ) : null
-      }
-    />
+        )
+      }}
+    </QueryBoundary>
   )
 }
 

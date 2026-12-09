@@ -4,8 +4,8 @@ import { Link } from "react-router"
 import { useAdminCollectionsList } from "~/api/gen/endpoints"
 import type { CollectionStats, Visibility } from "~/api/gen/schemas"
 import { DataTable, dataTableColumns } from "~/components/data-table"
+import { QueryBoundary } from "~/components/query-boundary"
 import { Badge } from "~/components/ui/badge"
-import { Spinner } from "~/components/ui/spinner"
 
 import {
   AdminHeader,
@@ -72,13 +72,18 @@ const COLUMNS = column.columns([
 export function CollectionsSection() {
   const stats = useAdminCollectionsList()
   const labels = useColumnLabels(LABELS)
-  if (stats.data === undefined) return <Spinner />
   return (
-    <DataTable
-      data={stats.data}
-      columns={COLUMNS}
-      columnLabels={labels}
-      getRowId={(row) => row.collection.id}
-    />
+    <QueryBoundary query={stats}>
+      {(data) => {
+        return (
+          <DataTable
+            data={data}
+            columns={COLUMNS}
+            columnLabels={labels}
+            getRowId={(row) => row.collection.id}
+          />
+        )
+      }}
+    </QueryBoundary>
   )
 }
