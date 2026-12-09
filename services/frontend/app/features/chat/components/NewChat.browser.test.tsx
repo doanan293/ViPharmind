@@ -1,6 +1,6 @@
-import { HttpResponse, http } from "msw"
+import { delay, HttpResponse, http } from "msw"
 import { useParams } from "react-router"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { page, userEvent } from "vitest/browser"
 
 import {
@@ -278,5 +278,92 @@ describe("new conversation source failures", () => {
     await expect
       .element(page.getByRole("textbox", { name: "Tin nhắn" }))
       .toHaveValue(QUESTION)
+  })
+})
+
+describe("new conversation submitted twice", () => {
+  test("creates one conversation while the sources are still being saved", async () => {
+    let created = 0
+    let patched = 0
+    worker.use(
+      myNotesCollectionHandler(),
+      http.post("*/api/v1/conversations", () => {
+        created += 1
+        return HttpResponse.json(
+          conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 }),
+          { status: 201 }
+        )
+      }),
+      http.patch("*/api/v1/conversations/c-new", async () => {
+        patched += 1
+        await delay(400)
+        return HttpResponse.json(
+          conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 })
+        )
+      }),
+      getListMessagesMockHandler(messagePage([])),
+      chatStreamHandler([answerChat(QUESTION, { conversationId: "c-new" })])
+    )
+    await renderRoutes(ChatPage, { initialEntry: "/chat" })
+    await chooseMyNotes()
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Tin nhắn" }),
+      QUESTION
+    )
+    await userEvent.keyboard("{Enter}")
+    await vi.waitFor(() => expect(patched).toBe(1))
+    await userEvent.keyboard("{Enter}")
+
+    await expect
+      .element(page.getByTestId("location"))
+      .toMatchTextContent(/^\/chat\/c-new$/)
+    expect(created).toBe(1)
+  })
+
+  test("retries a failed sources save on the conversation it already created", async () => {
+    let created = 0
+    let patches = 0
+    worker.use(
+      myNotesCollectionHandler(),
+      http.post("*/api/v1/conversations", () => {
+        created += 1
+        return HttpResponse.json(
+          conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 }),
+          { status: 201 }
+        )
+      }),
+      http.patch("*/api/v1/conversations/c-new", () => {
+        patches += 1
+        if (patches === 1) {
+          return HttpResponse.json(
+            { status: 500, code: "UNKNOWN", title: "boom" },
+            {
+              status: 500,
+              headers: { "Content-Type": "application/problem+json" },
+            }
+          )
+        }
+        return HttpResponse.json(
+          conversationView("c-new", "Cuộc trò chuyện mới", { turn_count: 0 })
+        )
+      }),
+      getListMessagesMockHandler(messagePage([])),
+      chatStreamHandler([answerChat(QUESTION, { conversationId: "c-new" })])
+    )
+    await renderRoutes(ChatPage, { initialEntry: "/chat" })
+    await chooseMyNotes()
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Tin nhắn" }),
+      QUESTION
+    )
+    await page.getByRole("button", { name: "Gửi" }).click()
+    await expect.element(page.getByText("Không lưu được nguồn")).toBeVisible()
+    await page.getByRole("button", { name: "Gửi" }).click()
+
+    await expect
+      .element(page.getByTestId("location"))
+      .toMatchTextContent(/^\/chat\/c-new$/)
+    expect(created).toBe(1)
+    expect(patches).toBe(2)
   })
 })

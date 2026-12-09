@@ -162,3 +162,101 @@ describe("ConversationSources quick picks", () => {
       .toBeVisible()
   })
 })
+
+describe("ConversationSources saving order", () => {
+  test("saves one pick at a time and ends with the last pick on the server", async () => {
+    const bodies: unknown[] = []
+    let inFlight = 0
+    let mostInFlight = 0
+    worker.use(
+      http.get(`*/api/v1/conversations/${CONVERSATION}`, () =>
+        HttpResponse.json(conversation(null))
+      ),
+      http.get("*/api/v1/collections", () =>
+        HttpResponse.json({
+          public: [],
+          organizations: [],
+          mine: [
+            collection("c-1", "Một"),
+            collection("c-2", "Hai"),
+            collection("c-3", "Ba"),
+          ],
+          others: [],
+        })
+      ),
+      http.patch(
+        `*/api/v1/conversations/${CONVERSATION}`,
+        async ({ request }) => {
+          inFlight += 1
+          mostInFlight = Math.max(mostInFlight, inFlight)
+          const body = (await request.json()) as {
+            collection_ids: string[] | null
+          }
+          bodies.push(body)
+          await new Promise((resolve) => setTimeout(resolve, SAVE_DELAY_MS))
+          inFlight -= 1
+          return HttpResponse.json(conversation(body.collection_ids))
+        }
+      )
+    )
+    await render(
+      <TestProviders>
+        <Toaster>
+          <ConversationSources conversationId={CONVERSATION} />
+        </Toaster>
+      </TestProviders>
+    )
+    await page.getByRole("combobox", { name: "Nguồn" }).click()
+    await page.getByRole("option", { name: "Một" }).click()
+    await page.getByRole("option", { name: "Hai" }).click()
+    await page.getByRole("option", { name: "Ba" }).click()
+
+    await expect
+      .poll(() => bodies.at(-1), { timeout: 5000 })
+      .toEqual({ collection_ids: ["c-1", "c-2", "c-3"] })
+    await expect
+      .element(page.getByRole("combobox", { name: "Nguồn: 3" }))
+      .toBeVisible()
+    expect(mostInFlight).toBe(1)
+  })
+
+  test("keeps a collection the user can no longer see when another is picked", async () => {
+    const bodies: unknown[] = []
+    worker.use(
+      http.get(`*/api/v1/conversations/${CONVERSATION}`, () =>
+        HttpResponse.json(conversation(["c-hidden"]))
+      ),
+      http.get("*/api/v1/collections", () =>
+        HttpResponse.json({
+          public: [],
+          organizations: [],
+          mine: [collection("c-1", "Một")],
+          others: [],
+        })
+      ),
+      http.patch(
+        `*/api/v1/conversations/${CONVERSATION}`,
+        async ({ request }) => {
+          const body = (await request.json()) as {
+            collection_ids: string[] | null
+          }
+          bodies.push(body)
+          return HttpResponse.json(conversation(body.collection_ids))
+        }
+      )
+    )
+    await render(
+      <TestProviders>
+        <Toaster>
+          <ConversationSources conversationId={CONVERSATION} />
+        </Toaster>
+      </TestProviders>
+    )
+    await page.getByRole("combobox", { name: "Nguồn: 1" }).click()
+    await page.getByRole("option", { name: "Một" }).click()
+
+    await expect
+      .poll(() => bodies)
+      .toEqual([{ collection_ids: ["c-hidden", "c-1"] }])
+  })
+})

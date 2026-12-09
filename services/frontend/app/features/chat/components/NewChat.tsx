@@ -1,5 +1,5 @@
 import { MessageSquareTextIcon } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
 
@@ -29,13 +29,37 @@ export function NewChat() {
   const [draft, setDraft] = useState("")
   const [sources, setSources] = useState<SourceScope>(null)
   const createConversation = useCreateConversation()
+  // One start at a time, and one conversation however many times saving the sources fails.
+  const isStarting = useRef<boolean>(false)
+  const createdId = useRef<string | null>(null)
 
-  async function start(question: string) {
-    let conversationId: string
+  async function createOnce(): Promise<string | null> {
+    if (createdId.current !== null) {
+      return createdId.current
+    }
     try {
-      conversationId = (await createConversation.mutateAsync(undefined)).id
+      createdId.current = (await createConversation.mutateAsync(undefined)).id
     } catch {
       toast.add({ title: t("newChat.createFailed"), type: "error" })
+    }
+    return createdId.current
+  }
+
+  async function start(question: string) {
+    if (isStarting.current) {
+      return
+    }
+    isStarting.current = true
+    try {
+      await startConversation(question)
+    } finally {
+      isStarting.current = false
+    }
+  }
+
+  async function startConversation(question: string) {
+    const conversationId = await createOnce()
+    if (conversationId === null) {
       return
     }
     if (sources !== null) {

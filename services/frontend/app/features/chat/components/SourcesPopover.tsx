@@ -1,14 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query"
 import { LibraryIcon } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  getGetConversationQueryKey,
-  useCollectionsList,
-  useGetConversation,
-  useUpdateConversation,
-} from "~/api/gen/endpoints"
+import { useCollectionsList, useGetConversation } from "~/api/gen/endpoints"
 import type { CollectionGroups, CollectionView } from "~/api/gen/schemas"
 import { Button } from "~/components/ui/button"
 import {
@@ -23,8 +17,8 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "~/components/ui/combobox"
-import { toast } from "~/components/ui/toast"
-import { replaceConversationInCache } from "~/features/conversations/lib/conversation-cache"
+
+import { useConversationScope } from "../hooks/use-conversation-scope"
 
 /** `null` searches everything the user can see; a list narrows the search to it. */
 export type SourceScope = string[] | null
@@ -90,9 +84,14 @@ export function SourcesPopover({
       }}
       items={grouped}
       value={selected}
-      onValueChange={(next: CollectionView[]) =>
-        onChange(next.length === 0 ? null : next.map((item) => item.id))
-      }
+      onValueChange={(next: CollectionView[]) => {
+        // Collections the user can no longer see stay in the scope.
+        const hidden = (value ?? []).filter(
+          (id) => !all.some((item) => item.id === id)
+        )
+        const ids = [...hidden, ...next.map((item) => item.id)]
+        onChange(ids.length === 0 ? null : ids)
+      }}
       itemToStringLabel={(item: CollectionView) => item.title}
       isItemEqualToValue={(item: CollectionView, other: CollectionView) =>
         item.id === other.id
@@ -144,38 +143,13 @@ export function ConversationSources({
 }: {
   conversationId: string
 }) {
-  const { t } = useTranslation("chat")
-  const queryClient = useQueryClient()
   const conversation = useGetConversation(conversationId)
-  const update = useUpdateConversation()
+  const save = useConversationScope(conversationId)
 
   return (
     <SourcesPopover
       value={conversation.data?.collection_ids ?? null}
-      onChange={(collectionIds) => {
-        // Show the pick at once, so a second quick pick builds on the first.
-        const key = getGetConversationQueryKey(conversationId)
-        const before = queryClient.getQueryData(key)
-        if (before !== undefined) {
-          queryClient.setQueryData(key, {
-            ...before,
-            collection_ids: collectionIds,
-          })
-        }
-        update.mutate(
-          { conversationId, data: { collection_ids: collectionIds } },
-          {
-            onSuccess: (updated) => {
-              queryClient.setQueryData(key, updated)
-              replaceConversationInCache(queryClient, updated)
-            },
-            onError: () => {
-              queryClient.setQueryData(key, before)
-              toast.add({ type: "error", title: t("scope.saveFailed") })
-            },
-          }
-        )
-      }}
+      onChange={save}
     />
   )
 }
