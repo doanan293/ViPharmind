@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -34,6 +35,7 @@ from pharma_lab.config.paths import (
 from pharma_lab.embeddings.service import (
     KaggleTextEmbeddingBackend,
     LocalTextEmbeddingBackend,
+    OpenRouterTextEmbeddingBackend,
     TextEmbeddingBackend,
 )
 
@@ -138,12 +140,18 @@ def embed_command(
     kaggle_account: str | None = None,
     parallel: int | None = None,
     drain: bool = False,
+    dimension: int | None = None,
 ) -> CommandResult:
-    adapter: TextEmbeddingBackend = (
-        LocalTextEmbeddingBackend()
-        if backend is Backend.LOCAL
-        else KaggleTextEmbeddingBackend()
-    )
+    if backend is Backend.OPENROUTER and dimension is None:
+        raise ValueError("--backend openrouter needs --dimension")
+    if backend is not Backend.OPENROUTER and dimension is not None:
+        raise ValueError("--dimension applies only to --backend openrouter")
+    adapters: dict[Backend, Callable[[], TextEmbeddingBackend]] = {
+        Backend.LOCAL: LocalTextEmbeddingBackend,
+        Backend.KAGGLE: KaggleTextEmbeddingBackend,
+        Backend.OPENROUTER: OpenRouterTextEmbeddingBackend,
+    }
+    adapter = adapters[backend]()
     try:
         result = embed_bundle(
             BundleEmbedRequest(
@@ -158,6 +166,7 @@ def embed_command(
                 work_dir=work_dir,
                 parallel=parallel,
                 drain=drain,
+                dimension=dimension,
             ),
             adapter,
         )
@@ -217,7 +226,16 @@ def embed(
             "--drain", help="Kaggle: let running kernels finish, start no new one"
         ),
     ] = False,
+    dimension: Annotated[
+        int | None,
+        typer.Option(
+            "--dimension",
+            min=1,
+            help="OpenRouter: the vector size of --model (4096 for qwen/qwen3-embedding-8b)",
+        ),
+    ] = None,
 ) -> None:
+    """Embed a bundle's chunks; `--backend openrouter` embeds with the production model."""
     run_handler(
         state_from_context(ctx),
         lambda: embed_command(
@@ -233,6 +251,7 @@ def embed(
             kaggle_account=kaggle_account,
             parallel=parallel,
             drain=drain,
+            dimension=dimension,
         ),
     )
 

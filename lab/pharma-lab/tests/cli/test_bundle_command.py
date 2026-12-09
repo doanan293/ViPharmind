@@ -157,3 +157,44 @@ def test_bundle_rechunk_command_writes_a_bundle_with_the_new_chunking(
     manifest = json.loads((output / "manifest.json").read_text("utf-8"))
     assert manifest["chunking"] == {"target_chars": 1, "max_chars": 5600}
     assert manifest["schema_version"] == "knowledge-bundle/v2"
+
+
+def test_bundle_embed_command_openrouter_embeds_with_the_given_dimension(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.bundle.test_embed import REMOTE_DIMS, REMOTE_MODEL, FakeOpenRouter
+
+    import pharma_lab.cli.commands.bundle as bundle_command
+    from pharma_lab.embeddings.service import OpenRouterTextEmbeddingBackend
+
+    _export(tmp_path / "bundle")
+    fake = FakeOpenRouter()
+    monkeypatch.setattr(
+        bundle_command,
+        "OpenRouterTextEmbeddingBackend",
+        lambda: OpenRouterTextEmbeddingBackend(fake.client),
+    )
+    command = [
+        "--json",
+        "bundle",
+        "embed",
+        "--bundle",
+        str(tmp_path / "bundle"),
+        "--backend",
+        "openrouter",
+        "--model",
+        REMOTE_MODEL,
+        "--cache",
+        str(tmp_path / "cache.jsonl"),
+        "--work-dir",
+        str(tmp_path / "work"),
+    ]
+
+    missing = runner.invoke(app, command)
+    done = runner.invoke(app, [*command, "--dimension", str(REMOTE_DIMS)])
+
+    assert missing.exit_code != 0
+    assert done.exit_code == 0, done.output
+    details = json.loads(done.output)["details"]
+    assert details["embeddings_file"] == "embeddings/qwen_qwen3_embedding_8b.jsonl"
+    assert details["vectors"] > 0

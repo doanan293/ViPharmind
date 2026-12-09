@@ -1,6 +1,10 @@
+import json
+from dataclasses import replace
 from pathlib import Path
 
+import httpx2
 import pytest
+from openai import AsyncOpenAI
 
 from pharma_lab.bundle.chunks import iter_document_chunks
 from pharma_lab.bundle.contract import (
@@ -19,14 +23,19 @@ from pharma_lab.bundle.files import (
     read_bundle_embeddings,
 )
 from pharma_lab.cache.text_embeddings import (
+    EmbeddingInput,
     TextEmbeddingError,
     read_embedding_inputs,
     text_sha256,
+    write_embedding_inputs,
 )
 from pharma_lab.embeddings.service import (
+    OPENROUTER_BATCH_SIZE,
+    OpenRouterTextEmbeddingBackend,
     TextEmbeddingRequest,
     TextEmbeddingResult,
     open_text_cache,
+    openrouter_api_key,
 )
 from pharma_lab.runtime.catalog import require_model
 
@@ -199,3 +208,157 @@ def test_shared_backend_fixture_bundle_is_read_and_fully_embedded() -> None:
         BACKEND_FIXTURE, bundle.manifest, "fake-embedding-4d", 4
     )
     assert {item.embedding_text_sha256 for item in inputs} <= set(vectors)
+
+
+REMOTE_MODEL = "qwen/qwen3-embedding-8b"
+REMOTE_DIMS = 4
+
+
+class FakeOpenRouter:
+    """An OpenAI-compatible embeddings endpoint behind an in-memory transport."""
+
+    def __init__(self, dims: int = REMOTE_DIMS) -> None:
+        self.dims = dims
+        self.requests: list[list[str]] = []
+        self.client = AsyncOpenAI(
+            api_key="test-key",
+            base_url="https://fake.invalid/v1",
+            max_retries=0,
+            http_client=httpx2.AsyncClient(
+                transport=httpx2.MockTransport(self._handle)
+            ),
+        )
+
+    def _handle(self, request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        texts: list[str] = body["input"]
+        assert body["model"] == REMOTE_MODEL
+        self.requests.append(texts)
+        # Answer out of order to prove the caller sorts by index.
+        data = [
+            {
+                "object": "embedding",
+                "index": index,
+                "embedding": [float(len(text) % 7)] * self.dims,
+            }
+            for index, text in enumerate(texts)
+        ]
+        return httpx2.Response(
+            200,
+            json={
+                "object": "list",
+                "model": REMOTE_MODEL,
+                "data": list(reversed(data)),
+                "usage": {"prompt_tokens": 1, "total_tokens": 1},
+            },
+        )
+
+
+def _remote_request(tmp_path: Path, bundle_dir: Path) -> BundleEmbedRequest:
+    return BundleEmbedRequest(
+        bundle_dir=bundle_dir,
+        model=REMOTE_MODEL,
+        dimension=REMOTE_DIMS,
+        cache_path=tmp_path / "remote-cache.jsonl",
+        work_dir=tmp_path / "work",
+    )
+
+
+def test_openrouter_embed_only_calls_for_uncached_texts(tmp_path: Path) -> None:
+    bundle_dir = _bundle_dir(tmp_path)
+    fake = FakeOpenRouter()
+    backend = OpenRouterTextEmbeddingBackend(fake.client)
+
+    first = embed_bundle(_remote_request(tmp_path, bundle_dir), backend)
+    calls_after_first = len(fake.requests)
+    second = embed_bundle(_remote_request(tmp_path, bundle_dir), backend)
+
+    expected = len(collect_embedding_inputs(read_bundle(bundle_dir)))
+    assert not first.incomplete
+    assert sum(len(batch) for batch in fake.requests) == expected
+    assert all(len(batch) <= OPENROUTER_BATCH_SIZE for batch in fake.requests)
+    assert calls_after_first >= 1
+    assert len(fake.requests) == calls_after_first  # the second run made 0 calls
+    assert second.vectors == expected
+    expected_file = "embeddings/qwen_qwen3_embedding_8b.jsonl"
+    assert first.embeddings_file == expected_file
+    reloaded = read_bundle(bundle_dir)
+    assert reloaded.manifest.embeddings == [
+        BundleEmbeddingFile(model=REMOTE_MODEL, dims=REMOTE_DIMS, file=expected_file)
+    ]
+    vectors = read_bundle_embeddings(
+        bundle_dir, reloaded.manifest, REMOTE_MODEL, REMOTE_DIMS
+    )
+    assert vectors == {
+        item.embedding_text_sha256: fake_vector(item.embedding_text, REMOTE_DIMS)
+        for item in collect_embedding_inputs(reloaded)
+    }
+
+
+def test_openrouter_embed_sends_batches_of_32(tmp_path: Path) -> None:
+    fake = FakeOpenRouter()
+    texts = [EmbeddingInput(text_sha256(f"t{i}"), f"t{i}") for i in range(70)]
+    inputs_path = tmp_path / "inputs.jsonl"
+    write_embedding_inputs(texts, inputs_path)
+
+    OpenRouterTextEmbeddingBackend(fake.client).run(
+        TextEmbeddingRequest(
+            inputs_path=inputs_path,
+            model=REMOTE_MODEL,
+            cache_path=tmp_path / "cache.jsonl",
+            force=False,
+            dry_run=False,
+            budget_seconds=1,
+            request_timeout_seconds=1,
+            dimension=REMOTE_DIMS,
+        )
+    )
+
+    assert sorted(len(batch) for batch in fake.requests) == [6, 32, 32]
+
+
+def test_openrouter_embed_rejects_wrong_dimension(tmp_path: Path) -> None:
+    bundle_dir = _bundle_dir(tmp_path)
+    fake = FakeOpenRouter(dims=REMOTE_DIMS - 1)
+
+    with pytest.raises(TextEmbeddingError, match="3-dimension vector, expected 4"):
+        embed_bundle(
+            _remote_request(tmp_path, bundle_dir),
+            OpenRouterTextEmbeddingBackend(fake.client),
+        )
+
+    assert read_bundle(bundle_dir).manifest.embeddings == []
+    assert (
+        not (tmp_path / "remote-cache.jsonl").exists()
+        or not (
+            open_text_cache(tmp_path / "remote-cache.jsonl", REMOTE_MODEL, REMOTE_DIMS)
+        ).digests()
+    )
+
+
+def test_openrouter_dry_run_makes_no_call(tmp_path: Path) -> None:
+    fake = FakeOpenRouter()
+
+    result = embed_bundle(
+        replace(_remote_request(tmp_path, _bundle_dir(tmp_path)), dry_run=True),
+        OpenRouterTextEmbeddingBackend(fake.client),
+    )
+
+    assert result.manifest is None
+    assert fake.requests == []
+
+
+def test_openrouter_key_comes_from_the_environment_or_the_env_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENROUTER_API_KEY=from-file\n", encoding="utf-8")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert openrouter_api_key(env_file) == "from-file"
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "from-process")
+    assert openrouter_api_key(env_file) == "from-process"
+
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    with pytest.raises(TextEmbeddingError, match="OPENROUTER_API_KEY"):
+        openrouter_api_key(tmp_path / "missing.env")

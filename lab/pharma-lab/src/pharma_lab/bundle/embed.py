@@ -27,7 +27,7 @@ from pharma_lab.config.defaults import (
     DEFAULT_BUDGET_SECONDS,
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
 )
-from pharma_lab.config.paths import BUNDLE_EMBED_WORK_DIR
+from pharma_lab.config.paths import BUNDLE_EMBED_WORK_DIR, TEXT_EMBEDDING_CACHE_DIR
 from pharma_lab.embeddings.service import (
     TextEmbeddingBackend,
     TextEmbeddingRequest,
@@ -49,6 +49,8 @@ class BundleEmbedRequest:
     work_dir: Path = BUNDLE_EMBED_WORK_DIR
     parallel: int | None = None
     drain: bool = False
+    # Set for a remote model that is not in the catalog (`--backend openrouter`).
+    dimension: int | None = None
 
 
 @dataclass(frozen=True)
@@ -80,12 +82,17 @@ def embed_bundle(
     Only the new model's file and the manifest are written; the other models' embedding
     files are neither loaded nor rewritten.
     """
-    spec = require_model(request.model)
+    is_remote = request.dimension is not None
+    slug = model_slug(request.model) if is_remote else require_model(request.model).slug
     bundle = read_bundle(request.bundle_dir)
     inputs = collect_embedding_inputs(bundle)
-    inputs_path = request.work_dir / spec.slug / "embedding_inputs.jsonl"
+    inputs_path = request.work_dir / slug / "embedding_inputs.jsonl"
     write_embedding_inputs(inputs, inputs_path)
-    cache_path = request.cache_path or text_embedding_cache_path(request.model)
+    cache_path = request.cache_path or (
+        TEXT_EMBEDDING_CACHE_DIR / f"{slug}.jsonl"
+        if is_remote
+        else text_embedding_cache_path(request.model)
+    )
     stage = backend.run(
         TextEmbeddingRequest(
             inputs_path=inputs_path,
@@ -98,6 +105,7 @@ def embed_bundle(
             kaggle_account=request.kaggle_account,
             parallel=request.parallel,
             drain=request.drain,
+            dimension=request.dimension,
         )
     )
     if request.dry_run or stage.incomplete or stage.cache_path is None:
@@ -109,7 +117,7 @@ def embed_bundle(
             actions=stage.actions,
             incomplete=stage.incomplete,
         )
-    cache = open_text_cache(stage.cache_path, request.model)
+    cache = open_text_cache(stage.cache_path, request.model, request.dimension)
     manifest = write_bundle_embeddings(
         request.bundle_dir, request.model, _cached_vectors(cache, inputs)
     )
