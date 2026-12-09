@@ -108,3 +108,11 @@ export async function toApiError(response: Response): Promise<ApiError> {
     retryAfter,
   })
 }
+
+/**
+ * Seconds the server asked the client to wait (a 429 with `Retry-After`), or `undefined`
+ * when `error` is not a rate-limit answer.
+ */
+export function retryAfterOf(error: unknown): number | undefined {
+  return isApiError(error) ? error.retryAfter : undefined
+}

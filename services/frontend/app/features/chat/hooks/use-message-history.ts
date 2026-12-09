@@ -3,14 +3,13 @@ import type {
   UseInfiniteQueryResult,
 } from "@tanstack/react-query"
 import { useEffect } from "react"
-import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router"
 
 import { useListMessagesInfinite } from "~/api/gen/endpoints"
 import type { MessagePage, Problem } from "~/api/gen/schemas"
 import { isApiError } from "~/api/problem"
-import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { cursorPaging } from "~/lib/paging"
 
 const HISTORY_PAGE_SIZE = 30
 
@@ -29,7 +28,7 @@ export function useMessageHistory(conversationId: string): {
   history: MessageHistory
   notFound: boolean
 } {
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const navigate = useNavigate()
   // The annotation picks the overload without initial data, where `data` can be missing.
   const history: MessageHistory = useListMessagesInfinite(
@@ -37,8 +36,7 @@ export function useMessageHistory(conversationId: string): {
     { limit: HISTORY_PAGE_SIZE },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
         staleTime: Number.POSITIVE_INFINITY,
         gcTime: 0,
         refetchOnWindowFocus: false,
@@ -53,9 +51,9 @@ export function useMessageHistory(conversationId: string): {
     if (!notFound) {
       return
     }
-    toast.add({ title: apiErrorMessage(error, tErrors), type: "error" })
+    showError(error)
     void navigate("/chat", { replace: true })
-  }, [notFound, error, navigate, tErrors])
+  }, [notFound, error, navigate, showError])
 
   return { history, notFound }
 }

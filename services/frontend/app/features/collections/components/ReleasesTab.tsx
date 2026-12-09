@@ -20,7 +20,8 @@ import {
   ItemTitle,
 } from "~/components/ui/item"
 import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { useFormatters } from "~/hooks/use-formatters"
 
 /**
  * The collection's releases with their publish dates, marking the current
@@ -33,15 +34,12 @@ export function ReleasesTab({
   collectionId: string
   editable: boolean
 }) {
-  const { t, i18n } = useTranslation("collections")
-  const { t: tErrors } = useTranslation("errors")
+  const { t } = useTranslation("collections")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const releases = useCollectionsReleases(collectionId)
   const rollback = useCollectionsRollback()
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
+  const { dateTime: format } = useFormatters()
 
   return (
     <QueryBoundary query={releases}>
@@ -117,11 +115,7 @@ export function ReleasesTab({
                           queryKey: getCollectionsGetQueryKey(collectionId),
                         })
                       },
-                      onError: (error) =>
-                        toast.add({
-                          type: "error",
-                          title: apiErrorMessage(error, tErrors),
-                        }),
+                      onError: (error) => showError(error),
                     }
                   )
                 }

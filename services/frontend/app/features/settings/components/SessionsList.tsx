@@ -20,6 +20,7 @@ import {
   ItemTitle,
 } from "~/components/ui/item"
 import { Spinner } from "~/components/ui/spinner"
+import { useFormatters } from "~/hooks/use-formatters"
 
 const BROWSERS = ["Edg", "Chrome", "Firefox", "Safari"] as const
 /** How much of an unknown user agent to show as the device name. */
@@ -37,7 +38,7 @@ function browserOf(session: SessionView): string {
 
 /** The account's active sign-in sessions, with actions to revoke one or all the others. */
 export function SessionsList() {
-  const { t, i18n } = useTranslation("settings")
+  const { t } = useTranslation("settings")
   const queryClient = useQueryClient()
   const sessions = useAccountSessionsList()
   const revoke = useAccountSessionsRevoke()
@@ -46,10 +47,7 @@ export function SessionsList() {
     queryClient.invalidateQueries({
       queryKey: getAccountSessionsListQueryKey(),
     })
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
+  const { dateTime: format } = useFormatters()
 
   if (sessions.isError) {
     return (

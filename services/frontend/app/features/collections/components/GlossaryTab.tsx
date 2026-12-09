@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -13,12 +12,11 @@ import { TagsInput } from "~/components/tags-input"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
-
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { type EditableRow, useEditableRows } from "../hooks/use-editable-rows"
 import { EmptyRows, RowListActions } from "./RowListActions"
 
-interface Row {
-  key: number
+interface Fields {
   entry: GlossaryEntry
   term: string
   vietnamese: string[]
@@ -30,12 +28,12 @@ interface Row {
 const TEXT_FIELDS = ["term", "category"] as const
 const LIST_FIELDS = ["vietnamese", "english", "aliases"] as const
 
-let nextKey = 0
+type Row = EditableRow<Fields>
 
-function toRow(entry: GlossaryEntry): Row {
-  nextKey += 1
+const BLANK_ENTRY: GlossaryEntry = { term: "" }
+
+function toFields(entry: GlossaryEntry): Fields {
   return {
-    key: nextKey,
     entry,
     term: entry.term,
     vietnamese: [...(entry.vietnamese_expansions ?? [])],
@@ -72,7 +70,7 @@ function GlossaryRow({
   row: Row
   labels: Labels
   editable: boolean
-  onChange: (patch: Partial<Row>) => void
+  onChange: (patch: Partial<Fields>) => void
   onRemove: () => void
 }) {
   const { t } = useTranslation("collections")
@@ -122,26 +120,20 @@ function GlossaryEditor({
   editable: boolean
 }) {
   const { t } = useTranslation("collections")
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const save = useCollectionsGlossaryPut()
-  const [rows, setRows] = useState(() => entries.map(toRow))
+  const { rows, change, remove, add } = useEditableRows(
+    entries,
+    toFields,
+    BLANK_ENTRY
+  )
   const labels: Labels = {
     term: t("glossary.term"),
     vietnamese: t("glossary.vietnamese"),
     english: t("glossary.english"),
     aliases: t("glossary.aliases"),
     category: t("glossary.category"),
-  }
-
-  function change(key: number, patch: Partial<Row>) {
-    setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, ...patch } : row))
-    )
-  }
-
-  function remove(key: number) {
-    setRows((current) => current.filter((other) => other.key !== key))
   }
 
   function saveAll() {
@@ -158,8 +150,7 @@ function GlossaryEditor({
           )
           toast.add({ type: "success", title: t("glossary.saved") })
         },
-        onError: (error) =>
-          toast.add({ type: "error", title: apiErrorMessage(error, tErrors) }),
+        onError: (error) => showError(error),
       }
     )
   }
@@ -170,12 +161,12 @@ function GlossaryEditor({
       <ul className="flex flex-col gap-3">
         {rows.map((row) => (
           <GlossaryRow
-            key={row.key}
+            key={row.rowId}
             row={row}
             labels={labels}
             editable={editable}
-            onChange={(patch) => change(row.key, patch)}
-            onRemove={() => remove(row.key)}
+            onChange={(patch) => change(row.rowId, patch)}
+            onRemove={() => remove(row.rowId)}
           />
         ))}
       </ul>
@@ -184,7 +175,7 @@ function GlossaryEditor({
           addLabel={t("glossary.add")}
           saveLabel={t("glossary.save")}
           saving={save.isPending}
-          onAdd={() => setRows((current) => [...current, toRow({ term: "" })])}
+          onAdd={add}
           onSave={saveAll}
         />
       ) : null}

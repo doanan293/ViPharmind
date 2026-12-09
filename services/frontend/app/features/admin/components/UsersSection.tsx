@@ -32,8 +32,8 @@ import {
   InputGroupInput,
 } from "~/components/ui/input-group"
 import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
-
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { cursorPaging } from "~/lib/paging"
 import {
   AdminHeader,
   type AdminKey,
@@ -164,8 +164,7 @@ function useUsers(search: string) {
   const params = { limit: PAGE_SIZE, ...(q === "" ? {} : { q }) }
   return useAdminUsersListInfinite(params, {
     query: {
-      initialPageParam: undefined,
-      getNextPageParam: (page) => page.next_cursor ?? undefined,
+      ...cursorPaging,
       // The search box lives in the table: keep the table while a new search loads.
       placeholderData: keepPreviousData,
     },
@@ -190,7 +189,7 @@ function ToggleUserDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation("admin")
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const update = useAdminUsersUpdate()
   const refresh = useRefreshUsers()
   const enabling = user?.is_active === false
@@ -211,8 +210,7 @@ function ToggleUserDialog({
           onClose()
           void refresh()
         },
-        onError: (error) =>
-          toast.add({ type: "error", title: apiErrorMessage(error, tErrors) }),
+        onError: (error) => showError(error),
       }
     )
   }

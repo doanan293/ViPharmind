@@ -23,7 +23,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "~/components/ui/sheet"
-
+import { useFormatters } from "~/hooks/use-formatters"
+import { cursorPaging } from "~/lib/paging"
 import { loadedPages } from "../lib/pages"
 import { ReadOnlyThread } from "./ReadOnlyThread"
 
@@ -35,18 +36,14 @@ function ConversationList({
   userId: string
   onOpen: (conversationId: string) => void
 }) {
-  const { t, i18n } = useTranslation("admin")
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
+  const { t } = useTranslation("admin")
+  const { dateTime: format } = useFormatters()
   const query = useAdminUsersConversationsInfinite(
     userId,
     { limit: 30 },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
       },
     }
   )

@@ -8,7 +8,7 @@ import type { AuditPage, Problem } from "~/api/gen/schemas"
 import { QueryBoundary } from "~/components/query-boundary"
 import { Button } from "~/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader } from "~/components/ui/empty"
-
+import { useFormatters } from "~/hooks/use-formatters"
 import { describeEvent } from "../lib/describe-event"
 
 /** An infinite audit-log query, as every audit endpoint's generated hook returns it. */
@@ -19,11 +19,8 @@ export type AuditQuery = UseInfiniteQueryResult<
 
 /** Any audit log: an organization's, the user's own, or the whole system's. */
 export function AuditList({ query }: { query: AuditQuery }) {
-  const { t, i18n } = useTranslation("audit")
-  const format = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
+  const { t } = useTranslation("audit")
+  const { dateTime: format } = useFormatters()
   return (
     <QueryBoundary query={query}>
       {(data) => {

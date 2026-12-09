@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router"
 
 import type { ApiError } from "~/api/problem"
-import { toast } from "~/components/ui/toast"
+import { useErrorToast } from "~/hooks/use-error-toast"
 import { apiErrorMessage } from "~/i18n/error-message"
 
 const HTTP_UNAUTHORIZED = 401
@@ -27,6 +27,7 @@ export function useStreamProblemHandler({
   setComposerError,
   setAgentUnavailable,
 }: StreamProblemActions): (problem: ApiError) => void {
+  const showError = useErrorToast()
   const { t: tErrors } = useTranslation("errors")
   const navigate = useNavigate()
   const location = useLocation()
@@ -38,7 +39,7 @@ export function useStreamProblemHandler({
       if (problem.status === HTTP_UNAUTHORIZED) {
         void navigate(`/login?next=${encodeURIComponent(returnTo)}`)
       } else if (problem.code === "CONVERSATION_NOT_FOUND") {
-        toast.add({ title: apiErrorMessage(problem, tErrors), type: "error" })
+        showError(problem)
         void navigate("/chat", { replace: true })
       } else if (problem.status === HTTP_SERVICE_UNAVAILABLE) {
         setAgentUnavailable(true)
@@ -53,6 +54,7 @@ export function useStreamProblemHandler({
       navigate,
       returnTo,
       tErrors,
+      showError,
     ]
   )
 }

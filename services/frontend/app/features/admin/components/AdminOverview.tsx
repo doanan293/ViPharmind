@@ -5,14 +5,14 @@ import {
   useAdminIngestJobsList,
 } from "~/api/gen/endpoints"
 import { QueryBoundary } from "~/components/query-boundary"
-import { SectionCards } from "~/components/section-cards"
-
+import { useFormatters } from "~/hooks/use-formatters"
 import { RECENT_JOBS } from "./JobsSection"
+import { SectionCards } from "./section-cards"
 
 /** The section cards of the dashboard, filled from the admin endpoints. */
 export function AdminOverview() {
-  const { t, i18n } = useTranslation("admin", { keyPrefix: "overview" })
-  const numbers = new Intl.NumberFormat(i18n.language)
+  const { t } = useTranslation("admin", { keyPrefix: "overview" })
+  const { number: numbers } = useFormatters()
   const collectionsQuery = useAdminCollectionsList()
   const jobsQuery = useAdminIngestJobsList({ limit: RECENT_JOBS })
   const collections = collectionsQuery.data

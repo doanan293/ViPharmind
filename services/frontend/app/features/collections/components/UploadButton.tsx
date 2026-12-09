@@ -14,8 +14,7 @@ import {
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
+import { useErrorToast } from "~/hooks/use-error-toast"
 
 /** Turns a .md or .txt file into a title and Markdown; asks before replacing typed content. */
 export function UploadButton({
@@ -28,7 +27,7 @@ export function UploadButton({
   onLoaded: (result: UploadResult) => void
 }) {
   const { t } = useTranslation("collections")
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const upload = useDocumentsUpload()
   const [pending, setPending] = useState<UploadResult | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -63,11 +62,7 @@ export function UploadButton({
             {
               onSuccess: (result) =>
                 hasContent ? setPending(result) : onLoaded(result),
-              onError: (error) =>
-                toast.add({
-                  type: "error",
-                  title: apiErrorMessage(error, tErrors),
-                }),
+              onError: (error) => showError(error),
             }
           )
         }}

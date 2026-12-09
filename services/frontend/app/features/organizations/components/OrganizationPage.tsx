@@ -13,6 +13,7 @@ import {
   useUsersCurrentUser,
 } from "~/api/gen/endpoints"
 import type { OrganizationView } from "~/api/gen/schemas"
+import { FullPageSpinner } from "~/components/full-page-spinner"
 import { NameForm } from "~/components/name-form"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import {
@@ -27,12 +28,11 @@ import {
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import { Spinner } from "~/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
-import { toast } from "~/components/ui/toast"
 import { AuditList } from "~/features/audit/components/AuditList"
+import { useErrorToast } from "~/hooks/use-error-toast"
 import { apiErrorMessage } from "~/i18n/error-message"
-
+import { cursorPaging } from "~/lib/paging"
 import { atLeast, type Viewer } from "../lib/roles"
 import { InvitationsTab } from "./InvitationsTab"
 import { MembersTab } from "./MembersTab"
@@ -48,8 +48,7 @@ function OrganizationLog({ organizationId }: { organizationId: string }) {
     { limit: 50 },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
       },
     }
   )
@@ -222,13 +221,12 @@ function ConfirmAction({
   typed: string
 }) {
   const { t } = useTranslation("organizations")
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const remove = useOrganizationsDelete()
   const leave = useOrganizationsLeave()
-  const fail = (error: unknown) =>
-    toast.add({ type: "error", title: apiErrorMessage(error, tErrors) })
+  const fail = (error: unknown) => showError(error)
   const gone = async () => {
     await queryClient.invalidateQueries({
       queryKey: getOrganizationsListQueryKey(),
@@ -346,7 +344,7 @@ export function OrganizationPage({
     )
   }
   if (organization.data === undefined || user.data === undefined) {
-    return <Spinner />
+    return <FullPageSpinner />
   }
   const org = organization.data
   const viewer: Viewer = {

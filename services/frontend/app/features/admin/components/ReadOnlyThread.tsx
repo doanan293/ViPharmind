@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next"
 
 import { useAdminConversationsMessagesInfinite } from "~/api/gen/endpoints"
+import { FullPageSpinner } from "~/components/full-page-spinner"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
-import { Spinner } from "~/components/ui/spinner"
 import { MessageParts } from "~/features/chat/components/MessageParts"
 import { olderMessagesFrom } from "~/features/chat/lib/chat-messages"
 import { apiErrorMessage } from "~/i18n/error-message"
-
+import { cursorPaging } from "~/lib/paging"
 import { loadedPages } from "../lib/pages"
 
 const noop = () => undefined
@@ -28,8 +28,7 @@ export function ReadOnlyThread({
     { limit: 50 },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
       },
     }
   )
@@ -44,7 +43,7 @@ export function ReadOnlyThread({
       </Alert>
     )
   }
-  if (pages === undefined) return <Spinner />
+  if (pages === undefined) return <FullPageSpinner />
   // Pages run newest first; each page is in reading order.
   const messages = olderMessagesFrom(pages, 0)
   return (

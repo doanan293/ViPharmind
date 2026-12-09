@@ -8,6 +8,7 @@ import {
   useDocumentsGet,
 } from "~/api/gen/endpoints"
 import type { CollectionView, DocumentInput } from "~/api/gen/schemas"
+import { FullPageSpinner } from "~/components/full-page-spinner"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
@@ -17,8 +18,8 @@ import {
   FieldGroup,
 } from "~/components/ui/field"
 import { Spinner } from "~/components/ui/spinner"
+import { useFormatters } from "~/hooks/use-formatters"
 import { apiErrorMessage } from "~/i18n/error-message"
-
 import { useDocumentForm } from "../hooks/use-document-form"
 import {
   type DocumentValues,
@@ -31,14 +32,14 @@ import { MarkdownEditor } from "./MarkdownEditor"
 import { UploadButton } from "./UploadButton"
 
 function TextQuota({ collection }: { collection: CollectionView }) {
-  const { t, i18n } = useTranslation("collections")
+  const { t } = useTranslation("collections")
   const quota = useCollectionsQuota(
     collection.owner_organization_id === null
       ? undefined
       : { organization_id: collection.owner_organization_id }
   )
+  const { number: numbers } = useFormatters()
   if (quota.data === undefined) return null
-  const numbers = new Intl.NumberFormat(i18n.language)
   return (
     <p className="text-sm text-muted-foreground">
       {t("list.quota", {
@@ -52,8 +53,8 @@ function TextQuota({ collection }: { collection: CollectionView }) {
 }
 
 function CharCount({ chars }: { chars: number }) {
-  const { t, i18n } = useTranslation("collections")
-  const numbers = new Intl.NumberFormat(i18n.language)
+  const { t } = useTranslation("collections")
+  const { number: numbers } = useFormatters()
   return (
     <FieldDescription
       className={chars > MAX_DOCUMENT_CHARS ? "text-destructive" : undefined}
@@ -174,7 +175,7 @@ function ExistingDocument({
       </Alert>
     )
   }
-  if (document.data === undefined) return <Spinner />
+  if (document.data === undefined) return <FullPageSpinner />
   return (
     <DocumentForm
       collection={collection}
@@ -205,7 +206,7 @@ export function DocumentEditorPage({
       </Alert>
     )
   }
-  if (collection.data === undefined) return <Spinner />
+  if (collection.data === undefined) return <FullPageSpinner />
   const creating = documentId === "new"
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">

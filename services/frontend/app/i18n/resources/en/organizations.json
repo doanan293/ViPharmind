@@ -58,7 +58,6 @@
     "email": "Email to invite",
     "role": "Role",
     "status": "Status",
-    "invitedBy": "Invited by",
     "expires": "Expires",
     "approve": "Approve",
     "reject": "Reject",

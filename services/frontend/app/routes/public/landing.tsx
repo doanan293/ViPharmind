@@ -1,27 +1,23 @@
 import { LandingPage } from "~/features/landing/components/LandingPage"
 import { landingMeta } from "~/features/landing/lib/meta"
 import { SiteFooter } from "~/features/legal/components/SiteFooter"
-import { FALLBACK_LANGUAGE, isLanguage } from "~/i18n/config"
-import { getInstance, getLocale } from "~/i18n/middleware.server"
+import { publicPageLoader } from "~/features/legal/lib/public-page-loader"
+import { getInstance } from "~/i18n/middleware.server"
 
 import type { Route } from "./+types/landing"
-
-const DEFAULT_SITE_URL = "http://localhost:8080"
 
 /**
  * The landing page's locale, translated title and description, and the public site URL for
  * absolute links in the meta tags.
  */
 export function loader({ context }: Route.LoaderArgs) {
-  const detected = getLocale(context)
-  const locale = isLanguage(detected) ? detected : FALLBACK_LANGUAGE
-  const t = getInstance(context).getFixedT(locale, "landing")
+  const page = publicPageLoader(context)
+  const t = getInstance(context).getFixedT(page.locale, "landing")
 
   return {
-    locale,
+    ...page,
     title: t("meta.title"),
     description: t("meta.description"),
-    siteUrl: process.env.PUBLIC_SITE_URL ?? DEFAULT_SITE_URL,
   }
 }
 

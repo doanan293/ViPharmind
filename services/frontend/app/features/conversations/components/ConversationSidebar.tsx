@@ -38,7 +38,7 @@ import {
   SidebarMenuItem,
   SidebarMenuSkeleton,
 } from "~/components/ui/sidebar"
-
+import { cursorPaging, flattenPages } from "~/lib/paging"
 import { DeleteConversationDialog } from "./DeleteConversationDialog"
 import { RenameConversationDialog } from "./RenameConversationDialog"
 
@@ -121,8 +121,7 @@ export function ConversationSidebar() {
       { limit: CONVERSATION_PAGE_SIZE },
       {
         query: {
-          initialPageParam: undefined,
-          getNextPageParam: (page) => page.next_cursor ?? undefined,
+          ...cursorPaging,
         },
       }
     )
@@ -142,7 +141,7 @@ export function ConversationSidebar() {
     }
   }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage])
 
-  const conversations = data?.pages.flatMap((page) => page.items) ?? []
+  const conversations = flattenPages(data?.pages)
 
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">

@@ -31,10 +31,10 @@ import {
 } from "~/components/ui/item"
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select"
 import { Spinner } from "~/components/ui/spinner"
-import { toast } from "~/components/ui/toast"
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { useFormatters } from "~/hooks/use-formatters"
 import { apiErrorMessage } from "~/i18n/error-message"
 import { applyApiError } from "~/lib/form-errors"
-
 import { atLeast, invitableRoles, type Viewer } from "../lib/roles"
 
 /** Acts on one invitation by id; each action refreshes the list or toasts the error. */
@@ -45,7 +45,7 @@ type InvitationActionsApi = Record<
 
 /** The approve, reject, revoke and resend actions for the organization's invitations. */
 function useInvitationActions(organizationId: string): InvitationActionsApi {
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const approve = useInvitationsApprove()
   const reject = useInvitationsReject()
@@ -56,8 +56,7 @@ function useInvitationActions(organizationId: string): InvitationActionsApi {
       void queryClient.invalidateQueries({
         queryKey: getInvitationsListQueryKey(organizationId),
       }),
-    onError: (error: unknown) =>
-      toast.add({ type: "error", title: apiErrorMessage(error, tErrors) }),
+    onError: (error: unknown) => showError(error),
   }
   return {
     approve: (invitationId) =>
@@ -284,9 +283,9 @@ function InvitationList({
   currentUserId: string
   actions: InvitationActionsApi
 }) {
-  const { t, i18n } = useTranslation("organizations")
+  const { t } = useTranslation("organizations")
   const canDecide = atLeast(viewer, "editor")
-  const format = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" })
+  const { date: format } = useFormatters()
   if (invitations.length === 0) {
     return (
       <Empty className="border">

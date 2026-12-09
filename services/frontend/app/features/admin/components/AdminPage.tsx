@@ -4,7 +4,7 @@ import { useNavigate } from "react-router"
 import { useAdminAuditInfinite } from "~/api/gen/endpoints"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { AuditList } from "~/features/audit/components/AuditList"
-
+import { cursorPaging } from "~/lib/paging"
 import { AdminOverview } from "./AdminOverview"
 import { CollectionsSection } from "./CollectionsSection"
 import { JobsSection } from "./JobsSection"
@@ -25,8 +25,7 @@ function AuditSection() {
     { limit: 50 },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
       },
     }
   )

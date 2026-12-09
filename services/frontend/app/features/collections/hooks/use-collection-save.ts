@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useTranslation } from "react-i18next"
 
 import {
   getCollectionsGetQueryKey,
@@ -7,8 +6,7 @@ import {
   useCollectionsUpdate,
 } from "~/api/gen/endpoints"
 import type { Visibility } from "~/api/gen/schemas"
-import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
+import { useErrorToast } from "~/hooks/use-error-toast"
 
 /** Fields of a collection the owner can change from its page. */
 export type CollectionChanges = { title?: string; visibility?: Visibility }
@@ -19,11 +17,10 @@ export type CollectionChanges = { title?: string; visibility?: Visibility }
  * error; `save` reports it as a toast instead.
  */
 export function useCollectionSave(collectionId: string) {
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const update = useCollectionsUpdate()
-  const fail = (error: unknown) =>
-    toast.add({ type: "error", title: apiErrorMessage(error, tErrors) })
+  const fail = (error: unknown) => showError(error)
   const saveAsync = async (data: CollectionChanges) => {
     const updated = await update.mutateAsync({ collectionId, data })
     queryClient.setQueryData(getCollectionsGetQueryKey(collectionId), updated)

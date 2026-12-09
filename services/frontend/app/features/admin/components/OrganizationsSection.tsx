@@ -12,6 +12,7 @@ import { DataTable, dataTableColumns } from "~/components/data-table"
 import { QueryBoundary } from "~/components/query-boundary"
 import { Button } from "~/components/ui/button"
 import { toast } from "~/components/ui/toast"
+import { cursorPaging } from "~/lib/paging"
 import { loadedPages } from "../lib/pages"
 import {
   AdminHeader,
@@ -85,8 +86,7 @@ export function OrganizationsSection() {
     { limit: 50 },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
       },
     }
   )

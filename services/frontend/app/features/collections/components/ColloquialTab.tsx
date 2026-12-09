@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -14,13 +13,12 @@ import { TagsInput } from "~/components/tags-input"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
-
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { type EditableRow, useEditableRows } from "../hooks/use-editable-rows"
 import { EmptyRows, RowListActions } from "./RowListActions"
 import { SectionPicker } from "./SectionPicker"
 
-interface Row {
-  id: number
+interface Fields {
   key: string
   aliases: string[]
   visualSign: string
@@ -31,12 +29,12 @@ interface Row {
 const TEXT_FIELDS = ["key", "visualSign"] as const
 const LIST_FIELDS = ["aliases", "products"] as const
 
-let nextId = 0
+type Row = EditableRow<Fields>
 
-function toRow(record: ColloquialMappingRecord): Row {
-  nextId += 1
+const BLANK_RECORD: ColloquialMappingRecord = { key: "" }
+
+function toFields(record: ColloquialMappingRecord): Fields {
   return {
-    id: nextId,
     key: record.key,
     aliases: [...(record.aliases ?? [])],
     visualSign: record.visual_sign ?? "",
@@ -130,25 +128,19 @@ function ColloquialEditor({
   editable: boolean
 }) {
   const { t } = useTranslation("collections")
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const save = useCollectionsColloquialPut()
-  const [rows, setRows] = useState(() => records.map(toRow))
+  const { rows, change, remove, add } = useEditableRows(
+    records,
+    toFields,
+    BLANK_RECORD
+  )
   const labels: Labels = {
     key: t("colloquial.key"),
     aliases: t("colloquial.aliases"),
     visualSign: t("colloquial.visualSign"),
     products: t("colloquial.products"),
-  }
-
-  function change(id: number, patch: Partial<Row>) {
-    setRows((current) =>
-      current.map((row) => (row.id === id ? { ...row, ...patch } : row))
-    )
-  }
-
-  function remove(id: number) {
-    setRows((current) => current.filter((other) => other.id !== id))
   }
 
   function saveAll() {
@@ -165,8 +157,7 @@ function ColloquialEditor({
           )
           toast.add({ type: "success", title: t("colloquial.saved") })
         },
-        onError: (error) =>
-          toast.add({ type: "error", title: apiErrorMessage(error, tErrors) }),
+        onError: (error) => showError(error),
       }
     )
   }
@@ -177,14 +168,14 @@ function ColloquialEditor({
       <ul className="flex flex-col gap-3">
         {rows.map((row) => (
           <ColloquialRow
-            key={row.id}
+            key={row.rowId}
             row={row}
             choices={choices}
             labels={labels}
             editable={editable}
             handlers={{
-              onChange: (patch) => change(row.id, patch),
-              onRemove: () => remove(row.id),
+              onChange: (patch) => change(row.rowId, patch),
+              onRemove: () => remove(row.rowId),
             }}
           />
         ))}
@@ -194,7 +185,7 @@ function ColloquialEditor({
           addLabel={t("colloquial.add")}
           saveLabel={t("colloquial.save")}
           saving={save.isPending}
-          onAdd={() => setRows((current) => [...current, toRow({ key: "" })])}
+          onAdd={add}
           onSave={saveAll}
         />
       ) : null}

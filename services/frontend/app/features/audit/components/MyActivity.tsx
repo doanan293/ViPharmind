@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { useAuditMineInfinite } from "~/api/gen/endpoints"
-
+import { cursorPaging } from "~/lib/paging"
 import { AuditList } from "./AuditList"
 
 const PAGE_SIZE = 50
@@ -13,8 +13,7 @@ export function MyActivity() {
     { limit: PAGE_SIZE },
     {
       query: {
-        initialPageParam: undefined,
-        getNextPageParam: (page) => page.next_cursor ?? undefined,
+        ...cursorPaging,
       },
     }
   )

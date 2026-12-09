@@ -9,10 +9,10 @@ import {
   useUsersCurrentUser,
 } from "~/api/gen/endpoints"
 import { isApiError } from "~/api/problem"
+import { FullPageSpinner } from "~/components/full-page-spinner"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
-import { Spinner } from "~/components/ui/spinner"
 import { apiErrorMessage } from "~/i18n/error-message"
 
 const SKIP_AUTH = { meta: { skipAuthRedirect: true }, retry: false } as const
@@ -151,7 +151,7 @@ export function InvitationLanding({
   const [declined, setDeclined] = useState(false)
 
   if (preview.status === "pending" || user.status === "pending") {
-    return <Spinner />
+    return <FullPageSpinner />
   }
   if (preview.data === undefined) {
     return (

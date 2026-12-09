@@ -29,9 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
-import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
-
+import { useErrorToast } from "~/hooks/use-error-toast"
 import { atLeast, type Viewer } from "../lib/roles"
 
 type Removing = { userId: string; name: string }
@@ -178,7 +176,7 @@ export function MembersTab({
   currentUserId: string
 }) {
   const { t } = useTranslation("organizations")
-  const { t: tErrors } = useTranslation("errors")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const members = useOrganizationsMembersList(organizationId)
   const setRole = useOrganizationsMembersSetRole()
@@ -189,8 +187,7 @@ export function MembersTab({
     queryClient.invalidateQueries({
       queryKey: getOrganizationsMembersListQueryKey(organizationId),
     })
-  const fail = (error: unknown) =>
-    toast.add({ type: "error", title: apiErrorMessage(error, tErrors) })
+  const fail = (error: unknown) => showError(error)
 
   return (
     <QueryBoundary query={members}>

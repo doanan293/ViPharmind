@@ -58,7 +58,6 @@
     "email": "Email người được mời",
     "role": "Vai trò",
     "status": "Trạng thái",
-    "invitedBy": "Người mời",
     "expires": "Hết hạn",
     "approve": "Duyệt",
     "reject": "Từ chối",

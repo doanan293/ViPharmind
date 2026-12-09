@@ -18,8 +18,8 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table"
-import { toast } from "~/components/ui/toast"
-import { apiErrorMessage } from "~/i18n/error-message"
+import { useErrorToast } from "~/hooks/use-error-toast"
+import { useFormatters } from "~/hooks/use-formatters"
 
 /**
  * The collection's documents as a table with size and last change. Editors
@@ -32,13 +32,12 @@ export function DocumentsTab({
   collectionId: string
   editable: boolean
 }) {
-  const { t, i18n } = useTranslation("collections")
-  const { t: tErrors } = useTranslation("errors")
+  const { t } = useTranslation("collections")
+  const showError = useErrorToast()
   const queryClient = useQueryClient()
   const documents = useDocumentsList(collectionId)
   const remove = useDocumentsDelete()
-  const numbers = new Intl.NumberFormat(i18n.language)
-  const dates = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" })
+  const { number: numbers, date: dates } = useFormatters()
 
   return (
     <QueryBoundary query={documents}>
@@ -114,11 +113,7 @@ export function DocumentsTab({
                                       queryKey:
                                         getDocumentsListQueryKey(collectionId),
                                     }),
-                                  onError: (error) =>
-                                    toast.add({
-                                      type: "error",
-                                      title: apiErrorMessage(error, tErrors),
-                                    }),
+                                  onError: (error) => showError(error),
                                 }
                               )
                             }

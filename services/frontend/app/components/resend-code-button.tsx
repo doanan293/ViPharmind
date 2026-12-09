@@ -1,15 +1,11 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { isApiError } from "~/api/problem"
+import { retryAfterOf } from "~/api/problem"
 import { Button } from "~/components/ui/button"
 import { FieldError } from "~/components/ui/field"
 import { useCountdown } from "~/hooks/use-countdown"
 import { apiErrorMessage } from "~/i18n/error-message"
-
-function isRateLimited(error: unknown): boolean {
-  return isApiError(error) && error.retryAfter !== undefined
-}
 
 /** The backend's minimum gap between two codes to the same address. */
 const RESEND_COOLDOWN_SECONDS = 60
@@ -31,7 +27,7 @@ export function ResendCodeButton({
   const { secondsLeft, start } = useCountdown()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(() =>
-    sendError === null || isRateLimited(sendError)
+    sendError === null || retryAfterOf(sendError) !== undefined
       ? null
       : apiErrorMessage(sendError, tErrors)
   )
@@ -39,9 +35,12 @@ export function ResendCodeButton({
   useEffect(() => {
     if (sendError === null) {
       start(RESEND_COOLDOWN_SECONDS)
-    } else if (isApiError(sendError) && sendError.retryAfter !== undefined) {
+    } else {
       // An earlier code is still on its way; wait as long as the server asks.
-      start(sendError.retryAfter)
+      const wait = retryAfterOf(sendError)
+      if (wait !== undefined) {
+        start(wait)
+      }
     }
   }, [sendError, start])
 
@@ -52,8 +51,9 @@ export function ResendCodeButton({
       await onResend()
       start(RESEND_COOLDOWN_SECONDS)
     } catch (caught) {
-      if (isApiError(caught) && caught.retryAfter !== undefined) {
-        start(caught.retryAfter)
+      const wait = retryAfterOf(caught)
+      if (wait !== undefined) {
+        start(wait)
       }
       setError(apiErrorMessage(caught, tErrors))
     } finally {

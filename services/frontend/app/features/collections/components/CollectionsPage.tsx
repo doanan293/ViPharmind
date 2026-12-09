@@ -21,7 +21,7 @@ import {
   ItemTitle,
 } from "~/components/ui/item"
 import { Progress } from "~/components/ui/progress"
-
+import { useFormatters } from "~/hooks/use-formatters"
 import { COLLECTION_TITLE_MAX_LENGTH } from "../lib/limits"
 
 /** A full progress bar, in percent. */
@@ -66,10 +66,10 @@ function CollectionList({
 }
 
 function QuotaBar() {
-  const { t, i18n } = useTranslation("collections")
+  const { t } = useTranslation("collections")
   const quota = useCollectionsQuota()
+  const { number: numbers } = useFormatters()
   if (quota.data === undefined) return null
-  const numbers = new Intl.NumberFormat(i18n.language)
   const { text_used, text_limit, collections_used, collections_limit } =
     quota.data
   return (

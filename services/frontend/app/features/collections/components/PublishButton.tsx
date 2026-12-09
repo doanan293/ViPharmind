@@ -12,7 +12,7 @@ import type { JobView } from "~/api/gen/schemas"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
-import { toast } from "~/components/ui/toast"
+import { useErrorToast } from "~/hooks/use-error-toast"
 import { apiErrorMessage } from "~/i18n/error-message"
 
 const POLL_MS = 2000
@@ -50,6 +50,7 @@ function JobProgress({ job }: { job: JobView }) {
 /** Starts a publish job and follows it until the new release is live. */
 export function PublishButton({ collectionId }: { collectionId: string }) {
   const { t } = useTranslation("collections")
+  const showError = useErrorToast()
   const { t: tErrors } = useTranslation("errors")
   const queryClient = useQueryClient()
   const publish = useCollectionsPublish()
@@ -86,11 +87,7 @@ export function PublishButton({ collectionId }: { collectionId: string }) {
             { collectionId },
             {
               onSuccess: (started) => setJobId(started.id),
-              onError: (error) =>
-                toast.add({
-                  type: "error",
-                  title: apiErrorMessage(error, tErrors),
-                }),
+              onError: (error) => showError(error),
             }
           )
         }

@@ -29,6 +29,12 @@ import { useTranslation } from "react-i18next"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_DAYS = 7
+
+// Edit to upstream: reads back the cookie the provider writes, so a page can pass the
+// remembered state to `defaultOpen` and the sidebar keeps its state across reloads.
+function readSidebarOpen(): boolean {
+  return Cookies.get(SIDEBAR_COOKIE_NAME) !== "false"
+}
 const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
@@ -704,6 +710,7 @@ function SidebarMenuSubButton({
 }
 
 export {
+  readSidebarOpen,
   Sidebar,
   SidebarContent,
   SidebarFooter,

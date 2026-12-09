@@ -12,6 +12,7 @@ import {
 } from "react-router"
 import { PreventFlashOnWrongTheme, ThemeProvider } from "remix-themes"
 
+import { HttpStatus } from "~/api/http-status"
 import { getQueryClient } from "~/api/query-client"
 import { Document } from "~/components/document"
 import { Toaster } from "~/components/ui/toast"
@@ -25,8 +26,6 @@ import { readMirroredTheme, THEME_BOOT_SCRIPT } from "~/lib/theme-cookie"
 
 import type { Route } from "./+types/root"
 import stylesheet from "./app.css?url"
-
-const HTTP_NOT_FOUND = 404
 
 /** The global stylesheet and the favicon, linked from every page. */
 export const links: Route.LinksFunction = () => [
@@ -117,7 +116,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const { t } = useTranslation("common")
   const notFound =
-    isRouteErrorResponse(error) && error.status === HTTP_NOT_FOUND
+    isRouteErrorResponse(error) && error.status === HttpStatus.NOT_FOUND
 
   return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-2 p-6">

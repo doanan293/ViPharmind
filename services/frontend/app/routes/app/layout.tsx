@@ -2,7 +2,11 @@ import type * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Outlet } from "react-router"
 
-import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar"
+import {
+  readSidebarOpen,
+  SidebarInset,
+  SidebarProvider,
+} from "~/components/ui/sidebar"
 import { Spinner } from "~/components/ui/spinner"
 import { requireUser, userContext } from "~/features/auth/lib/require-user"
 import { AppSidebar } from "~/features/shell/components/AppSidebar"
@@ -21,7 +25,7 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
 ]
 
 /**
- * Loads the signed-in user for the sidebar, redirecting to the login page (with `?next=`)
+ * Loads the signed-in user and the remembered sidebar state, redirecting to the login page (with `?next=`)
  * when the session has expired.
  */
 export async function clientLoader({
@@ -30,7 +34,11 @@ export async function clientLoader({
 }: Route.ClientLoaderArgs) {
   // The middleware already resolved the user for this navigation; on the hydration load
   // it may not have run, so fall back to the guard.
-  return { user: context.get(userContext) ?? (await requireUser(request)) }
+  return {
+    user: context.get(userContext) ?? (await requireUser(request)),
+    // The state the user left the sidebar in, restored after a reload.
+    sidebarOpen: readSidebarOpen(),
+  }
 }
 
 // Also run on hydration, so the first document load of /chat is guarded.
@@ -56,7 +64,7 @@ const SHELL_STYLE: React.CSSProperties & { "--header-height": string } = {
 /** The app shell around every private page: sidebar, header and the page below them. */
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
   return (
-    <SidebarProvider style={SHELL_STYLE}>
+    <SidebarProvider defaultOpen={loaderData.sidebarOpen} style={SHELL_STYLE}>
       <AppSidebar user={loaderData.user} />
       <SidebarInset>
         <SiteHeader />

@@ -12,9 +12,9 @@ import {
 } from "~/api/gen/endpoints"
 import type { DocumentInput } from "~/api/gen/schemas"
 import { toast } from "~/components/ui/toast"
+import { useFormatters } from "~/hooks/use-formatters"
 import { apiErrorMessage } from "~/i18n/error-message"
 import { applyApiError } from "~/lib/form-errors"
-
 import {
   DOCUMENT_FIELDS,
   type DocumentValues,
@@ -41,13 +41,13 @@ export function useDocumentForm({
   documentId,
   initial,
 }: DocumentFormOptions) {
-  const { t, i18n } = useTranslation("collections")
+  const { t } = useTranslation("collections")
   const { t: tErrors } = useTranslation("errors")
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const create = useDocumentsCreate()
   const update = useDocumentsUpdate()
-  const numbers = new Intl.NumberFormat(i18n.language)
+  const { number: numbers } = useFormatters()
   const schema = documentSchema({
     titleRequired: t("editor.titleRequired"),
     invalidUrl: t("editor.invalidUrl"),

@@ -9,6 +9,7 @@ import {
   useCollectionsGet,
 } from "~/api/gen/endpoints"
 import { type CollectionView, Visibility } from "~/api/gen/schemas"
+import { FullPageSpinner } from "~/components/full-page-spinner"
 import { NameForm } from "~/components/name-form"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import {
@@ -23,10 +24,8 @@ import {
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select"
-import { Spinner } from "~/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { apiErrorMessage } from "~/i18n/error-message"
-
 import { useCollectionSave } from "../hooks/use-collection-save"
 import { COLLECTION_TITLE_MAX_LENGTH } from "../lib/limits"
 import { ColloquialTab } from "./ColloquialTab"
@@ -293,7 +292,7 @@ export function CollectionPage({
     )
   }
   if (query.data === undefined) {
-    return <Spinner />
+    return <FullPageSpinner />
   }
   const collection = query.data
   // The system corpus is built by pharma-lab, never authored here.
