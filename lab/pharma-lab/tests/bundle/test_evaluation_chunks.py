@@ -1,12 +1,11 @@
 from pathlib import Path
 
-from pharma_agent.infra.corpus.bundle_files import read_bundle
-
 from pharma_lab.bundle.evaluation_chunks import (
     evaluation_chunk_rows,
     write_evaluation_chunks,
 )
 from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.files import read_bundle
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
 FIELDS_READ_BY_THE_BUILDERS = (

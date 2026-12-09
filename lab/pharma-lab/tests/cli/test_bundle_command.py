@@ -98,9 +98,8 @@ def test_bundle_embed_command_uses_the_selected_backend(
     )
 
     assert result.exit_code == 0, result.output
-    from pharma_agent.infra.corpus.bundle_files import read_bundle
-
     from pharma_lab.bundle.embed import collect_embedding_inputs
+    from pharma_lab.bundle.files import read_bundle
 
     expected = len(collect_embedding_inputs(read_bundle(tmp_path / "bundle")))
     details = json.loads(result.output)["details"]

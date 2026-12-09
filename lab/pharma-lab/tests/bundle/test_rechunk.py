@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import pytest
-from pharma_agent.domain.corpus.bundle import BundleChunking, BundleCollection
-from pharma_agent.infra.corpus.bundle_files import read_bundle
 
 from pharma_lab.bundle.chunks import iter_document_chunks
+from pharma_lab.bundle.contract import BundleChunking, BundleCollection
 from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.bundle.rechunk import RechunkRequest, rechunk_bundle
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"

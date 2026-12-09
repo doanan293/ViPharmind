@@ -8,10 +8,9 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
-from pharma_agent.domain.corpus.bundle import KnowledgeBundle
-from pharma_agent.infra.corpus.bundle_files import read_bundle
-
 from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
+from pharma_lab.bundle.contract import KnowledgeBundle
+from pharma_lab.bundle.files import read_bundle
 
 
 def normalize_space(text: str) -> str:

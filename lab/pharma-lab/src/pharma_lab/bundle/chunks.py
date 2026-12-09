@@ -4,13 +4,17 @@ from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from pharma_agent.domain.corpus.bundle import (
+from pharma_lab.bundle.chunker import (
+    ChunkDraft,
+    chunk_document,
+    collection_id_for,
+    document_id_for,
+)
+from pharma_lab.bundle.contract import (
     DocumentRecord,
     KnowledgeBundle,
     SectionRecord,
 )
-from pharma_agent.domain.corpus.chunking import ChunkDraft, chunk_document
-from pharma_agent.domain.corpus.models import collection_id_for, document_id_for
 
 
 @dataclass(frozen=True)

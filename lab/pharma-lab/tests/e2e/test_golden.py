@@ -4,12 +4,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pharma_agent.infra.corpus.bundle_files import read_bundle
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
 from pharma_lab.bundle.corpus_text import CorpusText, chunk_texts, load_corpus_text
 from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.cli.app import app
 from pharma_lab.e2e.conversational import PHENOMENA
 from pharma_lab.e2e.golden import (

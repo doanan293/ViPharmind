@@ -10,7 +10,6 @@ from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.domain.llm.port import LlmError
 from pharma_agent.domain.retrieval.evidence import Evidence
 from pharma_agent.domain.retrieval.models import Hit
-from pharma_agent.infra.corpus.bundle_files import read_bundle
 from pydantic import BaseModel
 from tests.e2e.factories import ScriptedLlm
 
@@ -18,6 +17,7 @@ from pharma_lab.artifacts.bundle import load_bundle
 from pharma_lab.artifacts.manifest import sha256_file
 from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
 from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.e2e.decision_calibration import (
     ATTACK_KINDS,
     NON_ATTACK_KINDS,

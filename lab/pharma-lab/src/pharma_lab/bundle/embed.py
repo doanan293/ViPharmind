@@ -6,17 +6,16 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from pharma_agent.domain.corpus.bundle import (
+from pharma_lab.bundle.chunks import iter_document_chunks
+from pharma_lab.bundle.contract import (
     BundleManifest,
     KnowledgeBundle,
     model_slug,
 )
-from pharma_agent.infra.corpus.bundle_files import (
+from pharma_lab.bundle.files import (
     read_bundle,
     write_bundle_embeddings,
 )
-
-from pharma_lab.bundle.chunks import iter_document_chunks
 from pharma_lab.cache.paths import text_embedding_cache_path
 from pharma_lab.cache.text_embeddings import (
     EmbeddingInput,

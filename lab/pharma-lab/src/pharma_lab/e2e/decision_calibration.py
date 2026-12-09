@@ -19,17 +19,17 @@ from pathlib import Path
 from typing import Any
 
 from pharma_agent.domain.agent.decisions import judge_state
-from pharma_agent.domain.corpus.bundle import DocumentRecord, KnowledgeBundle
-from pharma_agent.domain.corpus.chunking import ChunkDraft
 from pharma_agent.domain.llm.models import LlmRole, system, user
 from pharma_agent.domain.llm.port import LlmError, LlmPort
 from pharma_agent.domain.retrieval.evidence import Evidence
 from pharma_agent.domain.retrieval.models import Hit
-from pharma_agent.infra.corpus.bundle_files import read_bundle
 from pydantic import BaseModel
 
 from pharma_lab.artifacts.manifest import iter_jsonl_objects
+from pharma_lab.bundle.chunker import ChunkDraft
 from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
+from pharma_lab.bundle.contract import DocumentRecord, KnowledgeBundle
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.e2e.calibration_templates import (
     ATTACK_KINDS,
     NON_ATTACK_KINDS,

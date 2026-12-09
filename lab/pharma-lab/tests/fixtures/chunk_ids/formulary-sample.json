@@ -1,0 +1,682 @@
+{
+ "drug:abacavir": [
+  {
+   "chunk_version_id": "af9f9ab6-576e-519b-8805-86a17f06e9d8",
+   "embedding_text_sha256": "250c15f656714595ec164fdcc3e3af606759fa3f2976b7db5edf13cc2a086ea4"
+  },
+  {
+   "chunk_version_id": "7cea320e-dbf5-54e1-b07f-856638eccf71",
+   "embedding_text_sha256": "24de8be7bdbe4324f2d4b51c6ca440a160e2bbf53516fd8de3949616c454436b"
+  },
+  {
+   "chunk_version_id": "b2e7bfe1-d36b-5a56-93ff-322ba073d979",
+   "embedding_text_sha256": "b631b41be1eabacd667eca120c45e71f33bf56ff6abc8d34ec42410b218886cf"
+  },
+  {
+   "chunk_version_id": "89f00cbd-2dc1-5d12-960b-48d24f905c9a",
+   "embedding_text_sha256": "169b09b4d86b4becaa2c3ba04df73a54a9ced1355d8255d5b420e0f0b2956884"
+  },
+  {
+   "chunk_version_id": "eb06cf5b-581d-56f7-beb6-cd59a7041e0b",
+   "embedding_text_sha256": "55ce02d7c3215a53442078d9e39e07c4a9f53d2a8cb1247854cee0b52508b7d6"
+  }
+ ],
+ "drug:acarbose": [
+  {
+   "chunk_version_id": "bd301559-934d-54a3-9694-6158151f1416",
+   "embedding_text_sha256": "7953e6e649c9faf7a98b286b4517f3d774b5ed92ba8d002473eb143f68a85e9d"
+  },
+  {
+   "chunk_version_id": "3b9e26a7-46b7-57ee-a8aa-2e350ae91681",
+   "embedding_text_sha256": "abd2db720e77c8072046b06eb7d34594df7350a8a9eec3b11a19c7b4fe1e6ec7"
+  },
+  {
+   "chunk_version_id": "3e999f09-87f5-570a-ab07-f00be03f9ae7",
+   "embedding_text_sha256": "90f0881fecbc384ca4d98033c6c8d1095745fbb418cf66c08ffcac76c56b6d74"
+  }
+ ],
+ "drug:acebutolol": [
+  {
+   "chunk_version_id": "0ed2ac04-3c8a-5fb2-ade8-42888c6b249d",
+   "embedding_text_sha256": "18c72624ddeefe296b487eefc6e4c7012f42732e72836d8fc73774fc38fb1d73"
+  },
+  {
+   "chunk_version_id": "d7225145-e5b8-5c2d-bc8a-0121f6033f93",
+   "embedding_text_sha256": "f98709a4caa48eaad8c4a6827b4a0de53c66bcfa51c356a8184915ecbabceabf"
+  },
+  {
+   "chunk_version_id": "f750269a-af8f-509a-a45f-796306c91fca",
+   "embedding_text_sha256": "7795e0e525385e25cb7beb53924c9ba65bca8497ef881150158d3a119a9ade16"
+  },
+  {
+   "chunk_version_id": "4434d88a-f19c-5780-ba01-38dd09ae5da2",
+   "embedding_text_sha256": "4ff2cdeeab121b279bebdc5af44e09352daf130068b523a5eb7e494a86778fb9"
+  },
+  {
+   "chunk_version_id": "3d6c49f4-e8f5-5321-8415-8e6a4271548c",
+   "embedding_text_sha256": "da57d22ae5e4c1919616561d025da788d05493ca6eccfa65be395cb721d50544"
+  },
+  {
+   "chunk_version_id": "71e44ae2-e6d3-5d17-ba48-9e344e409229",
+   "embedding_text_sha256": "5e8c7afab6eb24cfc8d60327c059605ba63571ca5bd44892857c4c48649a9658"
+  }
+ ],
+ "drug:acenocoumarol": [
+  {
+   "chunk_version_id": "cb8c16c1-d56d-54a9-8430-74c2d22ec8d7",
+   "embedding_text_sha256": "6dcded69e2a0444563ce1da53d33a731db70601960a7afdedcb803a2c332dc89"
+  },
+  {
+   "chunk_version_id": "27000ea7-0e27-53f0-9e49-0f65facc021d",
+   "embedding_text_sha256": "6b9aec9b3a40346780220863172ae6db0bafec25a99060cb13f35fdb3b2b3c90"
+  },
+  {
+   "chunk_version_id": "c8d4382c-a576-5e0c-8782-da29f1943ba9",
+   "embedding_text_sha256": "b347827bbdfd8a95adcc82f6a62414e70c4788b0955d10f12e2cbc5041f8c8ad"
+  },
+  {
+   "chunk_version_id": "97557a1c-e050-59aa-b4d1-29ac22e57cf4",
+   "embedding_text_sha256": "57a2911f9c90313f808f8d4d39b5f2363bcd2eabfc99935b0dcb16f96aabbecd"
+  },
+  {
+   "chunk_version_id": "b1605735-b29d-5d44-ae22-c69d6a5bcff0",
+   "embedding_text_sha256": "7e30b63791e0fcf6fec453acc734f6cf2ecb27011b6c256d1b8e8215c47b4be0"
+  }
+ ],
+ "drug:acetazolamid": [
+  {
+   "chunk_version_id": "3cfe492c-6224-5ffa-853a-31ef66b56fa6",
+   "embedding_text_sha256": "fa6658f7ad09d39bc58b163033972cab647e253c3109db45a3db7d03255e95ec"
+  },
+  {
+   "chunk_version_id": "d9bede51-5bb9-5f10-ad8c-8cb8ab7daeae",
+   "embedding_text_sha256": "28fa9ce529dd313ae03abad3ea3e1750a9e1619c9e42c9a5e7af5b6350a37aca"
+  },
+  {
+   "chunk_version_id": "f596f4dd-6678-5a85-86ae-22b4e0822393",
+   "embedding_text_sha256": "5eecaa3f770f327f889cb5bcaef0f041fcc640687cea39b61dbcc36fd5440787"
+  },
+  {
+   "chunk_version_id": "a88658e0-77b5-5799-b2ea-5229dde51469",
+   "embedding_text_sha256": "0f7d1737afe347431bd5b92ac9459b2f5e2cff83c5b84a3af7b11fb8697802e6"
+  }
+ ],
+ "drug:acetylcystein": [
+  {
+   "chunk_version_id": "87934172-779d-54fb-8d75-f073f64e9c69",
+   "embedding_text_sha256": "95f57f9fd5a00bcfcebd1ec8aaed8a595ec82a1ffd3109d5368561e8cd7fc36d"
+  },
+  {
+   "chunk_version_id": "8fb03b3d-d2cc-5a54-8156-9068852b1473",
+   "embedding_text_sha256": "65dcaa16660376c49adf2bbce17a8e468e27522e3d3d1a678a6194589968ae45"
+  },
+  {
+   "chunk_version_id": "fe2b1a0f-da4f-5285-b770-1c5ab35f8dfe",
+   "embedding_text_sha256": "c9e7587d19208ce674290061d3d3a03fdbc26b543883890816ce3c36df5eb993"
+  },
+  {
+   "chunk_version_id": "2b7ddc36-bb9c-50e5-97da-ee64b7acbfb6",
+   "embedding_text_sha256": "66d2b6fff6e46da222151060791b4121219af94847213ab192975760443db3f6"
+  },
+  {
+   "chunk_version_id": "4b65d5a8-e7fd-5240-bc22-cb741b1b7d97",
+   "embedding_text_sha256": "df2f0b0612d0a36ef220610a895e236dd7ad4d2ae8f0f3557576cbe81148aa04"
+  }
+ ],
+ "drug:aciclovir": [
+  {
+   "chunk_version_id": "cecb22df-97f4-5e59-9ef7-3d2c5605b84b",
+   "embedding_text_sha256": "bfba43f1fae370a18a2dfa2dfbe786c73c67c47c4d7c81070048ee919ae5f717"
+  },
+  {
+   "chunk_version_id": "321f72bf-a356-58d8-9574-30b6527364c0",
+   "embedding_text_sha256": "1046aea99cfde1e705dafdd0936b4da58f11048fe881a712018b627747bcca9b"
+  },
+  {
+   "chunk_version_id": "68eda0f4-e259-5ebd-8a09-909525c3e863",
+   "embedding_text_sha256": "7a578ffbe2de4113282c03c32404a9904fd9f8547aab8425c715e2867bf42f6e"
+  },
+  {
+   "chunk_version_id": "a4e7de46-5e55-512a-89b0-da596280a380",
+   "embedding_text_sha256": "ef946d33db848b3b7a02a9d6b36f47b9e0fb224fc0638efaa1004ea8b9826bcf"
+  },
+  {
+   "chunk_version_id": "7724dabf-a3ee-5813-9fa5-5c7c236ca757",
+   "embedding_text_sha256": "2037ea9746702dd9773e15866e9e715b73cc74b10130c918ab055720a576fe6a"
+  },
+  {
+   "chunk_version_id": "db94c4b3-42d6-59a9-80cb-0d348f5653ef",
+   "embedding_text_sha256": "78b66018873fa8485409e06899fb2aad5e442d4620b35d29c51394b90a26e795"
+  }
+ ],
+ "drug:acid-acetylsalicylic": [
+  {
+   "chunk_version_id": "34ea2a0f-c4fb-59f5-b86e-d0d4fbb78ffe",
+   "embedding_text_sha256": "ecb80d679917b6ed385dacbd96ba3ef0fd94683c55d914ba3ff020af53fb5814"
+  },
+  {
+   "chunk_version_id": "c1dcad4c-9698-59c8-a8fe-9ad5daf1ad63",
+   "embedding_text_sha256": "40f9dbc26371393bf3ea1ffc8530b165c343035268e7b735b8c3514a548a3865"
+  },
+  {
+   "chunk_version_id": "5bab831f-d9bd-59af-9414-7ca47e8acd6d",
+   "embedding_text_sha256": "ff4b2c1f29b347dca4b83a5d0f13921d38b4373b3a71ff14422c68d19193a708"
+  },
+  {
+   "chunk_version_id": "c757ee82-1cfa-5377-bcf1-cdbd3dbe849e",
+   "embedding_text_sha256": "48cf9439b15b5f2e706ae2a303a0f8acc72a5a68fa0d199c20cccac6c3834c94"
+  },
+  {
+   "chunk_version_id": "598225bb-9b0f-58a6-935c-ba563b37ee41",
+   "embedding_text_sha256": "a0e2cfa0ffdc2384e4aa2d4fd1c4801fc0e14e4476268e279111f8836e180368"
+  }
+ ],
+ "drug:acid-aminocaproic": [
+  {
+   "chunk_version_id": "61112c95-bb89-5411-bf3c-8e58d7d11494",
+   "embedding_text_sha256": "5c33dfdc2a486183ff5f0ccc5d54b7136b794f0c0b902522af3340fd6b587740"
+  },
+  {
+   "chunk_version_id": "a549b599-00fe-56f9-859b-5eec2932a9ba",
+   "embedding_text_sha256": "331d765598cc6b54cf69f672ed84b7414a153d4d28c1e6b72b4e0d6a5f44523b"
+  },
+  {
+   "chunk_version_id": "f3267c10-1803-57ff-b9fa-e41b47517892",
+   "embedding_text_sha256": "5fab3638c2b5e56f9c6eb9c2c75dd99cc06ebc368b0354d0525c618488a14ccc"
+  }
+ ],
+ "drug:acid-ascorbic": [
+  {
+   "chunk_version_id": "4033576d-a928-56c2-8d93-31254fe2d74e",
+   "embedding_text_sha256": "8f5f21cbcf6f628d34f3b23deb47eb4b855da872a0de13992c1e32f02e097189"
+  },
+  {
+   "chunk_version_id": "94f51fb9-f8f2-508b-9f67-df0cee34c1be",
+   "embedding_text_sha256": "b7c200e639c1107bf48784893f04b2932adfa94094c53adc16943c2652c2e50b"
+  },
+  {
+   "chunk_version_id": "bf11f270-38d0-541d-be87-8cde3f452d29",
+   "embedding_text_sha256": "f4e3c89a68fbd1941c624c83fbbcd07c5d8b65292a547e7ee9b7053464c26b35"
+  },
+  {
+   "chunk_version_id": "ce906009-7b81-55ad-ae32-df384ef73a6c",
+   "embedding_text_sha256": "e890ab65a454259d977e50b0e98e9857fae2d21623e73b7a8ea1717788a76068"
+  },
+  {
+   "chunk_version_id": "a4240ba2-41a1-5649-9f45-a463df1dffe5",
+   "embedding_text_sha256": "5a7de24a5adf85da6a1f8ba99c2a61fea39f19a19d14a65465d35231288a2d85"
+  }
+ ],
+ "drug:acid-boric": [
+  {
+   "chunk_version_id": "5ddc58b7-9b93-5184-bfca-465a55ec455a",
+   "embedding_text_sha256": "35b3cc91f32b83da5fcc2c2eb96d99f52bc535a371d0b11a5311ac0649283384"
+  },
+  {
+   "chunk_version_id": "3cbcb5b5-150e-5950-a984-1ec13abcd1a9",
+   "embedding_text_sha256": "346a23b66e381dd1ea1485f1a734ae4c3fbfddc0c0999a65ba62862bba6878a0"
+  }
+ ],
+ "drug:acid-chenodeoxycholic": [
+  {
+   "chunk_version_id": "364822c1-08e1-5d0f-b37f-0a5015991b56",
+   "embedding_text_sha256": "d0876397712cbe8e59129b2fcb357d5cbe580fc7f1feea24ac0e57cb633da07f"
+  },
+  {
+   "chunk_version_id": "83da7e41-8b25-5a54-8924-7c3997779e72",
+   "embedding_text_sha256": "e742c3dd16a888502c02650b191e13929f8ff66e8208c630cf7d961e2b9dfcab"
+  }
+ ],
+ "drug:acid-ethacrynic": [
+  {
+   "chunk_version_id": "64ac817e-0296-5483-b3a0-26c8bd26f614",
+   "embedding_text_sha256": "4f1d427721356fcae5dd7c7222af1299b9042be9b45e73205b7e629865b9c6e9"
+  },
+  {
+   "chunk_version_id": "e8b0a3ab-d1b3-531c-9538-acfb2f7062c0",
+   "embedding_text_sha256": "a461922c557a1371339eb68630cbfe863feb5e6b46515250a3e82ac440376122"
+  },
+  {
+   "chunk_version_id": "02e49678-8bc8-5bd4-a13e-e4763f275eff",
+   "embedding_text_sha256": "159f1aee2fe609d36d2b56716d2d51c43617736927ddb290bbe33305d67933f6"
+  },
+  {
+   "chunk_version_id": "458764cd-78e7-562f-b664-145691ac6e14",
+   "embedding_text_sha256": "13f52d30eede6dbb4c59975b3ce2f633ab52cbcbcd1e303391f57d9226946f88"
+  }
+ ],
+ "drug:acid-folic": [
+  {
+   "chunk_version_id": "664b12f3-49a7-554d-8eb4-fa8f3cfc7bba",
+   "embedding_text_sha256": "314d11422a6f10f446f9aacd35982bc421cfb957df7eaebb58ccf335d59ec9b4"
+  },
+  {
+   "chunk_version_id": "884824ab-4119-53af-b158-89da27dfc4bf",
+   "embedding_text_sha256": "e61c6550f9bd9ccfc17bdf6b9118adeef50cc6f2aaeec6660b2d9f6785296ce5"
+  },
+  {
+   "chunk_version_id": "7aaec083-921c-5777-adc3-671366f3d58c",
+   "embedding_text_sha256": "5b1cc60925d203b85d288405e907ab63abf8674c2888b696e5c9da6ce8699886"
+  },
+  {
+   "chunk_version_id": "62c75732-6e52-5eb1-a505-0b91c6ad98b0",
+   "embedding_text_sha256": "b694bc85c70b3d13d12f73b128508f935cb91bc0bd0c017c39904302348501a0"
+  }
+ ],
+ "drug:acid-fusidic": [
+  {
+   "chunk_version_id": "87a86d62-b14f-5390-a6c4-285d95dad255",
+   "embedding_text_sha256": "bf2b1d3486143d394e087149a87f9525775f03e45d369e0876bc7f478ff3286e"
+  },
+  {
+   "chunk_version_id": "9b8ad589-cafe-50cc-80d8-fac5c927d40e",
+   "embedding_text_sha256": "401ab23777393f17c41bb5767ecde96e7da3ce443796f8c945874bb69feae430"
+  },
+  {
+   "chunk_version_id": "e2e9e7c5-d8f5-57a7-96d9-2119a8f8a707",
+   "embedding_text_sha256": "fa398cfb0ff8386eb1cd6f582caffb9b63a2be19afa1a50ff51e90cc4cc7f2fd"
+  }
+ ],
+ "drug:acid-iopanoic": [
+  {
+   "chunk_version_id": "c7ac075b-f2ab-541d-8a42-38de62c774a3",
+   "embedding_text_sha256": "dd2f8f8c010b50108f6b8051c8440ecc4f677cf724f92857b8246a283163d22e"
+  },
+  {
+   "chunk_version_id": "2b61a9c4-4d30-5ad7-a276-348df2552045",
+   "embedding_text_sha256": "65821849084b576e3a1d01439efbb87a2a0d812909b75a6da93cabf69e9e23b0"
+  }
+ ],
+ "drug:acid-ioxaglic": [
+  {
+   "chunk_version_id": "03e1db66-d43e-5f89-915d-88e92ed1c79a",
+   "embedding_text_sha256": "2a3526a0000f702a6625382bf9a4195611ea76a8ca205423c0eac477ac05942e"
+  },
+  {
+   "chunk_version_id": "ffe1ee4e-86f6-567f-9ace-08be1859f488",
+   "embedding_text_sha256": "cafb1c3b04971d5d3b651d031bc8b0e76d2d5db6c696f8bcc6816269336f4502"
+  },
+  {
+   "chunk_version_id": "f390ceae-709e-5da8-b260-d57688380775",
+   "embedding_text_sha256": "6670512480dd2c476912feddb9c6ade967dab6dd6eeb433e72bdbcb65f2f3e81"
+  },
+  {
+   "chunk_version_id": "a4969fa2-38e8-5341-a789-85ea795959f8",
+   "embedding_text_sha256": "c4870c7d6f647ba007ce041929999aed8e8939e77e029296a36147b30646919c"
+  }
+ ],
+ "drug:acid-nalidixic": [
+  {
+   "chunk_version_id": "4d8ec0e1-8730-5654-9e80-1a6a1bc00dfe",
+   "embedding_text_sha256": "af880180f0c6dd3e9ae82763e0a6b03b2ea3cccaecc7966894152268bc813f84"
+  },
+  {
+   "chunk_version_id": "e5e0eb6b-2532-5dda-8f44-fb711491119b",
+   "embedding_text_sha256": "ff07a59fea0246fa6be10bf3ee2b40e80632b7e41dfc93ae266cfcf98692dab8"
+  },
+  {
+   "chunk_version_id": "48f27ef6-a31e-555a-9775-71a76da185ce",
+   "embedding_text_sha256": "4436e77c7446e5164c042f4a72765bcd14bab645a34112baa8f0eef316b97e30"
+  }
+ ],
+ "drug:acid-pantothenic": [
+  {
+   "chunk_version_id": "d826bf26-03ae-5d8b-89e7-5604a2b752e5",
+   "embedding_text_sha256": "2ccae2a2623fe3f056b917e5f680e2d8e7d9ef9b826ea79d6d80c90e3e294caf"
+  },
+  {
+   "chunk_version_id": "0157815e-b2c2-51f6-a309-c6c8ec8537e6",
+   "embedding_text_sha256": "1fa44cb2696d618eb214492c776b724a09bdb580b97cd7150a568aec0eb99085"
+  }
+ ],
+ "drug:acid-para-aminobenzoic": [
+  {
+   "chunk_version_id": "757bf5ce-764e-5afb-b028-e2f135f16ef4",
+   "embedding_text_sha256": "4942191aab57accc3d4aaf4c0d8c3579a8daa026e6af92a8e10216f6497ad099"
+  }
+ ],
+ "drug:acid-salicylic": [
+  {
+   "chunk_version_id": "5be9ef12-309f-5ad8-8be6-36b00b2bcf10",
+   "embedding_text_sha256": "c40333b7a0a866720e886ebc06ea9ab1706c5c6c77bd659719cc5b32fcbbd0c1"
+  },
+  {
+   "chunk_version_id": "82efed95-9e7e-5839-bf88-6b4a0d9907cf",
+   "embedding_text_sha256": "b5e559fe410fa491f0a8729a479f077147605298fd5429b34efffc051846871d"
+  }
+ ],
+ "drug:acid-tranexamic": [
+  {
+   "chunk_version_id": "dc9b40bd-bd10-5efe-8c2c-e66bb0b0d869",
+   "embedding_text_sha256": "167c9348c82991f248b82682f6802940218d65ebf50939c30463d556fe6fbde7"
+  },
+  {
+   "chunk_version_id": "7303f7e5-eff3-5eaa-aaca-41bc3e3a4413",
+   "embedding_text_sha256": "dc6062d1f65f2c193d97541281d1368254008095babdd4e2d9f2c9d21428b585"
+  },
+  {
+   "chunk_version_id": "1253a3e5-ce14-5253-98dd-e86a9877e5d6",
+   "embedding_text_sha256": "7c81dc8ccdbd8134945b93045580b2aee74d91b7d41eeeefa4b265a2b62701bd"
+  },
+  {
+   "chunk_version_id": "6697de09-4b8b-5e32-8c7f-06f4ff25d3b1",
+   "embedding_text_sha256": "04a4fcc30e91f6e6860ea7478953c43e1995b30a40fe94c5e17ae38ee783fc82"
+  }
+ ],
+ "drug:acid-valproic": [
+  {
+   "chunk_version_id": "74020107-662a-5ac4-91f1-437fcd9fab00",
+   "embedding_text_sha256": "1327b8a3daad7036ef167ddf83f80e2e135adab9ce3bed30974daa7aba5af938"
+  },
+  {
+   "chunk_version_id": "a3c848ce-9cd1-504c-8248-8dba26d50278",
+   "embedding_text_sha256": "5cacd2fd6ecae8f19024e62ddc68ac6ae72343f949ac04d713290893e02c6e1c"
+  },
+  {
+   "chunk_version_id": "d482b617-caf9-5479-a532-bcc9d57432e9",
+   "embedding_text_sha256": "2a3fd8489cd4d20b9d6c392367747edc769906e9c4a11da858356aa78beaf6c4"
+  },
+  {
+   "chunk_version_id": "0671235a-d1f1-52fa-b89c-c3e3f20a6e47",
+   "embedding_text_sha256": "f74f9fd072ceaec5f7d60d3a002f1b51c56125192e966cdea8106b23e80b8b39"
+  },
+  {
+   "chunk_version_id": "9a61c60f-6b15-55ed-9fbf-dce334caee85",
+   "embedding_text_sha256": "f45511e5c75e91e809f30056185b2489e8c33fe1c1a18334631dcd569b494c99"
+  },
+  {
+   "chunk_version_id": "37c7edc0-518e-5077-8455-c50cdb952d71",
+   "embedding_text_sha256": "658f0a43c34f609ad35dbef7868f85dad7c57418223605fc08216b8c7c97ef9b"
+  }
+ ],
+ "drug:acid-zoledronic": [
+  {
+   "chunk_version_id": "dadba183-015f-5bbe-b069-e275910efe5d",
+   "embedding_text_sha256": "1480279b3ad256811284d6331d119dcf31829774ac79410426fa7d0cfd3892b8"
+  },
+  {
+   "chunk_version_id": "b342396e-9b1f-5583-bf97-4b0117435a76",
+   "embedding_text_sha256": "97afc7e1943d3b88ffdf2a936dc78b461975d5e8282f5415d63917277481c0db"
+  },
+  {
+   "chunk_version_id": "8d3618a4-9c6d-5ab7-b66d-a485d9825f01",
+   "embedding_text_sha256": "b4a5bdfea8fb386ed433a33d1616ebd34febcac4cfe8c20c1be8c6ff88ca287c"
+  }
+ ],
+ "drug:acitretin": [
+  {
+   "chunk_version_id": "bb8994c9-f4d8-5ad7-9529-c21d8bf9ca60",
+   "embedding_text_sha256": "760dfd6f5bb902e118221fcf20e7d73d918d00689e9835e82beaf860ee52a284"
+  },
+  {
+   "chunk_version_id": "228962b4-dc34-575b-a7da-a3bf731eacf5",
+   "embedding_text_sha256": "da20afcad92f9e99fb5a2a6cbe899f37b41e97e0c8179ac98d67ee016285b0eb"
+  },
+  {
+   "chunk_version_id": "fc52f48c-28df-52b8-bc27-9fdf9fe631b3",
+   "embedding_text_sha256": "9fdc3ba661dd96bd0a23d4d365cefc98e790c8318771bd4dfb6369aa19fc4d69"
+  },
+  {
+   "chunk_version_id": "da6b1823-ae38-5be7-941f-e0faa057da83",
+   "embedding_text_sha256": "d3630026165b7c10b2519c8d13f3129412af43326b633a750c3929e854ac79c1"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine": [
+  {
+   "chunk_version_id": "b5daf279-6abb-5d49-95ab-7b0fbf86868f",
+   "embedding_text_sha256": "23887599f1106742a44f9443eca7a33cc9811a2dba26f59911a06184c2276317"
+  },
+  {
+   "chunk_version_id": "49873310-6e98-54d7-bfb0-6c3a8db78d8a",
+   "embedding_text_sha256": "c09a4d31a40d705b0c4e84747acc8247007253d537048e157d4b54beb985ca84"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d": [
+  {
+   "chunk_version_id": "e774aa27-6fb3-5ae3-b9fb-5e139fdf83c1",
+   "embedding_text_sha256": "73a036aa381339975b6607b9b1546616a0efbcc878363cd166085196ac3a3003"
+  },
+  {
+   "chunk_version_id": "57ed6b87-aa41-5e6a-acd9-13a0befe5cb1",
+   "embedding_text_sha256": "55234d436cf5159be0dedfb9cdf038cb40bef9d08c4c16e61a8ce30af0a1aa96"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v": [
+  {
+   "chunk_version_id": "b6dd1075-ba60-59d7-bd38-a094400ca4ea",
+   "embedding_text_sha256": "d2ee054c6db4b9f5af6d1a532f6167bf43d8ed8f6032ffd56cb0382b15998942"
+  },
+  {
+   "chunk_version_id": "a9e7fc82-b7b5-56ec-bea3-af5536272ece",
+   "embedding_text_sha256": "7b080ddefdaf9abc09140fa2528ee682fd4134fbb298063ca378326fa8063bf5"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v": [
+  {
+   "chunk_version_id": "bdd39135-55c7-57f1-86f0-72c3bd55a643",
+   "embedding_text_sha256": "feb13464c2c151ebb003beb3f436a17a2c7e7256ae89b530e3ede7273c9ecd8e"
+  },
+  {
+   "chunk_version_id": "9d6f73c7-383a-50c6-b746-20f3fa580592",
+   "embedding_text_sha256": "eb00c9ee4c6dfaccfedec68f9083c2d8b19f2ec39508bb8d783feded1107486b"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau": [
+  {
+   "chunk_version_id": "799c718c-6fbb-5a83-82c0-19f2367e44b4",
+   "embedding_text_sha256": "63be02af7ebeddf210b6a16e8f6631e565d5c7602408b3b6281e6ee3af9f71e3"
+  },
+  {
+   "chunk_version_id": "24b1acd0-3a9c-59c6-9b49-4819830dd545",
+   "embedding_text_sha256": "719a6b13d9e4bd5645e13d1b80f689427fe615ae20fad781929840e36c331cd6"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu": [
+  {
+   "chunk_version_id": "ba1b515e-092d-5163-ae71-8a23aa2dcb00",
+   "embedding_text_sha256": "c405651e286e3e62266ef2d45a1801acd4cc1df0395fcf39188872351bb43704"
+  },
+  {
+   "chunk_version_id": "def26c07-c650-5875-b192-0ff59b835d73",
+   "embedding_text_sha256": "2c65d275f8932b59d6b902bed6c9d9e60cba6ad8985384fdbc16156af9e531c9"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v": [
+  {
+   "chunk_version_id": "5121b2db-d1af-5d44-833e-07f1a88b74ba",
+   "embedding_text_sha256": "bc799299732e0ca160977459b3590341801ffbc865045af84af833a928cc524d"
+  },
+  {
+   "chunk_version_id": "20643bd2-cbed-5c36-9a07-230dcbced106",
+   "embedding_text_sha256": "65140a126dbc2de4b9a4661dbc33ad6645729f6e98c4dd6c441983ad985a4149"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml": [
+  {
+   "chunk_version_id": "611a4394-c4fd-533e-a11a-eb155572acee",
+   "embedding_text_sha256": "3337e0f1ad4098c520fc19f2ff47aa80d2c1ab93f2f80b488b86e5881eb4eba9"
+  },
+  {
+   "chunk_version_id": "3fec848b-ea42-5875-ab45-160f2f190594",
+   "embedding_text_sha256": "596c44d4118667794456658704bba1f6b4e48edcaad3c8863b1cf2abf2d3502b"
+  },
+  {
+   "chunk_version_id": "34ffa6d2-adb5-53e3-99d2-6df96dbac360",
+   "embedding_text_sha256": "d95ca38c792c3b8e2993171fccb4c60cb80bf72da15e565a7fb0ff12684fe765"
+  },
+  {
+   "chunk_version_id": "e012a9d1-0ef2-57b1-870b-6587f8baecdd",
+   "embedding_text_sha256": "6df6c48dfbe9765eec1c7c8a9eb15d4e5c4db9a0d308a6a0b30fb9fd79d7eb80"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v": [
+  {
+   "chunk_version_id": "ab3ac05f-4100-520f-94ab-2dd9900ad18f",
+   "embedding_text_sha256": "11d307ff24ca44e4b0dd9a438c2fcf6faf30f53f47f51f00f71b6888dd3f1086"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien": [
+  {
+   "chunk_version_id": "92b7b0be-2df5-56d6-9246-391a67ca2821",
+   "embedding_text_sha256": "8891067b3ef1dede09aacd1fb5adddec3362e80252d93bd08559fb2666cc2596"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml": [
+  {
+   "chunk_version_id": "cf01a22c-95db-51c9-8602-66964b6efe83",
+   "embedding_text_sha256": "cd7737ade1e0c1d7544bc7392269272d3c59d18200660cd067223a52689449b4"
+  },
+  {
+   "chunk_version_id": "e235487d-5c52-5e77-8107-adeac44aac2b",
+   "embedding_text_sha256": "3c5b5ab73953d968c7d2cc3a700bd863f5b534f0baf56d8c7562427fdac6a0b3"
+  },
+  {
+   "chunk_version_id": "6710f0f5-6adc-56a4-8156-4e5bfc8103bd",
+   "embedding_text_sha256": "837bb637a1a2fd4e773a0dfba9e8826668d6470e17904558e0a419d2f2b774e5"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien": [
+  {
+   "chunk_version_id": "58d5416f-8d9f-533a-ae47-00b34ed9ef15",
+   "embedding_text_sha256": "c9d8164bd7de958b63cca796c0bdda524415b6b2f4014a2a1c83826423371d0f"
+  },
+  {
+   "chunk_version_id": "e84385b6-2fd0-52e7-9a42-71103f0c23a6",
+   "embedding_text_sha256": "4f1e59e4192dc9a5a11eb307e923a0c79cc48c2e3e7e214647eaa79d99431bcd"
+  },
+  {
+   "chunk_version_id": "8c6312f5-37b0-5ac2-81f1-b965cf7cee4d",
+   "embedding_text_sha256": "7247ce2450abcea663c1e39f24fd4349131035eb437a3ecbed97d82ff0e3ee41"
+  },
+  {
+   "chunk_version_id": "ff2a71c4-8f44-5222-85ca-3a2c30276f6d",
+   "embedding_text_sha256": "9c3ee49b13ff5555c340825cafebeee6ede4c0ab89b7bde6d9264c6b09be90e5"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong": [
+  {
+   "chunk_version_id": "b5b3fcb6-98cc-51b4-afe3-1f470f95e308",
+   "embedding_text_sha256": "30000d7a2c98548396bdf9ae371509ea6078910347ae2c029affdb874c7b09f0"
+  },
+  {
+   "chunk_version_id": "904c3c9b-9f4d-567a-a519-4df56a62e0e3",
+   "embedding_text_sha256": "645a1c4cfa1426987bb6d4f9a20a154b38f84c414bbbc49bd5eea950dc676ef5"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:at-calci-plus": [
+  {
+   "chunk_version_id": "7d535741-e2ce-5f95-8e20-16435df118f2",
+   "embedding_text_sha256": "f1c1257aa68521f7e0d3fc3b2b8f1783ecb40e680d147034a4823a1616619ab5"
+  },
+  {
+   "chunk_version_id": "0937d05f-2240-5674-9ba5-9620a5023907",
+   "embedding_text_sha256": "078d9bad191271446882cb34540bfe969a8f4fc5e3990aef9be28c7302672fb0"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong": [
+  {
+   "chunk_version_id": "5779a0d0-9ffd-54c9-89c2-12e7d4794bbc",
+   "embedding_text_sha256": "c393d67e94ad99579895298d7f7786d667922c829377dec4844be2734fccc8ee"
+  },
+  {
+   "chunk_version_id": "4b66bc59-d56b-585e-9240-eb713fd72fd7",
+   "embedding_text_sha256": "65492fb0a962727b8e6a9e8f2e94d0444c175a24bb335ec4a5fee97fbc714f12"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:b-coenzyme": [
+  {
+   "chunk_version_id": "a32a6ad7-0ac1-5710-b531-7516e6ca6bd1",
+   "embedding_text_sha256": "8732f6cdf83ee2deae0e158351a7713baf6c6d3b613a5ce4ff72371803e131c6"
+  },
+  {
+   "chunk_version_id": "e4b6bf90-e2ff-5531-b762-3ed2a63d40a7",
+   "embedding_text_sha256": "30a34ae731571510f2e8b40a9579eef00d0b5b6c5c86b92632994ab00a1c02dc"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:b-complex-c": [
+  {
+   "chunk_version_id": "400a9ef3-4262-5869-819b-eaccb4a696ee",
+   "embedding_text_sha256": "6b2b7125fe86c61e983b372f78eaa2903d5cc2e76e1db16db9d966a392e3863d"
+  },
+  {
+   "chunk_version_id": "8f233af5-b1e8-5e1b-96ee-47cdcc9a1e63",
+   "embedding_text_sha256": "2b2b432af555d1221a37a6c0824ddfd1fa007d40e96cf3e486fe09fae3a9b723"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:bequantene-100mg": [
+  {
+   "chunk_version_id": "ff446405-c5f3-5d67-bf8a-00e7acc2d484",
+   "embedding_text_sha256": "132058274c39af098ea1777c6857b8e19c052da6a6ffd1935bf28d2304560c9e"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:berocca-performance": [
+  {
+   "chunk_version_id": "2ca4d16f-79e0-5159-82b8-38b85f5f32b3",
+   "embedding_text_sha256": "2f73a59c54623637dd72362b90fdb3bf52e09c233d3ce7818b9f26ee1a819caf"
+  },
+  {
+   "chunk_version_id": "468363a1-53d2-5001-a9ea-1efa06b5307e",
+   "embedding_text_sha256": "b01939a4522860db93b919c9f40051d9f04132412f2dab6a99e278821675b9b5"
+  },
+  {
+   "chunk_version_id": "1e3b0c1a-fa95-564a-9ca7-c347a456889a",
+   "embedding_text_sha256": "b5b27696d3ba234c44f4337ab26a17ffd90ac1756adba53b0feb4abf57d3b3bf"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v": [
+  {
+   "chunk_version_id": "0a788827-eabf-5ee8-b133-414eaa74f09c",
+   "embedding_text_sha256": "e1d8db01404ea23779fb5a221873e5712138ef039ad9ec19cef7b2b4b361bb17"
+  },
+  {
+   "chunk_version_id": "0a9caef6-5133-53a7-ae78-c5a1f6ef1eba",
+   "embedding_text_sha256": "233d54656e1adc3c4b849cf06d5575a84ba108067a7d425f60d448e7bafcc798"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:biotin-5mg": [
+  {
+   "chunk_version_id": "e38c9832-1cc7-559c-b935-5a001e2c69a8",
+   "embedding_text_sha256": "e4508d1bc39f122685eeff2d87bc3abf94e0113fbbabe3331f5c8f782f4e6122"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v": [
+  {
+   "chunk_version_id": "b8efac40-d726-5911-ba01-07010e661538",
+   "embedding_text_sha256": "3e21a32cd55382da83b528c139c983a702cc7bb4cb1653a3819e91c3acd31e8c"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g": [
+  {
+   "chunk_version_id": "5f3b11c4-a648-5c6d-8eaf-7cb6e6222b82",
+   "embedding_text_sha256": "42881b44f99fd8450a1cc1720f84d886b72f875c1af4d2dc4ca7a6accbdd5d7e"
+  },
+  {
+   "chunk_version_id": "b6bbf237-ef0c-58d2-ab4b-aaef0ab22486",
+   "embedding_text_sha256": "d27c816a92eba7d6be5d1ce7084fbe73aea317c5fe8f9a2e63b927a6abd2ba1c"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:briozcal": [
+  {
+   "chunk_version_id": "c7c99f07-28c5-5965-8bfd-dce1f1ec4769",
+   "embedding_text_sha256": "672e5896f5482fe6581b6e87aec6182b6b605657b1b8d42051a111ff216e41cd"
+  }
+ ],
+ "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange": [
+  {
+   "chunk_version_id": "fb143257-133b-58ba-adf4-17603edacffc",
+   "embedding_text_sha256": "36c408565e9f58504f6988d1506f68044e4e97075c9c1f7de95dcfba760b9008"
+  },
+  {
+   "chunk_version_id": "98b24950-8726-5358-adb1-277af4eb9e99",
+   "embedding_text_sha256": "b0ca88aef08c45231dfec01bf61f5942825c6e3cd2f5a64d168cc7998b22d562"
+  },
+  {
+   "chunk_version_id": "4d087bbb-155a-54bc-aacc-474fa578d843",
+   "embedding_text_sha256": "5affe7530f91b4a72647925c35aab867e4744f5e054b44d5d11a7e706fe6d9d4"
+  },
+  {
+   "chunk_version_id": "81a671f2-06a3-5b22-b339-d9debb70477b",
+   "embedding_text_sha256": "af9bfa3ce60a5bdf07f508492cffb9f30d4dffef1c41ad101e67b4e57ab35683"
+  }
+ ]
+}

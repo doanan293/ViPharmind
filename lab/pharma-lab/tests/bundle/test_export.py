@@ -3,7 +3,9 @@ import shutil
 from pathlib import Path
 
 import pytest
-from pharma_agent.domain.corpus.bundle import (
+
+from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
+from pharma_lab.bundle.contract import (
     BUNDLE_SCHEMA_VERSION,
     BlockKind,
     BundleChunking,
@@ -13,9 +15,6 @@ from pharma_agent.domain.corpus.bundle import (
     KnowledgeBundle,
     SourceInfo,
 )
-from pharma_agent.infra.corpus.bundle_files import read_bundle
-
-from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
 from pharma_lab.bundle.export import (
     COLLECTION_KEY,
     COLLECTION_TITLE,
@@ -28,6 +27,7 @@ from pharma_lab.bundle.export import (
     leaflet_blocks,
     leaflet_body,
 )
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.corpus.canonical.build_canonical_rag import (
     ATC_SECTION_ID,
     BRAND_INDEX_SECTION_ID,

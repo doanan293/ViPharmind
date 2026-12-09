@@ -12,7 +12,6 @@ from typing import Annotated
 
 import typer
 from openai.types import ReasoningEffort
-from pharma_agent.infra.corpus.bundle_files import read_bundle
 from pharma_agent.infra.llm.systemone_adapter import SystemOneAdapter
 from pharma_agent.shared.settings import Settings
 from pydantic import TypeAdapter
@@ -23,6 +22,7 @@ from pharma_lab.bundle.corpus_text import (
     corpus_text,
     load_corpus_text,
 )
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.cli.commands.kaggle import credential_datasets
 from pharma_lab.cli.runtime import (
     CommandResult,

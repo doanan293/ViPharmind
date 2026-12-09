@@ -1,0 +1,522 @@
+[
+  {
+    "key": "mapping-1",
+    "aliases": [
+      "Vitamin 3B",
+      "thuốc 3B"
+    ],
+    "visual_sign": "AMMG-3B chứa vitamin B1, B6, B12, viên nén bao đường",
+    "product_names": [
+      "Ammg-3B trị bệnh lý thần kinh gây ra do thiếu hụt vitamin B1, B6, B12",
+      "Ammg-3B"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:10-kha-nang-lai-xe-va-van-hanh-may-moc",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:11-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:13-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:14-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:ammg-3b-truong-tho-ho-50-vien:15-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-2",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Dung dịch uống Abanuti 1 g trị thiếu Carnitine",
+      "Dung dịch uống Abanuti 1 g"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:10-kha-nang-lai-xe-va-van-hanh-may-moc",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:11-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:13-duoc-ly",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:14-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:15-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:abanuti-1g-ong-tri-met-moi-the-luc-thieu-hut-carnitine:16-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-3",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Admed trị tình trạng thiếu vitamin A-D",
+      "Admed"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:08-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:09-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:admed-tri-tinh-trang-thieu-vitamin-a-d:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-4",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Agi-Calci bổ sung canxi, trị loãng xương",
+      "Agi-Calci bổ sung canxi,"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:12-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:13-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:agi-calci-h-200v:14-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-5",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Agi-Neurin điều trị và dự phòng thiếu vitamin B1, B6, B12",
+      "Agi-Neurin"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:04-cach-dung",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:05-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:06-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:07-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:09-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:10-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:agi-neurin-h-100v:11-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-6",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Agifivit phòng và điều trị bệnh thiếu máu do thiếu sắt và acid folic",
+      "Agifivit phòng và"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:04-cach-dung",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:05-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:06-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:07-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:09-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:10-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agifivit-agimexpharm-bo-sung-sat-tri-thieu-mau:11-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-7",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Agirenyl 5000IU phòng và trị triệu chứng thiếu vitamin A",
+      "Agirenyl 5000IU phòng và"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:12-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:13-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:agirenyl-5000iu:14-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-8",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Agivitamin B1 250 mg trị thiếu thiamin",
+      "Agivitamin B1 250 mg"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:08-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:09-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:agivitamin-b1-250mg-h-100v:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-9",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Dịch truyền tĩnh mạch Albiomin 20% Biotest trị sốc giảm thể tích máu",
+      "Dịch truyền tĩnh mạch Albiomin 20% Biotest"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:04-cach-dung",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:05-duong-dung",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:06-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:07-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:08-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:09-duoc-ly",
+      "leaflet:thuoc-bo-va-vitamin:albiomin-20-biotest-h-1-lo-50ml:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-10",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Allvitamine bổ sung vitamin"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v:04-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v:05-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:allvitamine-h-60v:06-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-11",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Althax 120 mg hỗ trợ điều trị viêm mũi dị ứng, nhiễm khuẩn hô hấp",
+      "Althax 120 mg"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:08-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:09-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:althax-120mg-3-vi-10-vien:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-12",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Dịch truyền Aminoplasmal B. Braun 5% E bổ sung protein chai 250 ml"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:08-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:09-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:aminoplasmal-bbraun-5-e-250-ml:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-13",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Dung dịch uống A. TAscorbic Syrup 100 mg/5 ml bổ sung vitamin C"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:08-duoc-ly",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:09-dac-diem",
+      "leaflet:thuoc-bo-va-vitamin:at-ascorbic-5ml-hop-30ong:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-14",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Dung dịch uống A. T Calci Plus cung cấp canxi cho cơ thể"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:at-calci-plus:11-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-15",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "A. TZinC Siro 10 mg/5 ml hỗ trợ trị tiêu chảy, tăng đề kháng",
+      "A. TZinC Siro 10 mg/5 ml"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:08-duoc-ly",
+      "leaflet:thuoc-bo-va-vitamin:at-zinc-5ml-hop-30ong:09-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-16",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "B-coenzyme bổ sung vitamin nhóm B, giảm suy nhược",
+      "B-coenzyme bổ sung vitamin nhóm B,"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:10-kha-nang-lai-xe-va-van-hanh-may-moc",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:11-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:b-coenzyme:12-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-17",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "B Complex C bổ sung vitamin nhóm B và vitamin C"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:b-complex-c:11-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-18",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Bequantene 100 mg trị rụng tóc lan tỏa",
+      "Bequantene 100 mg"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:12-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:13-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:bequantene-100mg:14-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-19",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Viên nén sủi bọt Berocca Performance trị thiếu hụt vitamin B, C tuýp 10 viên",
+      "Viên nén sủi bọt Berocca Performance"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:berocca-performance:11-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-20",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Betalgine trị thiếu vitamin B1, B6, B12",
+      "Betalgine"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:08-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:09-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:betalgine-h-100v:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-21",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Biotin 5 mg Mediplantex hỗ trợ trị viêm da, rụng tóc",
+      "Biotin 5 mg Mediplantex"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:12-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:13-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:biotin-5mg:14-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-22",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Bofit F trị thiếu máu do thiếu sắt, acid folic",
+      "Bofit F"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:08-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:09-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:bofit-f-h-30v:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-23",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Thuốc cốm Branchamine cung cấp các acid amin trong suy thận mạn tính"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:08-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:09-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:branchamine-h-30g:10-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-24",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Briozcal bổ sung canxi và vitamin D3, điều trị loãng xương",
+      "Briozcal bổ sung canxi và vitamin D3,"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:briozcal:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:briozcal:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:briozcal:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:briozcal:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:briozcal:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:briozcal:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:briozcal:07-thong-tin-them"
+    ]
+  },
+  {
+    "key": "mapping-25",
+    "aliases": [],
+    "visual_sign": "",
+    "product_names": [
+      "Viên nén sủi bọt Cal Source Ca-C1000 Orange bổ sung canxi, vitamin C tuýp 10 viên"
+    ],
+    "section_keys": [
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:01-thanh-phan",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:02-cong-dung-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:03-cach-dung-lieu-dung",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:04-qua-lieu",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:05-chong-chi-dinh",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:06-tac-dung-phu",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:08-than-trong-khi-su-dung",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:09-thai-ky-va-cho-con-bu",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:10-tuong-tac-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:12-duoc-dong-hoc-tac-dong-cua-co-the-voi-thuoc",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:13-duoc-luc-hoc-tac-dong-cua-thuoc-len-co-the",
+      "leaflet:thuoc-bo-va-vitamin:ca-c-1000-sandoz-orange:14-thong-tin-them"
+    ]
+  }
+]

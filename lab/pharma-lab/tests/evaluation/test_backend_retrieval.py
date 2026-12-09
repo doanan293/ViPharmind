@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
 from pharma_agent.domain.retrieval.models import (
     Hit,
     Query,
@@ -15,6 +14,7 @@ from pharma_agent.domain.retrieval.models import (
 from pharma_agent.domain.retrieval.service import SearchResult
 from pharma_agent.shared.settings import Settings
 
+from pharma_lab.bundle.chunker import CHUNKER_VERSION
 from pharma_lab.evaluation.backend_retrieval import (
     RetrieveRequest,
     load_query_rows,

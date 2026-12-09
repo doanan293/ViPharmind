@@ -1,0 +1,46 @@
+{
+  "schema_version": "knowledge-bundle/v1",
+  "collection": {
+    "key": "formulary",
+    "title": "Dược thư Quốc gia Việt Nam và tờ hướng dẫn sử dụng thuốc"
+  },
+  "generator": {
+    "name": "pharma-lab",
+    "version": "0.4.0",
+    "build_id": "4e6b6018af25a482"
+  },
+  "source_digests": {
+    "source_pdf_sha256": "2aa81c846a5e760f82658c46816ab63174204a7d95b3e2755b6565288e53d0d1",
+    "leaflet_source_manifest_sha256": "fd109094bf619f792e49a3d71e53114a7218cd0d53257cccf21e4511371c66ea",
+    "leaflet_source_file_count": "2434",
+    "curated_curated_tables_sha256": "818c7828f24180445571d72fe0a5f51d2e374a25c4998827f8a4e16dd0fbde41",
+    "curated_glossary_sha256": "efb491df91f68fd8fd9f4a0c836b06211758de703ba0f7cddbfc39c415b6f2ff",
+    "curated_mappings_sha256": "967ae7e6a3b572f07b6bb625acecabe2c7e4091cef638857cb6fa8e405b98ab9",
+    "curated_table_overrides_sha256": "6c3b043b9f3dd1d17107bea9b33c62d58c454c50a779632963f8d6daf6089474"
+  },
+  "document_count": 50,
+  "section_count": 610,
+  "files": {
+    "documents.jsonl": {
+      "sha256": "2d8cfd50e78df409156cd5ce70d4903ece112c9d4be8466acf375d45d1c47ffa",
+      "bytes": 12142
+    },
+    "sections.jsonl": {
+      "sha256": "6e8929b5995dba166e7c1a1a18e5d58b4002d59164af94bff6ae8e22ba31b701",
+      "bytes": 737928
+    },
+    "glossary.json": {
+      "sha256": "bcedbf996455ddde29070de1b4151d911c452a8d2a12309e056f31d0636091f6",
+      "bytes": 22283
+    },
+    "colloquial_mappings.json": {
+      "sha256": "f9834f5783108d9ad6044710d4f3853d1a5f529d80d48e811aad0d364f545c5d",
+      "bytes": 26354
+    }
+  },
+  "embeddings": [],
+  "chunking": {
+    "target_chars": 4200,
+    "max_chars": 5600
+  }
+}

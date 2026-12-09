@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from pharma_agent.domain.corpus.bundle import KnowledgeBundle
 from pharma_agent.domain.llm.decision import DecisionPort, NoulQuestion
 from pharma_agent.domain.llm.models import LlmRole
 
 from pharma_lab.bundle.chunks import iter_document_chunks
+from pharma_lab.bundle.contract import KnowledgeBundle
 
 # Tokens the evidence may take of the 32k state budget (spec v2 §2.1).
 TOKEN_CEILING = 24_000

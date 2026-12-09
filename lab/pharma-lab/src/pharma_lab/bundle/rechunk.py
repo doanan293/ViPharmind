@@ -4,15 +4,14 @@ per section (D7) or no chunk enrichment (D2)."""
 from dataclasses import dataclass
 from pathlib import Path
 
-from pharma_agent.domain.corpus.bundle import (
+from pharma_lab.bundle.contract import (
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
     BundleChunking,
     BundleCollection,
     BundleManifest,
 )
-from pharma_agent.infra.corpus.bundle_files import read_bundle
-
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.bundle.io import write_validated_bundle
 
 

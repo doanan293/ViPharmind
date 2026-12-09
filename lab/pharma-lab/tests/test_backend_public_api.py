@@ -4,25 +4,20 @@ import inspect
 import pytest
 from pharma_agent.application.chat.context import PipelineOptions, TurnDeps
 from pharma_agent.application.chat.runner import ChatTurnRunner, TurnOutcome
-from pharma_agent.domain.corpus.bundle import BUNDLE_SCHEMA_VERSION, model_slug
-from pharma_agent.domain.corpus.chunking import (
-    CHUNKER_VERSION,
+
+from pharma_lab.bundle.chunker import CHUNKER_VERSION, chunk_document
+from pharma_lab.bundle.contract import (
+    BUNDLE_SCHEMA_VERSION,
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
-    chunk_document,
+    model_slug,
 )
-
 from pharma_lab.runtime.agent_wiring import (
     RetrievalStack,
     build_retrieval_service,
 )
 
 PUBLIC_MODULES = (
-    "pharma_agent.domain.corpus.bundle",
-    "pharma_agent.domain.corpus.identity",
-    "pharma_agent.domain.corpus.chunking",
-    "pharma_agent.domain.corpus.enrichment",
-    "pharma_agent.infra.corpus.bundle_files",
     # The E2E harness runs the chat graph in-process.
     "pharma_agent.application.chat.context",
     "pharma_agent.application.chat.graph",

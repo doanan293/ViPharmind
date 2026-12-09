@@ -21,8 +21,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pharma_agent.infra.corpus.bundle_files import read_bundle
-
 from pharma_lab.artifacts.manifest import (
     ArtifactContractError,
     iter_jsonl_objects,
@@ -30,6 +28,7 @@ from pharma_lab.artifacts.manifest import (
     write_json,
 )
 from pharma_lab.bundle.evaluation_chunks import evaluation_chunk_rows
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.evaluation.retrieval_metrics import expected_section_ids
 
 RULES_VERSION = 2

@@ -4,12 +4,12 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from pharma_agent.domain.corpus.bundle import (
+
+from pharma_lab.bundle.contract import (
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
     BundleValidationError,
 )
-
 from pharma_lab.bundle.embed import BundleEmbedRequest, embed_bundle
 from pharma_lab.bundle.export import ExportRequest, export_bundle
 from pharma_lab.bundle.rechunk import RechunkRequest, rechunk_bundle

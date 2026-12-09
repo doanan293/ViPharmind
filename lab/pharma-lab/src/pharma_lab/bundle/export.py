@@ -10,7 +10,8 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from pharma_agent.domain.corpus.bundle import (
+from pharma_lab.artifacts.manifest import iter_jsonl_objects
+from pharma_lab.bundle.contract import (
     BlockKind,
     BlockRecord,
     BundleCollection,
@@ -24,8 +25,6 @@ from pharma_agent.domain.corpus.bundle import (
     SectionRecord,
     SourceInfo,
 )
-
-from pharma_lab.artifacts.manifest import iter_jsonl_objects
 from pharma_lab.bundle.io import write_validated_bundle
 from pharma_lab.corpus.canonical.build_canonical_rag import (
     APPENDIX_LIST_SECTION_IDS,

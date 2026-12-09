@@ -10,12 +10,12 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
-from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
 from pharma_agent.domain.retrieval.models import Hit, Query, QueryOrigin
 from pharma_agent.domain.retrieval.service import SearchResult
 from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import sha256_file
+from pharma_lab.bundle.chunker import CHUNKER_VERSION
 from pharma_lab.bundle.chunks import gold_chunk_label
 from pharma_lab.bundle.export import COLLECTION_KEY
 from pharma_lab.cache.paths import query_embedding_cache_path

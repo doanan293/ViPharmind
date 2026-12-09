@@ -1,23 +1,23 @@
 from pathlib import Path
 
 import pytest
-from pharma_agent.domain.corpus.bundle import (
+
+from pharma_lab.bundle.chunks import iter_document_chunks
+from pharma_lab.bundle.contract import (
     BundleEmbeddingFile,
     KnowledgeBundle,
     model_slug,
 )
-from pharma_agent.infra.corpus.bundle_files import (
-    read_bundle,
-    read_bundle_embeddings,
-)
-
-from pharma_lab.bundle.chunks import iter_document_chunks
 from pharma_lab.bundle.embed import (
     BundleEmbedRequest,
     collect_embedding_inputs,
     embed_bundle,
 )
 from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.files import (
+    read_bundle,
+    read_bundle_embeddings,
+)
 from pharma_lab.cache.text_embeddings import (
     TextEmbeddingError,
     read_embedding_inputs,

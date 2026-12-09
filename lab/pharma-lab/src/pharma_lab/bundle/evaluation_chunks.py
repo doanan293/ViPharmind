@@ -6,9 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from pharma_agent.domain.corpus.bundle import BlockKind, DocumentKind, KnowledgeBundle
-
 from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
+from pharma_lab.bundle.contract import BlockKind, DocumentKind, KnowledgeBundle
 
 CONTENT_TYPES: dict[DocumentKind, str] = {
     DocumentKind.DRUG_MONOGRAPH: "drug_monograph",
