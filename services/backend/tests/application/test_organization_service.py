@@ -151,3 +151,24 @@ async def test_members_are_listed_for_members_only() -> None:
     assert [(m.user_id, m.role) for m in members] == [(me, Role.OWNER)]
     with pytest.raises(OrganizationNotFound):
         await service.members(actor(uuid.uuid4()), org.id)
+
+
+async def test_listing_organizations_counts_members_in_one_query() -> None:
+    service, fakes, me = build()
+    for name in ("A", "B", "C"):
+        await service.create(actor(me), name)
+    fakes.organizations.member_counts_calls = 0
+    views = await service.list_mine(actor(me))
+    assert [v.member_count for v in views] == [1, 1, 1]
+    assert fakes.organizations.member_counts_calls == 1
+
+
+async def test_removing_a_member_who_already_left_is_reported() -> None:
+    service, fakes, me = build()
+    org = await service.create(actor(me), "Org")
+    other = uuid.uuid4()
+    fakes.organizations.seed_member(org.id, other, Role.MEMBER)
+    fakes.organizations.removal_finds_nobody = True
+    with pytest.raises(MemberNotFound):
+        await service.remove_member(actor(me, {org.id: Role.OWNER}), org.id, other)
+    assert fakes.audit.actions() == [AuditAction.ORGANIZATION_CREATED]

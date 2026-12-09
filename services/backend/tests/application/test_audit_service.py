@@ -132,3 +132,32 @@ async def test_events_about_a_member_carry_the_member_name() -> None:
     names = {item.action: item.subject_name for item in page.items}
     assert names[AuditAction.MEMBER_ROLE_CHANGED] == "loi@example.com"
     assert names[AuditAction.MEMBER_REMOVED] == ""
+
+
+async def test_audit_page_looks_up_names_in_one_query() -> None:
+    accounts = InMemoryAccounts()
+    organizations = InMemoryOrganizations(accounts)
+    audit = InMemoryAuditLog()
+    tx = InMemoryTransactions()
+    people = [accounts.add(email=f"u{n}@example.com") for n in range(4)]
+    admin = actor(uuid.uuid4(), superadmin=True)
+    for n, person in enumerate(people):
+        async with tx.begin() as t:
+            await audit.record(
+                new_event(
+                    actor(person.id),
+                    AuditAction.USER_ENABLED,
+                    START + timedelta(minutes=n),
+                    subject_user_id=people[(n + 1) % 4].id,
+                ),
+                t,
+            )
+    service = AuditService(
+        audit=audit,
+        accounts=accounts,
+        organizations=organizations,
+        clock=MutableClock(),
+    )
+    page = await service.everything(admin, limit=10, cursor=None)
+    assert len(page.items) == 4 and page.items[0].subject_name != ""
+    assert accounts.get_many_calls == 1

@@ -82,13 +82,9 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
         actor: CurrentActor,
         container: ContainerDep,
     ) -> CollectionView:
-        service = require_collections(container)
-        view = await service.get(actor, collection_id)
-        if body.title is not None:
-            view = await service.rename(actor, collection_id, body.title)
-        if body.visibility is not None:
-            view = await service.set_visibility(actor, collection_id, body.visibility)
-        return view
+        return await require_collections(container).update(
+            actor, collection_id, title=body.title, visibility=body.visibility
+        )
 
     @router.delete(
         "/{collection_id}",

@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 from typing import Protocol
 
@@ -92,8 +93,18 @@ class OrganizationRepository(Protocol):
         """The user's role per organization id, for every organization they are in."""
         ...
 
-    async def owner_count(self, organization_id: uuid.UUID) -> int:
-        """Number of owners of the organization."""
+    async def member_counts(
+        self, organization_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """Number of members per organization id, 0 for an id with none, in one query."""
+        ...
+
+    async def owner_count(self, organization_id: uuid.UUID, tx: Transaction) -> int:
+        """Number of owners, locking their rows until `tx` ends.
+
+        Two requests that change owners of one organization take turns here, so each
+        sees the other's committed result.
+        """
         ...
 
     async def add_member(self, membership: Membership, tx: Transaction) -> None:

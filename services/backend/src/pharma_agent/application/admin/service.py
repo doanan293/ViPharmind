@@ -6,6 +6,7 @@ API checks the superadmin flag before calling those.
 
 import uuid
 from datetime import datetime
+from enum import Enum, auto
 
 from pydantic import BaseModel
 
@@ -24,7 +25,22 @@ from pharma_agent.domain.audit.ports import AuditLog
 from pharma_agent.domain.organizations.models import Organization
 from pharma_agent.domain.organizations.ports import OrganizationRepository
 from pharma_agent.domain.shared.clock import Clock
-from pharma_agent.domain.shared.transaction import TransactionFactory
+from pharma_agent.domain.shared.transaction import Transaction, TransactionFactory
+
+
+class Unset(Enum):
+    """Marks a quota the caller left out, as opposed to None, which restores the default."""
+
+    UNSET = auto()
+
+
+UNSET = Unset.UNSET
+type QuotaChange = int | Unset | None
+
+
+def _chosen(change: QuotaChange, current: int | None) -> int | None:
+    """The new quota: `current` when `change` is UNSET, else `change`."""
+    return current if isinstance(change, Unset) else change
 
 
 class AdminUserView(BaseModel):
@@ -153,32 +169,12 @@ class AdminService:
     ) -> AdminUserView:
         """Enable or disable an account, and audit it.
 
-        Disabling also signs out every session of the account.
-
         Raises:
             ForbiddenRole: If the actor is not a superadmin.
             InvalidInput: If the actor tries to disable their own account.
             AccountNotFound: If the user does not exist.
         """
-        self._require(actor)
-        if user_id == actor.user_id and not active:
-            raise InvalidInput("you cannot disable your own account")
-        await self._user(user_id)
-        async with self._tx.begin() as tx:
-            await self._accounts.set_active(user_id, active=active, tx=tx)
-            await self._audit.record(
-                new_event(
-                    actor,
-                    AuditAction.USER_ENABLED if active else AuditAction.USER_DISABLED,
-                    self._clock.now(),
-                    subject_user_id=user_id,
-                ),
-                tx,
-            )
-        if not active:
-            # A disabled account must not keep a working session anywhere.
-            await self._sessions.delete_all(user_id)
-        return AdminUserView.of(await self._user(user_id))
+        return await self.update_user(actor, user_id, is_active=active)
 
     async def set_user_quotas(
         self,
@@ -194,35 +190,101 @@ class AdminService:
             ForbiddenRole: If the actor is not a superadmin.
             AccountNotFound: If the user does not exist.
         """
+        return await self.update_user(
+            actor,
+            user_id,
+            text_quota_bytes=text_quota_bytes,
+            collection_quota=collection_quota,
+        )
+
+    async def update_user(
+        self,
+        actor: Actor,
+        user_id: uuid.UUID,
+        *,
+        is_active: bool | None = None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
+    ) -> AdminUserView:
+        """Change an account's active flag and quota overrides in one transaction.
+
+        A field left out (`None` for `is_active`, `UNSET` for a quota) stays as it is; a
+        quota set to None restores the default. Each change is audited. Disabling also signs
+        out every session of the account.
+
+        Raises:
+            ForbiddenRole: If the actor is not a superadmin.
+            InvalidInput: If the actor tries to disable their own account.
+            AccountNotFound: If the user does not exist.
+        """
         self._require(actor)
-        await self._user(user_id)
+        if user_id == actor.user_id and is_active is False:
+            raise InvalidInput("you cannot disable your own account")
+        user = await self._user(user_id)
         async with self._tx.begin() as tx:
-            await self._accounts.set_quotas(
-                user_id,
-                text_quota_bytes=text_quota_bytes,
-                collection_quota=collection_quota,
-                tx=tx,
-            )
-            await self._audit.record(
-                new_event(
+            if is_active is not None:
+                await self._write_active(actor, user_id, active=is_active, tx=tx)
+            if not (text_quota_bytes is UNSET and collection_quota is UNSET):
+                await self._write_user_quotas(
                     actor,
-                    AuditAction.QUOTA_CHANGED,
-                    self._clock.now(),
-                    subject_user_id=user_id,
+                    user,
                     text_quota_bytes=text_quota_bytes,
                     collection_quota=collection_quota,
-                ),
-                tx,
-            )
+                    tx=tx,
+                )
+        if is_active is False:
+            # A disabled account must not keep a working session anywhere.
+            await self._sessions.delete_all(user_id)
         return AdminUserView.of(await self._user(user_id))
 
-    async def _organization_view(
-        self, organization: Organization
+    async def _write_active(
+        self, actor: Actor, user_id: uuid.UUID, *, active: bool, tx: Transaction
+    ) -> None:
+        await self._accounts.set_active(user_id, active=active, tx=tx)
+        await self._audit.record(
+            new_event(
+                actor,
+                AuditAction.USER_ENABLED if active else AuditAction.USER_DISABLED,
+                self._clock.now(),
+                subject_user_id=user_id,
+            ),
+            tx,
+        )
+
+    async def _write_user_quotas(
+        self,
+        actor: Actor,
+        user: AccountUser,
+        *,
+        text_quota_bytes: QuotaChange,
+        collection_quota: QuotaChange,
+        tx: Transaction,
+    ) -> None:
+        text = _chosen(text_quota_bytes, user.text_quota_bytes)
+        count = _chosen(collection_quota, user.collection_quota)
+        await self._accounts.set_quotas(
+            user.id, text_quota_bytes=text, collection_quota=count, tx=tx
+        )
+        await self._audit.record(
+            new_event(
+                actor,
+                AuditAction.QUOTA_CHANGED,
+                self._clock.now(),
+                subject_user_id=user.id,
+                text_quota_bytes=text,
+                collection_quota=count,
+            ),
+            tx,
+        )
+
+    @staticmethod
+    def _organization_view(
+        organization: Organization, member_count: int
     ) -> AdminOrganizationView:
         return AdminOrganizationView(
             id=organization.id,
             name=organization.name,
-            member_count=await self._organizations.member_count(organization.id),
+            member_count=member_count,
             text_quota_bytes=organization.text_quota_bytes,
             collection_quota=organization.collection_quota,
             created_at=organization.created_at,
@@ -246,8 +308,9 @@ class AdminService:
             if len(rows) > limit
             else None
         )
+        counts = await self._organizations.member_counts([o.id for o in items])
         return AdminOrganizationPage(
-            items=[await self._organization_view(o) for o in items],
+            items=[self._organization_view(o, counts.get(o.id, 0)) for o in items],
             next_cursor=next_cursor,
         )
 
@@ -256,23 +319,28 @@ class AdminService:
         actor: Actor,
         organization_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
     ) -> AdminOrganizationView:
-        """Set an organization's quota overrides (None uses the default), and audit it.
+        """Set an organization's quota overrides, and audit it.
+
+        A quota left out (`UNSET`) stays as it is; None restores the default.
 
         Raises:
             ForbiddenRole: If the actor is not a superadmin.
             OrganizationNotFound: If the organization does not exist.
         """
         self._require(actor)
-        if await self._organizations.get(organization_id) is None:
+        current = await self._organizations.get(organization_id)
+        if current is None:
             raise OrganizationNotFound(str(organization_id))
+        text = _chosen(text_quota_bytes, current.text_quota_bytes)
+        count = _chosen(collection_quota, current.collection_quota)
         async with self._tx.begin() as tx:
             await self._organizations.set_quotas(
                 organization_id,
-                text_quota_bytes=text_quota_bytes,
-                collection_quota=collection_quota,
+                text_quota_bytes=text,
+                collection_quota=count,
                 now=self._clock.now(),
                 tx=tx,
             )
@@ -282,12 +350,14 @@ class AdminService:
                     AuditAction.QUOTA_CHANGED,
                     self._clock.now(),
                     organization_id=organization_id,
-                    text_quota_bytes=text_quota_bytes,
-                    collection_quota=collection_quota,
+                    text_quota_bytes=text,
+                    collection_quota=count,
                 ),
                 tx,
             )
         organization = await self._organizations.get(organization_id)
         if organization is None:  # deleted concurrently after the update
             raise OrganizationNotFound(str(organization_id))
-        return await self._organization_view(organization)
+        return self._organization_view(
+            organization, await self._organizations.member_count(organization_id)
+        )

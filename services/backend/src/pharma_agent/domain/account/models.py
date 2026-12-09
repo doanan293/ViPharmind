@@ -74,6 +74,11 @@ class AccountUser:
     collection_quota: int | None = None
     created_at: datetime | None = None
 
+    @property
+    def label(self) -> str:
+        """The name to show for the account: display name, else email, else phone, else empty."""
+        return self.display_name or self.email or self.phone_number or ""
+
     def sign_in_methods(self) -> set[SignInMethod]:
         """Ways this account can sign in now; a password needs a verified email to log in with."""
         methods: set[SignInMethod] = set()

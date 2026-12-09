@@ -358,38 +358,66 @@ class CollectionService:
             )
         return await self._view(actor, collection)
 
-    async def rename(
-        self, actor: Actor, collection_id: uuid.UUID, title: str
-    ) -> CollectionView:
-        collection = await self._editable(actor, collection_id)
-        clean_title = self._title(title)
-        async with self._tx.begin() as tx:
-            await self._collections.rename(
-                collection_id, clean_title, self._clock.now(), tx
-            )
-            await self._audit.record(
-                self._event(
-                    actor,
-                    AuditAction.COLLECTION_RENAMED,
-                    collection,
-                    **{"from": collection.title, "to": clean_title},
-                ),
-                tx,
-            )
-        return await self.get(actor, collection_id)
-
-    async def set_visibility(
-        self, actor: Actor, collection_id: uuid.UUID, visibility: Visibility
-    ) -> CollectionView:
-        collection = await self._visible(actor, collection_id)
+    def _check_visibility(
+        self, actor: Actor, collection: Collection, visibility: Visibility
+    ) -> None:
         if collection.is_system:
             raise SystemCollectionReadOnly("the system corpus is always public")
         if not policy.can_set_visibility(actor, collection, visibility):
             raise ForbiddenRole(f"your role cannot make this {visibility.value}")
-        if collection.visibility is not visibility:
-            async with self._tx.begin() as tx:
+
+    async def rename(
+        self, actor: Actor, collection_id: uuid.UUID, title: str
+    ) -> CollectionView:
+        return await self.update(actor, collection_id, title=title)
+
+    async def set_visibility(
+        self, actor: Actor, collection_id: uuid.UUID, visibility: Visibility
+    ) -> CollectionView:
+        return await self.update(actor, collection_id, visibility=visibility)
+
+    async def update(
+        self,
+        actor: Actor,
+        collection_id: uuid.UUID,
+        *,
+        title: str | None = None,
+        visibility: Visibility | None = None,
+    ) -> CollectionView:
+        """Change the title and the visibility together: both are applied, or neither.
+
+        Every permission and input check runs before the first write, and the writes and
+        their audit events share one transaction.
+
+        Raises:
+            CollectionNotFoundForActor: If the collection is missing or hidden.
+            SystemCollectionReadOnly: If it is the system corpus and the change is not allowed.
+            ForbiddenRole: If the actor's role cannot make a requested change.
+            InvalidInput: If the title is empty or too long.
+        """
+        if title is None:
+            collection = await self._visible(actor, collection_id)
+        else:
+            collection = await self._editable(actor, collection_id)
+        new_title = None if title is None else self._title(title)
+        if visibility is not None:
+            self._check_visibility(actor, collection, visibility)
+        now = self._clock.now()
+        async with self._tx.begin() as tx:
+            if new_title is not None:
+                await self._collections.rename(collection_id, new_title, now, tx)
+                await self._audit.record(
+                    self._event(
+                        actor,
+                        AuditAction.COLLECTION_RENAMED,
+                        collection,
+                        **{"from": collection.title, "to": new_title},
+                    ),
+                    tx,
+                )
+            if visibility is not None and collection.visibility is not visibility:
                 await self._collections.set_visibility(
-                    collection_id, visibility, self._clock.now(), tx
+                    collection_id, visibility, now, tx
                 )
                 await self._audit.record(
                     self._event(

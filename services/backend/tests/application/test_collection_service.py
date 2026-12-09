@@ -241,3 +241,34 @@ async def test_delete_drops_the_authored_content_so_quotas_stay_honest() -> None
     await w.service.delete(w.owner(), created.id)
     assert await w.sources.count_documents(created.id) == 0
     assert await w.sources.glossary(created.id) == []
+
+
+async def test_an_update_whose_second_change_is_forbidden_changes_nothing() -> None:
+    w = World()
+    created = await w.service.create(
+        w.owner(), title="before", owner_organization_id=w.org.id
+    )
+    events = len(w.audit.events)
+    with pytest.raises(ForbiddenRole):
+        await w.service.update(
+            w.owner(), created.id, title="after", visibility=Visibility.PUBLIC
+        )
+    unchanged = await w.service.get(w.owner(), created.id)
+    assert unchanged.title == "before" and unchanged.visibility is Visibility.PRIVATE
+    assert len(w.audit.events) == events
+
+
+async def test_an_update_applies_both_changes_in_one_transaction() -> None:
+    w = World()
+    created = await w.service.create(
+        w.owner(), title="before", owner_organization_id=w.org.id
+    )
+    admin = actor(uuid.uuid4(), superadmin=True)
+    view = await w.service.update(
+        admin, created.id, title="after", visibility=Visibility.PUBLIC
+    )
+    assert view.title == "after" and view.visibility is Visibility.PUBLIC
+    assert w.audit.actions()[-2:] == [
+        AuditAction.COLLECTION_RENAMED,
+        AuditAction.COLLECTION_VISIBILITY_CHANGED,
+    ]

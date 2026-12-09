@@ -1,11 +1,15 @@
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import override
 
 import pytest
 from sqlalchemy import insert, text
 
+from pharma_agent.application.organizations.errors import LastOwner
+from pharma_agent.application.organizations.service import OrganizationService
 from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.audit.models import AuditAction, new_event
 from pharma_agent.domain.organizations.models import (
@@ -15,6 +19,7 @@ from pharma_agent.domain.organizations.models import (
     Organization,
 )
 from pharma_agent.domain.organizations.ports import InvitationConflict
+from pharma_agent.domain.shared.transaction import Transaction
 from pharma_agent.infra.persistence.postgres.audit_log import PostgresAuditLog
 from pharma_agent.infra.persistence.postgres.database import Database
 from pharma_agent.infra.persistence.postgres.invitation_repository import (
@@ -27,6 +32,7 @@ from pharma_agent.infra.persistence.postgres.tables import UserTable
 from pharma_agent.infra.persistence.postgres.transaction import (
     PostgresTransactionFactory,
 )
+from tests.account_fakes import MutableClock
 
 pytestmark = pytest.mark.integration
 
@@ -92,7 +98,8 @@ async def test_members_roles_and_cascade(database: Database) -> None:
         await repo.add_member(Membership(org.id, member, Role.MEMBER, NOW), t)
 
     assert await repo.get(org.id) == org
-    assert await repo.owner_count(org.id) == 1
+    async with tx.begin() as owner_tx:
+        assert await repo.owner_count(org.id, owner_tx) == 1
     assert await repo.member_count(org.id) == 2
     assert await repo.memberships_of(member) == {org.id: Role.MEMBER}
     assert await repo.list_for_user(owner) == [(org, Role.OWNER)]
@@ -200,3 +207,69 @@ async def test_audit_pages_newest_first(database: Database) -> None:
     rest = await audit.for_user(user, limit=2, cursor=(last.occurred_at, last.id.hex))
     assert [e.details["n"] for e in rest] == [0]
     assert len(await audit.all(limit=10, cursor=None)) == 3
+
+
+class SlowOwnerCountRepository(PostgresOrganizationRepository):
+    """Pauses after counting owners, so two requests overlap between check and write."""
+
+    @override
+    async def owner_count(self, organization_id: uuid.UUID, tx: Transaction) -> int:
+        count = await super().owner_count(organization_id, tx)
+        await asyncio.sleep(0.3)
+        return count
+
+
+async def test_two_owners_demoting_each_other_at_once_leave_one_owner(
+    database: Database,
+) -> None:
+    repo = SlowOwnerCountRepository(database.sessions)
+    tx = PostgresTransactionFactory(database.sessions)
+    first, second = await add_user(database, "An"), await add_user(database, "Bình")
+    org = organization()
+    async with tx.begin() as t:
+        await repo.create(org, first, t)
+        await repo.add_member(Membership(org.id, second, Role.OWNER, NOW), t)
+    service = OrganizationService(
+        organizations=repo,
+        audit=PostgresAuditLog(database.sessions),
+        tx=tx,
+        clock=MutableClock(),
+    )
+    owners = {org.id: Role.OWNER}
+    results = await asyncio.gather(
+        service.set_role(
+            Actor(first, is_superadmin=False, memberships=owners),
+            org.id,
+            second,
+            Role.EDITOR,
+        ),
+        service.set_role(
+            Actor(second, is_superadmin=False, memberships=owners),
+            org.id,
+            first,
+            Role.EDITOR,
+        ),
+        return_exceptions=True,
+    )
+    failures = [r for r in results if isinstance(r, BaseException)]
+    assert len(failures) == 1 and isinstance(failures[0], LastOwner)
+    async with tx.begin() as t:
+        assert await repo.owner_count(org.id, t) == 1
+
+
+async def test_member_counts_cover_a_page_of_organizations_at_once(
+    database: Database,
+) -> None:
+    repo = PostgresOrganizationRepository(database.sessions)
+    tx = PostgresTransactionFactory(database.sessions)
+    owner, other = await add_user(database, "An"), await add_user(database, "Bình")
+    big, small, empty_id = organization("Big"), organization("Small"), uuid.uuid4()
+    async with tx.begin() as t:
+        await repo.create(big, owner, t)
+        await repo.add_member(Membership(big.id, other, Role.MEMBER, NOW), t)
+        await repo.create(small, owner, t)
+    assert await repo.member_counts([big.id, small.id, empty_id]) == {
+        big.id: 2,
+        small.id: 1,
+        empty_id: 0,
+    }

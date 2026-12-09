@@ -253,3 +253,15 @@ async def test_concurrent_guesses_cannot_exceed_the_attempt_limit(
     assert (
         await store.find_active(OtpPurpose.VERIFY_EMAIL, "an@example.com", NOW) is None
     )
+
+
+async def test_get_many_returns_the_accounts_that_exist_in_one_call(
+    database: Database,
+) -> None:
+    repo = PostgresAccountRepository(database.sessions)
+    first = await add_user(database, "a@example.com")
+    second = await add_user(database, "b@example.com")
+    found = await repo.get_many({first, second, uuid.uuid4()})
+    assert set(found) == {first, second}
+    assert found[first].email == "a@example.com"
+    assert await repo.get_many([]) == {}

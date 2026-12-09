@@ -34,6 +34,7 @@ from pharma_agent.application.account.messages import (
     email_changed_notice,
 )
 from pharma_agent.application.errors import InvalidInput
+from pharma_agent.application.shared.limits import HOUR, Limit, LimitSlots
 from pharma_agent.domain.access.models import Role
 from pharma_agent.domain.account.codes import (
     CODE_TTL,
@@ -69,7 +70,6 @@ from pharma_agent.domain.organizations.ports import MembershipLookup
 from pharma_agent.domain.shared.clock import Clock
 
 logger = logging.getLogger(__name__)
-HOUR = 3600
 
 
 class MembershipView(BaseModel):
@@ -180,6 +180,7 @@ class AccountService:
         self._accounts = accounts
         self._codes = codes
         self._limiter = limiter
+        self._slots = LimitSlots(limiter)
         self._email = email
         self._sms = sms
         self._hasher = hasher
@@ -192,19 +193,21 @@ class AccountService:
 
     def _send_limits(
         self, purpose: OtpPurpose, destination: str, client_ip: str | None
-    ) -> list[tuple[str, int, int]]:
+    ) -> list[Limit]:
         policy = self._policy
         limits = [
-            (
+            Limit(
                 f"otp-cooldown:{purpose.value}:{destination}",
                 1,
                 policy.send_cooldown_seconds,
             ),
-            (f"otp-send:{destination}", policy.sends_per_destination_per_hour, HOUR),
+            Limit(
+                f"otp-send:{destination}", policy.sends_per_destination_per_hour, HOUR
+            ),
         ]
         if client_ip is not None:
             limits.append(
-                (f"otp-send-ip:{client_ip}", policy.sends_per_ip_per_hour, HOUR)
+                Limit(f"otp-send-ip:{client_ip}", policy.sends_per_ip_per_hour, HOUR)
             )
         return limits
 
@@ -214,27 +217,16 @@ class AccountService:
         """Take one send from every limit, or none of them and raise RateLimited.
 
         Runs before the account is looked up, so the answer never depends on whether the
-        address has an account. Each limit is taken atomically, so parallel requests
-        cannot all slip under it.
+        address has an account.
         """
-        taken: list[tuple[str, int]] = []
-        for key, limit, window in self._send_limits(purpose, destination, client_ip):
-            retry_after = await self._limiter.acquire(
-                key, limit=limit, window_seconds=window
-            )
-            if retry_after is not None:
-                for taken_key, taken_window in taken:
-                    await self._limiter.release(taken_key, window_seconds=taken_window)
-                raise RateLimited(retry_after)
-            taken.append((key, window))
+        await self._slots.take_all(self._send_limits(purpose, destination, client_ip))
 
     async def _refund_send(self, purpose: OtpPurpose, destination: str) -> None:
         """Give the address its send back: a provider failure must not cost a resend.
 
         The IP keeps the count, so a failing provider cannot be hammered from one place.
         """
-        for key, _, window in self._send_limits(purpose, destination, None):
-            await self._limiter.release(key, window_seconds=window)
+        await self._slots.release_all(self._send_limits(purpose, destination, None))
 
     async def _deliver_code(
         self,

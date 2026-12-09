@@ -1,10 +1,12 @@
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
+from typing import override
 
 import pytest
 
-from pharma_agent.application.errors import RateLimited
+from pharma_agent.application.errors import DeliveryFailed, RateLimited
 from pharma_agent.application.organizations.errors import (
     AlreadyMember,
     ForbiddenRole,
@@ -44,6 +46,21 @@ from tests.organization_fakes import (
 TOKEN = re.compile(r"/invitations/([A-Za-z0-9_-]+)")
 
 
+class StoredFirstSender(RecordingEmailSender):
+    """Records the status the invitation has in storage at the moment of sending."""
+
+    def __init__(self, invitations: InMemoryInvitations, seen: list[object]) -> None:
+        super().__init__()
+        self._invitations = invitations
+        self._seen = seen
+
+    @override
+    async def send(self, *, to: str, subject: str, text: str, html: str) -> None:
+        stored = next(iter(self._invitations.rows.values()), None)
+        self._seen.append(None if stored is None else stored.status)
+        await super().send(to=to, subject=subject, text=text, html=html)
+
+
 class Fakes:
     def __init__(self) -> None:
         self.clock = MutableClock()
@@ -60,8 +77,12 @@ class Fakes:
         return match.group(1)
 
 
-async def build() -> tuple[InvitationService, Fakes, Organization, uuid.UUID]:
+async def build(
+    *, per_email: int = 5, sender: Callable[[Fakes], RecordingEmailSender] | None = None
+) -> tuple[InvitationService, Fakes, Organization, uuid.UUID]:
     fakes = Fakes()
+    if sender is not None:
+        fakes.email = sender(fakes)
     owner = fakes.accounts.add(email="owner@example.com", email_verified=True)
     org = Organization(uuid.uuid4(), "Khoa Dược", None, None, START, START)
     fakes.organizations.organizations[org.id] = org
@@ -75,7 +96,9 @@ async def build() -> tuple[InvitationService, Fakes, Organization, uuid.UUID]:
         email=fakes.email,
         limiter=InMemoryLimiter(fakes.clock),
         clock=fakes.clock,
-        policy=InvitationPolicy(frontend_url="https://app.example"),
+        policy=InvitationPolicy(
+            frontend_url="https://app.example", invites_per_email_per_hour=per_email
+        ),
     )
     return service, fakes, org, owner.id
 
@@ -299,3 +322,55 @@ async def test_an_invitation_revoked_while_being_accepted_grants_nothing() -> No
     with pytest.raises(InvitationNotPending):
         await s.accept(actor(invitee.id), token)
     assert f.organizations.role_of(org.id, invitee.id) is None
+
+
+async def test_a_failed_audit_sends_no_email_and_gives_the_limiter_slots_back() -> None:
+    s, f, org, owner = await build(per_email=2)
+    me = as_role(owner, org, Role.OWNER)
+    view = await s.invite(me, org.id, "x@example.com", Role.MEMBER, locale="vi")
+    f.audit.fail_next = True
+    f.clock.advance(minutes=1)
+    with pytest.raises(RuntimeError):
+        await s.resend(me, org.id, view.id, locale="vi")
+    assert len(f.email.sent) == 1
+    # The failed attempt kept no slot: the second of the two per hour is still free.
+    await s.resend(me, org.id, view.id, locale="vi")
+    assert len(f.email.sent) == 2
+
+
+async def test_the_email_goes_out_only_after_the_invitation_is_stored() -> None:
+    seen: list[object] = []
+    s, _, org, owner = await build(
+        sender=lambda f: StoredFirstSender(f.invitations, seen)
+    )
+    await s.invite(
+        as_role(owner, org, Role.OWNER),
+        org.id,
+        "x@example.com",
+        Role.MEMBER,
+        locale="vi",
+    )
+    assert seen == [InvitationStatus.SENT]
+
+
+async def test_a_failed_delivery_gives_the_limiter_slots_back() -> None:
+    s, f, org, owner = await build(per_email=1)
+    me = as_role(owner, org, Role.OWNER)
+    f.email.fail = True
+    with pytest.raises(DeliveryFailed):
+        await s.invite(me, org.id, "x@example.com", Role.MEMBER, locale="vi")
+    f.email.fail = False
+    stored = next(iter(f.invitations.rows.values()))
+    await s.resend(me, org.id, stored.id, locale="vi")
+    assert len(f.email.sent) == 1
+
+
+async def test_listing_invitations_looks_up_inviter_names_in_one_query() -> None:
+    s, f, org, owner = await build()
+    me = as_role(owner, org, Role.OWNER)
+    for n in range(3):
+        await s.invite(me, org.id, f"x{n}@example.com", Role.MEMBER, locale="vi")
+    f.accounts.get_many_calls = 0
+    views = await s.list(me, org.id)
+    assert {v.invited_by_name for v in views} == {"owner@example.com"}
+    assert f.accounts.get_many_calls == 1

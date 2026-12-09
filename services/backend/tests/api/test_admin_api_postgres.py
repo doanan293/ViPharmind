@@ -87,3 +87,34 @@ async def test_the_console_is_hidden_from_everyone_but_superadmins(
             data={"username": user, "password": "S3cure-password!"},
         )
         assert refused.status_code == 400
+
+
+async def test_patching_one_organization_quota_keeps_the_other(
+    migrated_dsn: str,
+) -> None:
+    async with postgres_app(migrated_dsn) as (client, database, outbox):
+        admin = new_email()
+        await verified_register(client, outbox, admin)
+        await make_superadmin(database, admin)
+        await sign_in(client, admin)
+        created = await client.post(
+            "/api/v1/organizations",
+            json={"name": "Khoa Dược"},
+            headers=csrf_header(client),
+        )
+        url = f"/api/v1/admin/organizations/{created.json()['id']}"
+        first = await client.patch(
+            url, json={"text_quota_bytes": 1000}, headers=csrf_header(client)
+        )
+        assert first.json()["text_quota_bytes"] == 1000
+        second = await client.patch(
+            url, json={"collection_quota": 4}, headers=csrf_header(client)
+        )
+        assert second.status_code == 200
+        assert second.json()["text_quota_bytes"] == 1000
+        assert second.json()["collection_quota"] == 4
+        cleared = await client.patch(
+            url, json={"text_quota_bytes": None}, headers=csrf_header(client)
+        )
+        assert cleared.json()["text_quota_bytes"] is None
+        assert cleared.json()["collection_quota"] == 4

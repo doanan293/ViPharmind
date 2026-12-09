@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import override
@@ -58,6 +58,7 @@ class InMemoryAccounts(AccountRepository):
     def __init__(self) -> None:
         self.users: dict[uuid.UUID, AccountUser] = {}
         self.passwords: dict[uuid.UUID, str] = {}
+        self.get_many_calls = 0
 
     def add(
         self,
@@ -90,6 +91,13 @@ class InMemoryAccounts(AccountRepository):
     @override
     async def get(self, user_id: uuid.UUID) -> AccountUser | None:
         return self.users.get(user_id)
+
+    @override
+    async def get_many(
+        self, user_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, AccountUser]:
+        self.get_many_calls += 1
+        return {i: self.users[i] for i in user_ids if i in self.users}
 
     @override
     async def get_by_email(self, email: str) -> AccountUser | None:

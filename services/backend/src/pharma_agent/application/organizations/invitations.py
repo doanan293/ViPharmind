@@ -5,12 +5,13 @@ approves it; only then is a token made and the email sent. Tokens are stored has
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 
 from pydantic import BaseModel
 
-from pharma_agent.application.errors import DeliveryFailed, RateLimited
+from pharma_agent.application.errors import DeliveryFailed
 from pharma_agent.application.mail import Locale
 from pharma_agent.application.organizations.errors import (
     AlreadyMember,
@@ -24,6 +25,7 @@ from pharma_agent.application.organizations.errors import (
 )
 from pharma_agent.application.organizations.messages import invitation_email
 from pharma_agent.application.organizations.service import OrganizationView
+from pharma_agent.application.shared.limits import HOUR, Limit, LimitSlots
 from pharma_agent.domain.access import policy
 from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.account.models import normalize_email
@@ -51,8 +53,6 @@ from pharma_agent.domain.organizations.ports import (
 )
 from pharma_agent.domain.shared.clock import Clock
 from pharma_agent.domain.shared.transaction import Transaction, TransactionFactory
-
-HOUR = 3600
 
 
 @dataclass(frozen=True)
@@ -116,7 +116,7 @@ class InvitationService:
         self._audit = audit
         self._tx = tx
         self._email = email
-        self._limiter = limiter
+        self._slots = LimitSlots(limiter)
         self._clock = clock
         self._policy = policy
 
@@ -144,11 +144,9 @@ class InvitationService:
         if user_id is None:
             return ""
         user = await self._accounts.get(user_id)
-        if user is None:
-            return ""
-        return user.display_name or user.email or user.phone_number or ""
+        return "" if user is None else user.label
 
-    async def _view(self, invitation: Invitation) -> InvitationView:
+    def _view(self, invitation: Invitation, inviter_name: str) -> InvitationView:
         return InvitationView(
             id=invitation.id,
             organization_id=invitation.organization_id,
@@ -156,10 +154,13 @@ class InvitationService:
             role=invitation.role,
             status=invitation.effective_status(self._clock.now()),
             invited_by=invitation.invited_by,
-            invited_by_name=await self._name_of(invitation.invited_by),
+            invited_by_name=inviter_name,
             created_at=invitation.created_at,
             expires_at=invitation.expires_at,
         )
+
+    async def _view_one(self, invitation: Invitation) -> InvitationView:
+        return self._view(invitation, await self._name_of(invitation.invited_by))
 
     # Inside the organization ---------------------------------------------------
 
@@ -175,7 +176,18 @@ class InvitationService:
         rows = await self._invitations.list_for_organization(organization_id)
         if not policy.can_decide_invitation(actor, organization_id):
             rows = [row for row in rows if row.invited_by == actor.user_id]
-        return [await self._view(row) for row in rows]
+        senders = await self._accounts.get_many(
+            {row.invited_by for row in rows if row.invited_by is not None}
+        )
+        return [
+            self._view(
+                row,
+                ""
+                if row.invited_by is None or row.invited_by not in senders
+                else senders[row.invited_by].label,
+            )
+            for row in rows
+        ]
 
     async def invite(
         self,
@@ -225,7 +237,8 @@ class InvitationService:
             decided_at=None,
         )
         needs_approval = policy.invite_needs_approval(actor, organization_id)
-        async with self._tx.begin() as tx:
+
+        async def write_created(tx: Transaction) -> None:
             try:
                 await self._invitations.create(invitation, tx)
             except InvitationConflict as exc:
@@ -242,35 +255,79 @@ class InvitationService:
                 ),
                 tx,
             )
-            if not needs_approval:
-                invitation = await self._send(
-                    tx, actor, organization, invitation, locale
-                )
-        return await self._view(invitation)
 
-    async def _send(
+        if needs_approval:
+            async with self._tx.begin() as tx:
+                await write_created(tx)
+            return await self._view_one(invitation)
+        sent = await self._issue(actor, organization, invitation, locale, write_created)
+        return await self._view_one(sent)
+
+    async def _issue(
         self,
-        tx: Transaction,
         actor: Actor,
         organization: Organization,
         invitation: Invitation,
         locale: Locale,
+        write: Callable[[Transaction], Awaitable[None]],
     ) -> Invitation:
-        """Issue a fresh token, store its hash and send the email inside `tx`.
+        """Store the invitation as sent, then email the link.
 
-        A delivery failure raises, so the transaction rolls back and nothing is marked sent.
+        `write` runs first in the transaction (the audit event and any other rows). The
+        email goes out only after the commit, so a failed write sends nothing; a failed
+        write or delivery gives the limiter slots back.
+
+        Raises:
+            RateLimited: If the inviter or the address got too many invitations.
+            DeliveryFailed: If the email could not be sent; the invitation stays sent and
+                can be resent.
         """
-        await self._limit(actor.user_id, invitation.email)
+        taken = await self._slots.take_all(
+            [
+                Limit(
+                    f"invite-by:{actor.user_id}",
+                    self._policy.invites_per_inviter_per_hour,
+                    HOUR,
+                ),
+                Limit(
+                    f"invite-to:{invitation.email}",
+                    self._policy.invites_per_email_per_hour,
+                    HOUR,
+                ),
+            ]
+        )
         token = generate_invitation_token()
-        now = self._clock.now()
         sent = replace(
             invitation,
             status=InvitationStatus.SENT,
             token_hash=invitation_token_hash(token),
-            expires_at=now + INVITATION_TTL,
+            expires_at=self._clock.now() + INVITATION_TTL,
         )
-        if not await self._invitations.update(sent, tx, expected=invitation.status):
-            raise InvitationNotPending("the invitation changed meanwhile")
+        try:
+            async with self._tx.begin() as tx:
+                await write(tx)
+                if not await self._invitations.update(
+                    sent, tx, expected=invitation.status
+                ):
+                    raise InvitationNotPending("the invitation changed meanwhile")
+        except Exception:
+            await self._slots.release_all(taken)
+            raise
+        try:
+            await self._deliver(actor, organization, sent, token, locale)
+        except DeliveryFailed:
+            await self._slots.release_all(taken)
+            raise
+        return sent
+
+    async def _deliver(
+        self,
+        actor: Actor,
+        organization: Organization,
+        invitation: Invitation,
+        token: str,
+        locale: Locale,
+    ) -> None:
         link = f"{self._policy.frontend_url.rstrip('/')}/invitations/{token}"
         content = invitation_email(
             organization=organization.name,
@@ -288,23 +345,6 @@ class InvitationService:
             )
         except DeliveryError as exc:
             raise DeliveryFailed("the invitation could not be sent, try again") from exc
-        return sent
-
-    async def _limit(self, inviter: uuid.UUID, email: str) -> None:
-        limits = [
-            (f"invite-by:{inviter}", self._policy.invites_per_inviter_per_hour),
-            (f"invite-to:{email}", self._policy.invites_per_email_per_hour),
-        ]
-        taken: list[str] = []
-        for key, limit in limits:
-            retry_after = await self._limiter.acquire(
-                key, limit=limit, window_seconds=HOUR
-            )
-            if retry_after is not None:
-                for done in taken:
-                    await self._limiter.release(done, window_seconds=HOUR)
-                raise RateLimited(retry_after)
-            taken.append(key)
 
     async def _decide(
         self,
@@ -348,10 +388,12 @@ class InvitationService:
             raise ForbiddenRole("only owners and editors approve invitations")
         now = self._clock.now()
         decided = replace(invitation, decided_by=actor.user_id, decided_at=now)
-        async with self._tx.begin() as tx:
-            sent = await self._send(tx, actor, organization, decided, locale)
+
+        async def write(tx: Transaction) -> None:
             await self._record(tx, actor, AuditAction.INVITATION_APPROVED, invitation)
-        return await self._view(sent)
+
+        sent = await self._issue(actor, organization, decided, locale, write)
+        return await self._view_one(sent)
 
     async def reject(
         self, actor: Actor, organization_id: uuid.UUID, invitation_id: uuid.UUID
@@ -425,10 +467,12 @@ class InvitationService:
             actor, organization_id, invited_by=invitation.invited_by
         ):
             raise ForbiddenRole("you cannot resend this invitation")
-        async with self._tx.begin() as tx:
-            sent = await self._send(tx, actor, organization, invitation, locale)
+
+        async def write(tx: Transaction) -> None:
             await self._record(tx, actor, AuditAction.INVITATION_RESENT, invitation)
-        return await self._view(sent)
+
+        sent = await self._issue(actor, organization, invitation, locale, write)
+        return await self._view_one(sent)
 
     async def _close(
         self,
@@ -449,7 +493,7 @@ class InvitationService:
             ):
                 raise InvitationNotPending("the invitation changed meanwhile")
             await self._record(tx, actor, action, invitation)
-        return await self._view(closed)
+        return await self._view_one(closed)
 
     async def _record(
         self,

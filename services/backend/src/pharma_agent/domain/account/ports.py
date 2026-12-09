@@ -1,7 +1,7 @@
 """What the account use cases need from storage, delivery and password hashing."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Protocol
 
@@ -26,6 +26,12 @@ class AccountRepository(Protocol):
 
     async def get(self, user_id: uuid.UUID) -> AccountUser | None:
         """The account with `user_id`, or None."""
+        ...
+
+    async def get_many(
+        self, user_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, AccountUser]:
+        """The accounts that exist among `user_ids`, keyed by id, in one query."""
         ...
 
     async def get_by_email(self, email: str) -> AccountUser | None:

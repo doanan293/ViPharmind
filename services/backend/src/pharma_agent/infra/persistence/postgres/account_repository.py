@@ -1,6 +1,7 @@
 """AccountRepository over the fastapi-users `user` and `oauth_account` tables."""
 
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 
@@ -68,6 +69,21 @@ class PostgresAccountRepository:
     async def get(self, user_id: uuid.UUID) -> AccountUser | None:
         """The account, or None if there is no such id."""
         return await self._one(select(UserTable).where(_user.id == user_id))
+
+    async def get_many(
+        self, user_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, AccountUser]:
+        """The accounts that exist among `user_ids`, keyed by id, in one query."""
+        if not user_ids:
+            return {}
+        async with self._sessions() as session:
+            rows = (
+                (await session.execute(select(UserTable).where(_user.id.in_(user_ids))))
+                .unique()
+                .scalars()
+                .all()
+            )
+        return {row.id: _account(row) for row in rows}
 
     async def get_by_email(self, email: str) -> AccountUser | None:
         """The account with this email, ignoring case."""

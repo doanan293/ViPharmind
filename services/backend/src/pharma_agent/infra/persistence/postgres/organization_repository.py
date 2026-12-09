@@ -1,6 +1,7 @@
 """OrganizationRepository over `organizations` and `organization_members`."""
 
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 
 from sqlalchemy import (
@@ -109,6 +110,21 @@ class PostgresOrganizationRepository:
         query = select(func.count()).where(_member.organization_id == organization_id)
         async with self._sessions() as session:
             return (await session.execute(query)).scalar_one()
+
+    async def member_counts(
+        self, organization_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """Number of members per organization id, 0 for an id with none, in one query."""
+        if not organization_ids:
+            return {}
+        query = (
+            select(_member.organization_id, func.count())
+            .where(_member.organization_id.in_(organization_ids))
+            .group_by(_member.organization_id)
+        )
+        async with self._sessions() as session:
+            counts = dict((await session.execute(query)).tuples().all())
+        return {i: counts.get(i, 0) for i in organization_ids}
 
     async def create(
         self, organization: Organization, owner_id: uuid.UUID, tx: Transaction
@@ -222,14 +238,21 @@ class PostgresOrganizationRepository:
             rows = (await session.execute(query)).all()
         return {organization_id: Role(role) for organization_id, role in rows}
 
-    async def owner_count(self, organization_id: uuid.UUID) -> int:
-        """Number of owners of the organization."""
-        query = select(func.count()).where(
-            _member.organization_id == organization_id,
-            _member.role == Role.OWNER.value,
+    async def owner_count(self, organization_id: uuid.UUID, tx: Transaction) -> int:
+        """Number of owners, locking their rows (FOR UPDATE) until `tx` ends.
+
+        A concurrent request that changes the same owners waits here, then counts again
+        on the committed result.
+        """
+        query = (
+            select(_member.user_id)
+            .where(
+                _member.organization_id == organization_id,
+                _member.role == Role.OWNER.value,
+            )
+            .with_for_update()
         )
-        async with self._sessions() as session:
-            return (await session.execute(query)).scalar_one()
+        return len((await session_of(tx).execute(query)).all())
 
     async def add_member(self, membership: Membership, tx: Transaction) -> None:
         """Insert the membership inside `tx`."""

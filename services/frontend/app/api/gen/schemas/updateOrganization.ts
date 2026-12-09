@@ -6,7 +6,7 @@
  */
 
 /**
- * Both quotas of an organization; a null or missing quota restores the default.
+ * Quotas of an organization; a null quota restores the default, a missing one stays.
  */
 export interface UpdateOrganization {
   collection_quota?: number | null

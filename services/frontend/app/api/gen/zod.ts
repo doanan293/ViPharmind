@@ -538,7 +538,7 @@ export const AdminOrganizationsUpdateBody = zod
       .optional(),
   })
   .describe(
-    "Both quotas of an organization; a null or missing quota restores the default."
+    "Quotas of an organization; a null quota restores the default, a missing one stays."
   )
 
 export const AdminOrganizationsUpdateResponse = zod

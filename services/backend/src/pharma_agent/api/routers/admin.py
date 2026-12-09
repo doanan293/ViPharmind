@@ -17,6 +17,7 @@ from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import CONVERSATION_ID_PATTERN
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.admin.service import (
+    UNSET,
     AdminOrganizationPage,
     AdminOrganizationView,
     AdminUserPage,
@@ -41,7 +42,7 @@ class UpdateUser(BaseModel):
 
 
 class UpdateOrganization(BaseModel):
-    """Both quotas of an organization; a null or missing quota restores the default."""
+    """Quotas of an organization; a null quota restores the default, a missing one stays."""
 
     text_quota_bytes: int | None = Field(default=None, ge=0)
     collection_quota: int | None = Field(default=None, ge=0)
@@ -85,23 +86,18 @@ def _add_user_routes(router: APIRouter, current_superadmin: ActorDependency) -> 
     async def update_user(
         user_id: uuid.UUID, body: UpdateUser, actor: Admin, container: ContainerDep
     ) -> AdminUserView:
-        admin = require_organizations(container).admin
         sent = body.model_fields_set
-        view = await admin.get_user(actor, user_id)
-        if "is_active" in sent and body.is_active is not None:
-            view = await admin.set_user_active(actor, user_id, active=body.is_active)
-        if sent & {"text_quota_bytes", "collection_quota"}:
-            view = await admin.set_user_quotas(
-                actor,
-                user_id,
-                text_quota_bytes=body.text_quota_bytes
-                if "text_quota_bytes" in sent
-                else view.text_quota_bytes,
-                collection_quota=body.collection_quota
-                if "collection_quota" in sent
-                else view.collection_quota,
-            )
-        return view
+        return await require_organizations(container).admin.update_user(
+            actor,
+            user_id,
+            is_active=body.is_active if "is_active" in sent else None,
+            text_quota_bytes=body.text_quota_bytes
+            if "text_quota_bytes" in sent
+            else UNSET,
+            collection_quota=body.collection_quota
+            if "collection_quota" in sent
+            else UNSET,
+        )
 
 
 def _add_organization_routes(
@@ -133,11 +129,16 @@ def _add_organization_routes(
         actor: Admin,
         container: ContainerDep,
     ) -> AdminOrganizationView:
+        sent = body.model_fields_set
         return await require_organizations(container).admin.set_organization_quotas(
             actor,
             organization_id,
-            text_quota_bytes=body.text_quota_bytes,
-            collection_quota=body.collection_quota,
+            text_quota_bytes=body.text_quota_bytes
+            if "text_quota_bytes" in sent
+            else UNSET,
+            collection_quota=body.collection_quota
+            if "collection_quota" in sent
+            else UNSET,
         )
 
 

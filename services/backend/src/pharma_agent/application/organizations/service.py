@@ -23,7 +23,7 @@ from pharma_agent.domain.organizations.models import (
 )
 from pharma_agent.domain.organizations.ports import OrganizationRepository
 from pharma_agent.domain.shared.clock import Clock
-from pharma_agent.domain.shared.transaction import TransactionFactory
+from pharma_agent.domain.shared.transaction import Transaction, TransactionFactory
 
 
 class OrganizationView(BaseModel):
@@ -72,13 +72,20 @@ class OrganizationService:
         return organization
 
     async def _view(
-        self, actor: Actor, organization: Organization, role: Role | None = None
+        self,
+        actor: Actor,
+        organization: Organization,
+        role: Role | None = None,
+        *,
+        member_count: int | None = None,
     ) -> OrganizationView:
+        if member_count is None:
+            member_count = await self._organizations.member_count(organization.id)
         return OrganizationView(
             id=organization.id,
             name=organization.name,
             role=role if role is not None else actor.role_in(organization.id),
-            member_count=await self._organizations.member_count(organization.id),
+            member_count=member_count,
             created_at=organization.created_at,
         )
 
@@ -91,11 +98,13 @@ class OrganizationService:
 
     async def list_mine(self, actor: Actor) -> list[OrganizationView]:
         """List the organizations the actor belongs to, with their role in each."""
+        rows = await self._organizations.list_for_user(actor.user_id)
+        counts = await self._organizations.member_counts([o.id for o, _ in rows])
         return [
-            await self._view(actor, organization, role)
-            for organization, role in await self._organizations.list_for_user(
-                actor.user_id
+            await self._view(
+                actor, organization, role, member_count=counts.get(organization.id, 0)
             )
+            for organization, role in rows
         ]
 
     async def get(self, actor: Actor, organization_id: uuid.UUID) -> OrganizationView:
@@ -222,10 +231,13 @@ class OrganizationService:
             raise MemberNotFound(str(user_id))
         return role
 
-    async def _keep_an_owner(self, organization_id: uuid.UUID, current: Role) -> None:
+    async def _keep_an_owner(
+        self, organization_id: uuid.UUID, current: Role, tx: Transaction
+    ) -> None:
+        """Refuse to take away the last owner; counts under a lock held until `tx` ends."""
         if (
             current is Role.OWNER
-            and await self._organizations.owner_count(organization_id) <= 1
+            and await self._organizations.owner_count(organization_id, tx) <= 1
         ):
             raise LastOwner("an organization keeps at least one owner")
 
@@ -246,9 +258,9 @@ class OrganizationService:
         current = await self._member_role(organization_id, user_id)
         if current is role:
             return
-        await self._keep_an_owner(organization_id, current)
         now = self._clock.now()
         async with self._tx.begin() as tx:
+            await self._keep_an_owner(organization_id, current, tx)
             await self._organizations.set_role(organization_id, user_id, role, tx)
             await self._audit.record(
                 new_event(
@@ -277,8 +289,9 @@ class OrganizationService:
         if not policy.can_manage_members(actor, organization_id):
             raise ForbiddenRole("only owners remove members")
         current = await self._member_role(organization_id, user_id)
-        await self._keep_an_owner(organization_id, current)
-        await self._remove(actor, organization_id, user_id, AuditAction.MEMBER_REMOVED)
+        await self._remove(
+            actor, organization_id, user_id, AuditAction.MEMBER_REMOVED, current
+        )
 
     async def leave(self, actor: Actor, organization_id: uuid.UUID) -> None:
         """Remove the actor from an organization they belong to.
@@ -289,11 +302,12 @@ class OrganizationService:
         """
         if actor.role_in(organization_id) is None:
             raise OrganizationNotFound(str(organization_id))
-        owners = await self._organizations.owner_count(organization_id)
-        if not policy.can_leave(actor, organization_id, owner_count=owners):
-            raise LastOwner("an organization keeps at least one owner")
         await self._remove(
-            actor, organization_id, actor.user_id, AuditAction.MEMBER_LEFT
+            actor,
+            organization_id,
+            actor.user_id,
+            AuditAction.MEMBER_LEFT,
+            actor.role_in(organization_id),
         )
 
     async def _remove(
@@ -302,10 +316,16 @@ class OrganizationService:
         organization_id: uuid.UUID,
         user_id: uuid.UUID,
         action: AuditAction,
+        current: Role | None,
     ) -> None:
         now = self._clock.now()
         async with self._tx.begin() as tx:
-            await self._organizations.remove_member(organization_id, user_id, tx)
+            if current is Role.OWNER:
+                await self._keep_an_owner(organization_id, current, tx)
+            if not await self._organizations.remove_member(
+                organization_id, user_id, tx
+            ):
+                raise MemberNotFound(str(user_id))
             await self._audit.record(
                 new_event(
                     actor,

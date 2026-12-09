@@ -60,17 +60,11 @@ class AuditService:
 
     async def _page(self, events: list[AuditEvent], limit: int) -> AuditPage:
         items = events[:limit]
-        names: dict[uuid.UUID, str] = {}
         people = {e.actor_user_id for e in items if e.actor_user_id} | {
             e.subject_user_id for e in items if e.subject_user_id
         }
-        for user_id in people:
-            user = await self._accounts.get(user_id)
-            names[user_id] = (
-                ""
-                if user is None
-                else user.display_name or user.email or user.phone_number or ""
-            )
+        users = await self._accounts.get_many(people)
+        names = {user_id: user.label for user_id, user in users.items()}
         views = [
             AuditEventView(
                 id=event.id,

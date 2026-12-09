@@ -5,7 +5,7 @@ exits without an exception, so tests can prove that a failed change leaves no au
 """
 
 import uuid
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -60,6 +60,8 @@ class InMemoryOrganizations:
         self.memberships: dict[uuid.UUID, dict[uuid.UUID, Membership]] = {}
         self.accounts = accounts
         self.fail_next = False
+        self.member_counts_calls = 0
+        self.removal_finds_nobody = False
 
     def _maybe_fail(self) -> None:
         if self.fail_next:
@@ -187,7 +189,14 @@ class InMemoryOrganizations:
             if user_id in members
         }
 
-    async def owner_count(self, organization_id: uuid.UUID) -> int:
+    async def member_counts(
+        self, organization_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        self.member_counts_calls += 1
+        return {i: len(self.memberships.get(i, {})) for i in organization_ids}
+
+    async def owner_count(self, organization_id: uuid.UUID, tx: Transaction) -> int:
+        _tx(tx)  # the real adapter counts on the transaction's connection
         return sum(
             m.role is Role.OWNER
             for m in self.memberships.get(organization_id, {}).values()
@@ -215,7 +224,10 @@ class InMemoryOrganizations:
         self, organization_id: uuid.UUID, user_id: uuid.UUID, tx: Transaction
     ) -> bool:
         self._maybe_fail()
-        present = user_id in self.memberships.get(organization_id, {})
+        present = (
+            user_id in self.memberships.get(organization_id, {})
+            and not self.removal_finds_nobody
+        )
         _tx(tx).later(
             lambda: self.memberships.get(organization_id, {}).pop(user_id, None)
         )
@@ -275,11 +287,15 @@ class InMemoryInvitations:
 class InMemoryAuditLog:
     def __init__(self) -> None:
         self.events: list[AuditEvent] = []
+        self.fail_next = False
 
     def actions(self) -> list[AuditAction]:
         return [event.action for event in self.events]
 
     async def record(self, event: AuditEvent, tx: Transaction) -> None:
+        if self.fail_next:
+            self.fail_next = False
+            raise RuntimeError("audit unavailable")
         _tx(tx).later(lambda: self.events.append(event))
 
     def _page(
