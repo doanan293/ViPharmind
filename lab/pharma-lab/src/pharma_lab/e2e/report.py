@@ -24,8 +24,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import numpy as np
-from pharma_agent.domain.agent.schemas import JudgeOutcome
 
+from pharma_lab.agents.core.schemas import JudgeOutcome
 from pharma_lab.e2e.calibration import AGREEMENT_FILE, PPI_FILE, calibration_dir
 from pharma_lab.e2e.configs import E2EConfig
 from pharma_lab.e2e.golden import (

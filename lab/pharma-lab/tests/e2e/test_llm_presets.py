@@ -1,37 +1,35 @@
 import json
 
 import pytest
-from pharma_agent.domain.llm.models import LlmRole
 
-from pharma_lab.e2e.kernel_env import kernel_backend_env
+from pharma_lab.e2e.kernel_env import kernel_lab_env
 from pharma_lab.e2e.llm_presets import PRESETS, preset_named
+from pharma_lab.models.llm.models import LlmRole
 
 
 def env_for(name: str) -> dict[str, str]:
-    return kernel_backend_env(
+    return kernel_lab_env(
         llm_port=11434,
         rerank_port=11435,
         embedding_port=11436,
-        postgres_dsn="postgresql+psycopg://v:v@127.0.0.1:5432/v",
         qdrant_url="http://127.0.0.1:6333",
         preset=PRESETS[name],
     )
 
 
 def test_qwen_preset_env_is_byte_identical_to_current() -> None:
-    default = kernel_backend_env(
+    default = kernel_lab_env(
         llm_port=11434,
         rerank_port=11435,
         embedding_port=11436,
-        postgres_dsn="postgresql+psycopg://v:v@127.0.0.1:5432/v",
         qdrant_url="http://127.0.0.1:6333",
     )
 
     assert env_for("qwen") == default
-    assert default["PHARMA_LLM__ROLES__AGENT__MODEL"] == "qwen3.5:9b-q8_0"
-    assert default["PHARMA_LLM__DEFAULT__API_KEY"] == "kernel"
-    assert not [k for k in default if k.startswith("PHARMA_LLM__DEFAULT__EXTRA")]
-    assert len(default) == 15 + 4 * len(LlmRole)
+    assert default["LAB_LLM__ROLES__AGENT__MODEL"] == "qwen3.5:9b-q8_0"
+    assert default["LAB_LLM__DEFAULT__API_KEY"] == "kernel"
+    assert not [k for k in default if k.startswith("LAB_LLM__DEFAULT__EXTRA")]
+    assert len(default) == 14 + 4 * len(LlmRole)
 
 
 @pytest.mark.parametrize("name", sorted(PRESETS))
@@ -39,7 +37,7 @@ def test_every_llm_role_is_covered_by_every_preset(name: str) -> None:
     assert set(PRESETS[name].roles) == {role.name for role in LlmRole}
     values = env_for(name)
     for role in LlmRole:
-        assert f"PHARMA_LLM__ROLES__{role.name}__MODEL" in values
+        assert f"LAB_LLM__ROLES__{role.name}__MODEL" in values
 
 
 @pytest.mark.parametrize("name", ["gemini", "opus"])
@@ -53,27 +51,27 @@ def test_proxy_presets_point_at_localhost_only(name: str) -> None:
     urls += [
         v
         for k, v in values.items()
-        if k.startswith("PHARMA_LLM__ROLES__") and k.endswith("BASE_URL")
+        if k.startswith("LAB_LLM__ROLES__") and k.endswith("BASE_URL")
     ]
     assert urls
     assert set(urls) == {"http://127.0.0.1:8317/v1"}
-    assert values["PHARMA_LLM__DEFAULT__API_KEY"] == "proxypal-local"
+    assert values["LAB_LLM__DEFAULT__API_KEY"] == "proxypal-local"
     # Retrieval still runs on the kernel's own servers.
-    assert values["PHARMA_RETRIEVAL__RERANK__BASE_URL"] == "http://127.0.0.1:11435"
+    assert values["LAB_RETRIEVAL__RERANK__BASE_URL"] == "http://127.0.0.1:11435"
 
 
 def test_opus_sets_minimal_reasoning_effort() -> None:
     values = env_for("opus")
 
-    assert values["PHARMA_LLM__ROLES__ANSWER__MODEL"] == "claude-opus-5-5"
+    assert values["LAB_LLM__ROLES__ANSWER__MODEL"] == "claude-opus-5-5"
     for role in LlmRole:
-        assert values[f"PHARMA_LLM__ROLES__{role.name}__REASONING_EFFORT"] == "minimal"
+        assert values[f"LAB_LLM__ROLES__{role.name}__REASONING_EFFORT"] == "minimal"
 
 
 def test_gemini_uses_its_model_and_no_qwen_body() -> None:
     values = env_for("gemini")
 
-    assert values["PHARMA_LLM__ROLES__ANSWER__MODEL"] == "gemini-3.8-flash-high"
+    assert values["LAB_LLM__ROLES__ANSWER__MODEL"] == "gemini-3.8-flash-high"
     assert "enable_thinking" not in json.dumps(values)
 
 
@@ -98,6 +96,6 @@ def test_gemini_uses_flash_lite_for_the_cheap_roles() -> None:
     values = env_for("gemini")
 
     for role in ("GUARDRAIL", "REPHRASE"):
-        assert values[f"PHARMA_LLM__ROLES__{role}__MODEL"] == "gemini-3.1-flash-lite"
+        assert values[f"LAB_LLM__ROLES__{role}__MODEL"] == "gemini-3.1-flash-lite"
     for role in ("JUDGE", "REFINE", "ANSWER", "SUMMARIZER", "AGENT"):
-        assert values[f"PHARMA_LLM__ROLES__{role}__MODEL"] == "gemini-3.8-flash-high"
+        assert values[f"LAB_LLM__ROLES__{role}__MODEL"] == "gemini-3.8-flash-high"

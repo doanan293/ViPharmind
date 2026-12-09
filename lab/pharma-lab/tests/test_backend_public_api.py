@@ -1,9 +1,6 @@
 import importlib
-import inspect
 
 import pytest
-from pharma_agent.application.chat.context import PipelineOptions, TurnDeps
-from pharma_agent.application.chat.runner import ChatTurnRunner, TurnOutcome
 
 from pharma_lab.bundle.chunker import CHUNKER_VERSION, chunk_document
 from pharma_lab.bundle.contract import (
@@ -12,17 +9,8 @@ from pharma_lab.bundle.contract import (
     TARGET_CHUNK_CHARS,
     model_slug,
 )
-from pharma_lab.runtime.agent_wiring import (
-    RetrievalStack,
-    build_retrieval_service,
-)
 
 PUBLIC_MODULES = (
-    # The E2E harness runs the chat graph in-process.
-    "pharma_agent.application.chat.context",
-    "pharma_agent.application.chat.graph",
-    "pharma_agent.application.chat.react_graph",
-    "pharma_agent.application.chat.runner",
     "pharma_agent.infra.llm.openai_adapter",
     "pharma_agent.shared.settings",
 )
@@ -39,15 +27,3 @@ def test_pinned_backend_names_have_expected_values() -> None:
     assert (TARGET_CHUNK_CHARS, MAX_CHUNK_CHARS) == (4200, 5600)
     assert model_slug("qwen3-embedding:4b-q8_0") == "qwen3_embedding_4b_q8_0"
     assert callable(chunk_document)
-    assert "embedder" in inspect.signature(build_retrieval_service).parameters
-    assert RetrievalStack.__name__ == "RetrievalStack"
-
-
-def test_chat_runner_accepts_pipeline_options() -> None:
-    assert "pipeline" in inspect.signature(ChatTurnRunner).parameters
-    assert PipelineOptions() == PipelineOptions(rephrase=True, judge_refine=True)
-    assert "context_text" in TurnOutcome.model_fields
-
-
-def test_turn_deps_carry_the_react_agent_model() -> None:
-    assert "agent_model" in inspect.signature(TurnDeps).parameters

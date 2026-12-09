@@ -20,6 +20,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
+from pharma_lab.common.settings import LabSettings, LlmEndpoint
 from pharma_lab.e2e.configs import E2EConfig, config_label
 from pharma_lab.e2e.golden import Category, GoldenItem
 from pharma_lab.e2e.golden_changes import reconcile_golden
@@ -48,6 +49,7 @@ from pharma_lab.integrations.kaggle.models import (
 )
 from pharma_lab.integrations.kaggle.sessions import ReservedAccount
 from pharma_lab.integrations.kaggle.shards import Shard, WorkUnit
+from pharma_lab.models.llm.models import LlmRole
 from pharma_lab.runtime.runtime_profiles import RuntimeCandidate
 
 SEPARATOR = "\x1f"
@@ -426,12 +428,8 @@ def link_tree(source: Path, target: Path) -> None:
 def check_no_decision_roles(env_file: Path) -> None:
     """A kernel cannot reach the local decision model; refuse instead of answering with
     a different one."""
-    from pharma_agent.domain.llm.models import LlmRole
-    from pharma_agent.shared.settings import LlmEndpoint, Settings
-
     # Read the declared providers, not `resolve()`: an env file may configure no LLM.
-    # Same source as the kernel env builder (PHARMA_*) until the agents move to the lab.
-    llm = Settings(_env_file=env_file).llm
+    llm = LabSettings(_env_file=env_file).llm
     roles = [
         role
         for role in LlmRole

@@ -6,16 +6,16 @@ import time
 from collections.abc import AsyncIterator, Sequence
 from typing import TypeVar
 
-from pharma_agent.domain.llm.models import (
+from pydantic import BaseModel
+
+from pharma_lab.e2e.records import TokenUsage
+from pharma_lab.models.llm.models import (
     ChatMessage,
     LlmRole,
     LlmUsage,
     StreamDelta,
 )
-from pharma_agent.domain.llm.port import LlmPort
-from pydantic import BaseModel
-
-from pharma_lab.e2e.records import TokenUsage
+from pharma_lab.models.llm.port import LlmPort
 
 T = TypeVar("T", bound=BaseModel)
 

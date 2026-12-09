@@ -1,8 +1,4 @@
-"""LLM fakes typed with the lab's own LLM port (`pharma_lab.models.llm`).
-
-`factories.py` keeps the backend-typed twins the executor tests still need; they go when the
-agents move to the lab.
-"""
+"""LLM fakes typed with the lab's own LLM port (`pharma_lab.models.llm`)."""
 
 from __future__ import annotations
 

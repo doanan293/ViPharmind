@@ -121,7 +121,7 @@ class JudgeRequest:
     # Configuration directory name, e.g. full or full+guard=false.
     config: str
     golden_path: Path
-    backend_env_file: Path
+    env_file: Path
     concurrency: int = 4
     force: bool = False
     judge_model: str = JUDGE_MODEL
@@ -284,7 +284,7 @@ async def rejudge_citations(
 def run_citation_rejudge(request: JudgeRequest) -> JudgeSummary:
     """Re-run only the citation-support judgement of one configuration."""
     directory = config_dir(request.run_root, request.config)
-    settings = LabSettings(_env_file=request.backend_env_file)
+    settings = LabSettings(_env_file=request.env_file)
     pin_judge(
         directory,
         model=request.judge_model,
@@ -311,7 +311,7 @@ def run_judge(request: JudgeRequest) -> JudgeSummary:
     answers_path = directory / ANSWERS_FILE
     if not answers_path.is_file():
         raise ValueError(f"no answers to judge: {answers_path}")
-    settings = LabSettings(_env_file=request.backend_env_file)
+    settings = LabSettings(_env_file=request.env_file)
     golden = load_golden(request.golden_path)
     reconcile_golden(directory, request.golden_path, golden)
     items = {item.item_id: item for item in golden}

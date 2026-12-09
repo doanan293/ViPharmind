@@ -321,9 +321,7 @@ class Follower:
 
 def fake_judging(entered: list[tuple], follower: Follower):
     @contextmanager
-    def judging(
-        plan, *, enabled, backend_env_file, golden, judge_model, judge_reasoning
-    ):
+    def judging(plan, *, enabled, env_file, golden, judge_model, judge_reasoning):
         entered.append((enabled, judge_model, judge_reasoning))
         yield follower if enabled else None
 
@@ -408,7 +406,7 @@ def test_judging_context_starts_and_stops_the_follower(tmp_path, monkeypatch):
     with e2e_command.judging(
         plan,
         enabled=True,
-        backend_env_file=tmp_path / ".env",
+        env_file=tmp_path / ".env",
         golden=tmp_path / "g",
         judge_model="m",
     ):
@@ -418,7 +416,7 @@ def test_judging_context_starts_and_stops_the_follower(tmp_path, monkeypatch):
         e2e_command.judging(
             plan,
             enabled=True,
-            backend_env_file=tmp_path / ".env",
+            env_file=tmp_path / ".env",
             golden=tmp_path / "g",
             judge_model="m",
         ),

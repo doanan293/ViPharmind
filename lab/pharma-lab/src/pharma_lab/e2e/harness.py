@@ -6,16 +6,18 @@ import asyncio
 import json
 import math
 import time
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from pharma_agent.domain.retrieval.models import Query, QueryOrigin
-from pharma_agent.domain.retrieval.service import RetrievalService
-from pharma_agent.shared.settings import Settings
-
+from pharma_lab.agents.wiring import agent_deps, decision_roles
 from pharma_lab.artifacts.manifest import sha256_file, write_json
+from pharma_lab.bundle.contract import KnowledgeBundle
+from pharma_lab.bundle.files import read_bundle
+from pharma_lab.common.identity import release_id_for_bundle
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.configs import (
     E2EConfig,
     config_label,
@@ -41,25 +43,39 @@ from pharma_lab.e2e.run_identity import (
     identity_from_settings,
     open_run,
 )
-from pharma_lab.runtime.agent_wiring import build_application
+from pharma_lab.models.llm.openai_adapter import OpenAiLlmAdapter
+from pharma_lab.models.llm.systemone import SystemOneAdapter
+from pharma_lab.retrieval.engine.bundle_reader import bundle_digest
+from pharma_lab.retrieval.engine.models import Query, QueryOrigin
+from pharma_lab.retrieval.engine.service import RetrievalService
+from pharma_lab.retrieval.engine.stack import build_engine
 
 NO_RELEASE = "none"
 
 
-async def current_release_id(service: RetrievalService, probe_query: str) -> str:
-    """The one published release the backend's retrieval answers `probe_query` from."""
+def bundle_release_id(bundle: KnowledgeBundle) -> uuid.UUID:
+    """The release a run answers from: the one the bundle's digest names."""
+    return release_id_for_bundle(bundle_digest(bundle))
+
+
+async def check_bundle_indexed(
+    service: RetrievalService, probe_query: str, release_id: uuid.UUID
+) -> None:
+    """Refuse a run whose Qdrant collection holds no points of the bundle's release.
+
+    Without them every turn would search nothing and score as an abstention.
+    """
     result = await service.search(
         [Query(text=probe_query, origin=QueryOrigin.INITIAL)], rerank_query=probe_query
     )
     if result.error is not None:
-        raise RuntimeError(f"backend retrieval failed: {result.error}")
-    releases = {str(hit.release_id) for hit in result.items}
-    if len(releases) != 1:
+        raise RuntimeError(f"retrieval failed: {result.error}")
+    releases = {hit.release_id for hit in result.items}
+    if releases != {release_id}:
         raise RuntimeError(
-            "Expected hits from exactly one published release, found "
-            f"{sorted(releases)}; run `python scripts/corpus.py import ... --publish` first"
+            f"expected hits from the bundle's release {release_id}, found "
+            f"{sorted(map(str, releases))}; load the bundle into Qdrant with load_index"
         )
-    return releases.pop()
 
 
 class TurnExecutor(Protocol):
@@ -187,7 +203,9 @@ class E2ERunRequest:
     run_root: Path
     config: E2EConfig
     golden_path: Path
-    backend_env_file: Path
+    env_file: Path
+    # The knowledge bundle the chunk text and the release id come from.
+    bundle: Path
     concurrency: int = 8
     retry_errors: bool = False
     limit: int | None = None
@@ -233,13 +251,16 @@ def run_extra(concurrency: int, software: Mapping[str, object]) -> dict[str, obj
     return extra
 
 
-def with_deadline(settings: Settings, seconds: float | None) -> Settings:
+def with_deadline(settings: LabSettings, seconds: float | None) -> LabSettings:
     if seconds is None:
         return settings
     if seconds <= 0:
         raise ValueError("--deadline-seconds must be positive")
-    budget = settings.budget.model_copy(update={"deadline_seconds": seconds})
-    return settings.model_copy(update={"budget": budget})
+    agent = settings.agent
+    budget = agent.budget.model_copy(update={"deadline_seconds": seconds})
+    return settings.model_copy(
+        update={"agent": agent.model_copy(update={"budget": budget})}
+    )
 
 
 def release_probe(golden: Sequence[GoldenItem]) -> str:
@@ -262,9 +283,7 @@ def run_e2e(request: E2ERunRequest) -> RunSummary:
         limit=request.limit,
         category=request.category,
     )
-    settings = settings_for(
-        Settings(_env_file=request.backend_env_file), request.config
-    )
+    settings = settings_for(LabSettings(_env_file=request.env_file), request.config)
     settings = with_deadline(settings, request.deadline_seconds)
     pipeline = parse_pipeline_options(
         pipeline_for(request.config), request.pipeline_options
@@ -272,55 +291,71 @@ def run_e2e(request: E2ERunRequest) -> RunSummary:
     label = config_label(request.config, request.pipeline_options)
     directory = config_dir(request.run_root, label)
     reconcile_golden(directory, request.golden_path, golden)
-    probe = release_probe(golden)
-    app = build_application(settings)
+    # The closed-book baseline reads no corpus, so it has no release.
+    bundle = read_bundle(request.bundle) if uses_retrieval(request.config) else None
+    release_id = NO_RELEASE if bundle is None else str(bundle_release_id(bundle))
+    store = JsonlStore(directory / ANSWERS_FILE, AnswerRecord)
+    llm = OpenAiLlmAdapter(settings.llm)
+
+    def open_directory() -> None:
+        open_run(
+            directory,
+            identity_from_settings(
+                settings,
+                golden_sha256=sha256_file(request.golden_path),
+                config=label,
+                pipeline=pipeline_record(pipeline),
+                release_id=release_id,
+            ),
+            commit=request.commit or git_commit(Path(__file__).resolve().parent),
+            extra=run_extra(request.concurrency, request.software),
+        )
+
+    def answer_all(executor: TurnExecutor) -> RunSummary:
+        return runner.run(
+            run_items(
+                items,
+                executor,
+                store,
+                config=label,
+                concurrency=request.concurrency,
+                retry_errors=request.retry_errors,
+                decision_guard=DecisionVersionGuard(directory),
+                stop_at=request.stop_at,
+                session=request.session,
+            )
+        )
+
     with asyncio.Runner() as runner:
+        if bundle is None:
+            open_directory()
+            return answer_all(ClosedBookExecutor(llm=llm, config=label))
+        engine = build_engine(settings, bundle)
+        decision = SystemOneAdapter(settings.llm) if decision_roles(settings) else None
         try:
-            # The closed-book baseline reads no corpus, so it has no release.
-            release_id = (
-                runner.run(current_release_id(app.retrieval.service, probe))
-                if uses_retrieval(request.config)
-                else NO_RELEASE
+            runner.run(
+                check_bundle_indexed(
+                    engine.service, release_probe(golden), uuid.UUID(release_id)
+                )
             )
-            open_run(
-                directory,
-                identity_from_settings(
-                    settings,
-                    golden_sha256=sha256_file(request.golden_path),
-                    config=label,
-                    pipeline=pipeline_record(pipeline),
-                    release_id=release_id,
-                ),
-                commit=request.commit or git_commit(Path(__file__).resolve().parent),
-                extra=run_extra(request.concurrency, request.software),
+            open_directory()
+            deps = agent_deps(
+                settings, retrieval=engine.service, llm=llm, decision=decision
             )
-            executor: TurnExecutor = (
+            return answer_all(
                 BackendTurnExecutor(
                     graph=graph_for(request.config),
-                    llm=app.deps.llm,
-                    retrieval=app.retrieval.service,
-                    limits=settings.budget,
+                    llm=deps.llm,
+                    retrieval=deps.retrieval,
+                    limits=settings.agent.budget,
                     pipeline=pipeline,
                     config=label,
-                    decisions=app.deps.decisions,
-                    guard_thresholds=app.deps.guardrail.thresholds,
-                    agent_model=app.deps.agent_model,
-                )
-                if uses_retrieval(request.config)
-                else ClosedBookExecutor(llm=app.deps.llm, config=label)
-            )
-            return runner.run(
-                run_items(
-                    items,
-                    executor,
-                    JsonlStore(directory / ANSWERS_FILE, AnswerRecord),
-                    config=label,
-                    concurrency=request.concurrency,
-                    retry_errors=request.retry_errors,
-                    decision_guard=DecisionVersionGuard(directory),
-                    stop_at=request.stop_at,
-                    session=request.session,
+                    decisions=deps.decisions,
+                    guard_thresholds=deps.guardrail.thresholds,
+                    agent_model=deps.agent_model,
                 )
             )
         finally:
-            runner.run(app.aclose())
+            runner.run(engine.aclose())
+            if decision is not None:
+                runner.run(decision.aclose())

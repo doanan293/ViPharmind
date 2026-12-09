@@ -4,6 +4,13 @@ import re
 
 ELLIPSIS = "…"
 _WHITESPACE_RE = re.compile(r"\s+")
+# Markdown block markers at the start of a line: headings, bullets, numbered items. A
+# leading ">" stays: in the formulary it is a threshold ("> 50 ml/phút"), not a quote.
+_BLOCK_MARKER_RE = re.compile(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)")
+# Emphasis markers around words (**bold**, __bold__, *italic*, _italic_).
+_EMPHASIS_RE = re.compile(
+    r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1|(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\3(?![\w*])"
+)
 
 
 def _is_table_rule(line: str) -> bool:
@@ -25,3 +32,14 @@ def make_snippet(text: str, max_chars: int) -> str:
         if boundary > 0:
             head = head[:boundary]
     return head.rstrip() + ELLIPSIS
+
+
+def make_preview(text: str, max_chars: int) -> str:
+    """Like make_snippet, for people to read.
+
+    Markdown heading, list and emphasis markers are dropped. The agent's own evidence
+    views keep make_snippet.
+    """
+    lines = [_BLOCK_MARKER_RE.sub("", line) for line in text.splitlines()]
+    plain = _EMPHASIS_RE.sub(lambda m: m.group(2) or m.group(4), "\n".join(lines))
+    return make_snippet(plain, max_chars)

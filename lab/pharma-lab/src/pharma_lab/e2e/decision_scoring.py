@@ -16,7 +16,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from pharma_agent.domain.agent.decisions import (
+from pharma_lab.agents.core.conversation.models import ConversationContext
+from pharma_lab.agents.core.schemas import JudgeOutcome
+from pharma_lab.agents.decision.questions import (
     GuardThresholds,
     guard_questions,
     guard_state,
@@ -24,9 +26,6 @@ from pharma_agent.domain.agent.decisions import (
     judge_decision,
     judge_questions,
 )
-from pharma_agent.domain.agent.schemas import JudgeOutcome
-from pharma_agent.domain.conversation.models import ConversationContext
-
 from pharma_lab.artifacts.manifest import iter_jsonl_objects, sha256_file
 from pharma_lab.e2e.decision_metrics import (
     accuracy_at,

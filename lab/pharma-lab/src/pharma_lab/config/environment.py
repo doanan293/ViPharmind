@@ -8,9 +8,9 @@ from pharma_lab.config.paths import REPO_ROOT
 
 # The repository's single .env (see .env.example at the repository root).
 PROJECT_ENV_FILE = REPO_ROOT / ".env"
-# Backend settings stay in the file the run names with --backend-env-file; a process
-# variable would override it key by key.
-BACKEND_OWNED_PREFIXES = ("PHARMA_", "CRON_SECRET")
+# Settings (the lab's LAB_*, the backend's PHARMA_*) stay in the file a command names with
+# --env-file; a process variable would override it key by key.
+SETTINGS_OWNED_PREFIXES = ("LAB_", "PHARMA_", "CRON_SECRET")
 
 
 def parse_env_file(path: Path) -> dict[str, str]:
@@ -42,5 +42,5 @@ def load_project_env(
 ) -> None:
     target = os.environ if environ is None else environ
     for key, value in parse_env_file(path).items():
-        if not key.startswith(BACKEND_OWNED_PREFIXES):
+        if not key.startswith(SETTINGS_OWNED_PREFIXES):
             target.setdefault(key, value)

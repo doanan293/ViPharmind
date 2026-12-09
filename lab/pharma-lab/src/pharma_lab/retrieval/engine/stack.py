@@ -55,6 +55,16 @@ def build_qdrant_client(settings: LabSettings) -> AsyncQdrantClient:
     )
 
 
+def retrieval_config(settings: LabSettings) -> RetrievalConfig:
+    """Candidate and rerank counts of the retrieval service, from `settings.retrieval`."""
+    retrieval = settings.retrieval
+    return RetrievalConfig(
+        candidate_k=retrieval.candidate_k,
+        rerank_top_n=retrieval.rerank.top_n,
+        rerank_candidates=retrieval.rerank.max_candidates,
+    )
+
+
 def build_engine(
     settings: LabSettings,
     bundle: KnowledgeBundle,
@@ -87,15 +97,7 @@ def build_engine(
     reader = BundleCorpusReader(bundle)
     retriever = retriever_from_settings(settings, qdrant, query_embedder, reader)
     reranker = build_reranker(retrieval.rerank)
-    service = RetrievalService(
-        retriever,
-        reranker,
-        RetrievalConfig(
-            candidate_k=retrieval.candidate_k,
-            rerank_top_n=retrieval.rerank.top_n,
-            rerank_candidates=retrieval.rerank.max_candidates,
-        ),
-    )
+    service = RetrievalService(retriever, reranker, retrieval_config(settings))
     return RetrievalEngine(
         service=service,
         retriever=retriever,

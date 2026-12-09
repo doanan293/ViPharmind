@@ -1,7 +1,7 @@
 """Run the e2e harness inside the kernel's venv: every shard entry (a configuration with
 its pipeline options and the golden items to answer), then one retry pass for failed turns.
 
-Usage: python -m pharma_lab.e2e.kernel_harness JOB GOLDEN RUN_ROOT
+Usage: python -m pharma_lab.e2e.kernel_harness JOB GOLDEN RUN_ROOT BUNDLE
 """
 
 from __future__ import annotations
@@ -17,10 +17,10 @@ DEADLINE_SECONDS = 900.0
 DEFAULT_CONCURRENCY = 8
 
 
-def run_job(job_path: Path, golden_path: Path, run_root: Path) -> None:
+def run_job(job_path: Path, golden_path: Path, run_root: Path, bundle: Path) -> None:
     job = json.loads(job_path.read_text(encoding="utf-8"))
     # No env file: the kernel's settings come from the environment only.
-    env_file = run_root.parent / "no-backend.env"
+    env_file = run_root.parent / "no-settings.env"
     for entry in job["shards"]:
         for retry_errors in (False, True):
             summary = run_e2e(
@@ -28,7 +28,8 @@ def run_job(job_path: Path, golden_path: Path, run_root: Path) -> None:
                     run_root=run_root,
                     config=E2EConfig(entry["config"]),
                     golden_path=golden_path,
-                    backend_env_file=env_file,
+                    env_file=env_file,
+                    bundle=bundle,
                     retry_errors=retry_errors,
                     concurrency=int(job.get("concurrency", DEFAULT_CONCURRENCY)),
                     only_ids=frozenset(entry["item_ids"]),
@@ -51,4 +52,4 @@ def run_job(job_path: Path, golden_path: Path, run_root: Path) -> None:
 
 
 if __name__ == "__main__":
-    run_job(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    run_job(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))

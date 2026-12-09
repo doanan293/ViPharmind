@@ -1,12 +1,12 @@
 import asyncio
 
-from pharma_agent.domain.llm.models import ChatRole, LlmRole
-from pharma_agent.domain.llm.port import LlmError
-from tests.e2e.factories import ScriptedLlm
+from tests.e2e.llm_fakes import ScriptedLlm
 from tests.e2e.test_executor import item
 
 from pharma_lab.e2e.configs import E2EConfig, uses_retrieval
 from pharma_lab.e2e.executor import ClosedBookExecutor
+from pharma_lab.models.llm.models import ChatRole, LlmRole
+from pharma_lab.models.llm.port import LlmError
 
 
 def test_closed_book_asks_the_answer_model_with_history_and_no_documents():

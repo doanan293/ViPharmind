@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from typing import Any, TypeVar
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel, LanguageModelInput
@@ -12,53 +12,13 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolCall, UsageMetad
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import Runnable
 from langchain_core.tools import BaseTool
-from pharma_agent.domain.llm.decision import Decision, NoulQuestion
-from pharma_agent.domain.llm.models import (
-    ChatMessage,
-    LlmRole,
-    LlmUsage,
-    StreamDelta,
-)
-from pharma_agent.domain.retrieval.models import Hit, Query, ReleaseScope
-from pharma_agent.domain.retrieval.service import RetrievalConfig, RetrievalService
-from pharma_agent.infra.retrieval.llama_cpp_reranker import NoopReranker
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-T = TypeVar("T", bound=BaseModel)
-
-
-class ScriptedLlm:
-    """Returns scripted structured results per role and a fixed streamed answer."""
-
-    def __init__(
-        self, answer: str = "Trả lời [1].", stream_error: Exception | None = None
-    ) -> None:
-        self.answer = answer
-        self.stream_error = stream_error
-        self.scripts: dict[LlmRole, list[BaseModel | Exception]] = {}
-        self.calls: list[tuple[LlmRole, list[ChatMessage]]] = []
-
-    def script(self, role: LlmRole, *responses: BaseModel | Exception) -> None:
-        self.scripts.setdefault(role, []).extend(responses)
-
-    async def structured(
-        self, role: LlmRole, messages: Sequence[ChatMessage], schema: type[T]
-    ) -> tuple[T, LlmUsage]:
-        self.calls.append((role, list(messages)))
-        response = self.scripts[role].pop(0)
-        if isinstance(response, Exception):
-            raise response
-        assert isinstance(response, schema)
-        return response, LlmUsage(prompt_tokens=10, completion_tokens=2)
-
-    async def stream(
-        self, role: LlmRole, messages: Sequence[ChatMessage]
-    ) -> AsyncIterator[StreamDelta]:
-        self.calls.append((role, list(messages)))
-        if self.stream_error is not None:
-            raise self.stream_error
-        yield StreamDelta(text=self.answer)
-        yield StreamDelta(usage=LlmUsage(prompt_tokens=100, completion_tokens=20))
+from pharma_lab.models.llm.decision import Decision, NoulQuestion
+from pharma_lab.models.llm.models import LlmRole
+from pharma_lab.retrieval.engine.models import Hit, Query, ReleaseScope
+from pharma_lab.retrieval.engine.rerankers import NoopReranker
+from pharma_lab.retrieval.engine.service import RetrievalConfig, RetrievalService
 
 
 class ScriptedChatModel(BaseChatModel):

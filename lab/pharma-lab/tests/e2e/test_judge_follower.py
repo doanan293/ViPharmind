@@ -15,7 +15,7 @@ def request_for(root: Path):
             run_root=root,
             config=label,
             golden_path=root / "golden.jsonl",
-            backend_env_file=root / ".env",
+            env_file=root / ".env",
         )
 
     return factory

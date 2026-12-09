@@ -3,16 +3,11 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
-from pharma_agent.application.chat.context import PipelineOptions
-from pharma_agent.domain.agent.schemas import JudgeDecision, JudgeOutcome
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.shared.settings import (
-    LlmEndpoint,
-    LlmSettings,
-    Settings,
-)
-from tests.e2e.factories import ScriptedLlm
+from tests.e2e.llm_fakes import ScriptedLlm
 
+from pharma_lab.agents.core.schemas import JudgeDecision, JudgeOutcome
+from pharma_lab.agents.routing.context import PipelineOptions
+from pharma_lab.common.settings import LabSettings, LlmEndpoint, LlmSettings
 from pharma_lab.e2e.configs import (
     E2EConfig,
     config_label,
@@ -30,10 +25,11 @@ from pharma_lab.e2e.run_identity import (
     identity_from_settings,
     open_run,
 )
+from pharma_lab.models.llm.models import LlmRole
 
 
-def base_settings() -> Settings:
-    return Settings(
+def base_settings() -> LabSettings:
+    return LabSettings(
         _env_file=None,
         langfuse={"public_key": "pk", "secret_key": "sk"},
         llm={"default": {"api_key": "sk-test", "model": "Qwen/Qwen3.5-9B"}},
@@ -148,7 +144,7 @@ async def test_recording_llm_counts_calls_per_role() -> None:
     assert all(entry.seconds >= 0 for entry in usage.values())
 
 
-def identity(settings: Settings, **changes: str) -> RunIdentity:
+def identity(settings: LabSettings, **changes: str) -> RunIdentity:
     values = {"golden_sha256": "g" * 64, "config": "full", "release_id": "r1"}
     values.update(changes)
     return identity_from_settings(
@@ -171,7 +167,7 @@ def test_identity_records_models_without_secrets() -> None:
 
 
 def test_identity_records_extra_body_only_when_set() -> None:
-    settings = Settings(
+    settings = LabSettings(
         _env_file=None,
         langfuse={"public_key": "pk", "secret_key": "sk"},
         llm={
@@ -195,7 +191,7 @@ def test_identity_records_extra_body_only_when_set() -> None:
 
 
 def test_identity_records_output_cap_only_when_set() -> None:
-    settings = Settings(
+    settings = LabSettings(
         _env_file=None,
         langfuse={"public_key": "pk", "secret_key": "sk"},
         llm={
@@ -206,6 +202,55 @@ def test_identity_records_output_cap_only_when_set() -> None:
     current = identity(settings)
     assert current.role_models["judge"]["max_output_tokens"] == 512
     assert "max_output_tokens" not in current.role_models["answer"]
+
+
+def test_identity_records_the_agent_budget_under_the_same_key() -> None:
+    settings = LabSettings(
+        _env_file=None,
+        llm={"default": {"api_key": "k", "model": "m"}},
+        agent={"budget": {"deadline_seconds": 600}},
+    )
+    current = identity(settings)
+    assert current.budget == settings.agent.budget.model_dump()
+    assert current.budget["deadline_seconds"] == 600
+    assert list(asdict(current)) == [
+        "golden_sha256",
+        "config",
+        "pipeline",
+        "release_id",
+        "retrieval",
+        "rerank",
+        "role_models",
+        "budget",
+    ]
+
+
+def test_identity_records_tuned_guard_thresholds_of_the_decision_model() -> None:
+    llm = {
+        "default": {"api_key": "k", "model": "m"},
+        "roles": {"guardrail": {"provider": "systemone"}},
+    }
+    default = identity(LabSettings(_env_file=None, llm=llm))
+    tuned = identity(
+        LabSettings(_env_file=None, llm=llm, agent={"guard": {"block": 0.6}})
+    )
+    llm_guard = identity(
+        LabSettings(
+            _env_file=None,
+            llm={"default": {"api_key": "k", "model": "m"}},
+            agent={"guard": {"block": 0.6}},
+        )
+    )
+
+    assert "guard_thresholds" not in default.role_models["guardrail"]
+    assert tuned.role_models["guardrail"]["guard_thresholds"] == {
+        "block": 0.6,
+        "review": 0.35,
+        "scope": 0.5,
+        "asks": 0.5,
+    }
+    # The LLM guard reads no thresholds.
+    assert "guard_thresholds" not in llm_guard.role_models["guardrail"]
 
 
 def test_open_run_resumes_only_the_same_identity(tmp_path: Path) -> None:

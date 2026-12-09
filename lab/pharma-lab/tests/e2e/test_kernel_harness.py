@@ -36,7 +36,10 @@ def test_each_shard_entry_runs_twice_under_its_own_label(
     monkeypatch.setattr(kernel_harness, "run_e2e", fake_run)
 
     kernel_harness.run_job(
-        job_path, tmp_path / "golden.jsonl", tmp_path / "runs" / "r1"
+        job_path,
+        tmp_path / "golden.jsonl",
+        tmp_path / "runs" / "r1",
+        tmp_path / "corpus",
     )
 
     assert [(r.config.value, r.pipeline_options, r.retry_errors) for r in requests] == [
@@ -52,6 +55,7 @@ def test_each_shard_entry_runs_twice_under_its_own_label(
     assert first.commit == "abc1234"
     assert first.deadline_seconds == 900.0
     assert first.run_root == tmp_path / "runs" / "r1"
+    assert first.bundle == tmp_path / "corpus"
 
 
 def test_concurrency_comes_from_the_job_and_defaults_to_eight(
@@ -68,6 +72,8 @@ def test_concurrency_comes_from_the_job_and_defaults_to_eight(
         job = {"run": "r", "shards": [{"config": "full", "item_ids": ["a"]}]} | extra
         path = tmp_path / "e2e_job.json"
         path.write_text(json.dumps(job), encoding="utf-8")
-        kernel_harness.run_job(path, tmp_path / "g.jsonl", tmp_path / "runs")
+        kernel_harness.run_job(
+            path, tmp_path / "g.jsonl", tmp_path / "runs", tmp_path / "corpus"
+        )
 
     assert seen == [1, 1, 8, 8]

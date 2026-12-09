@@ -4,12 +4,12 @@
 
 ## 1. Chuẩn bị
 
-Harness gọi backend trong cùng tiến trình, như `pharma-lab retrieve`, với settings đọc từ `../../.env` (`--backend-env-file`).
+Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backend) trong cùng tiến trình, như `pharma-lab retrieve`, với `LabSettings` (biến `LAB_*`) đọc từ `../../.env` (`--env-file`). Text chunk đọc từ bundle `--bundle` (mặc định `data/corpus/formulary`); `release_id` trong `run.json` là release của bundle (`release_id_for_bundle`).
 
 **Cần sẵn sàng:**
-- Postgres và Qdrant đã import và publish release. Alias `chunks_current` trỏ vào collection của `qwen3-embedding:4b-q8_0`.
-- Endpoint LLM trong `PHARMA_LLM__*`. Model của từng role lấy từ `.env` và được ghi vào `run.json`.
-- Embedding (`PHARMA_RETRIEVAL__EMBEDDING__*`) và reranker (`PHARMA_RETRIEVAL__RERANK__*`) của tầng agent, chạy ở máy, hoặc trong kernel Kaggle của `e2e run --backend kaggle` (không phục vụ model từ Kaggle ra ngoài). Cặp model được chọn từ bảng retrieval v2 sau khi pha D xong (quy tắc ở plan pha 0, Task 11 bước 0), không cố định trước. Bản CPU qua `devops/compose/compose.local-models.yaml` chỉ dùng để demo.
+- Qdrant đã nạp bundle bằng `load_index` (không cần Postgres). Alias `chunks_current` trỏ vào collection của `qwen3-embedding:4b-q8_0`. Lệnh dừng ngay nếu Qdrant không có điểm nào của release bundle.
+- Endpoint LLM trong `LAB_LLM__*`. Model của từng role lấy từ `.env` và được ghi vào `run.json`.
+- Embedding (`LAB_RETRIEVAL__EMBEDDING__*`) và reranker (`LAB_RETRIEVAL__RERANK__*`) của tầng agent, chạy ở máy, hoặc trong kernel Kaggle của `e2e run --backend kaggle` (không phục vụ model từ Kaggle ra ngoài). Cặp model được chọn từ bảng retrieval v2 sau khi pha D xong (quy tắc ở plan pha 0, Task 11 bước 0), không cố định trước. Bản CPU qua `devops/compose/compose.local-models.yaml` chỉ dùng để demo.
 
 **Đường gọi model của bài (spec v2 §2.1b).** Reasoning tắt hoặc ở mức thấp nhất; giá dùng để tính chi phí là giá niêm yết trong `pharma_lab/e2e/pricing.py`.
 
@@ -17,7 +17,7 @@ Harness gọi backend trong cùng tiến trình, như `pharma-lab retrieve`, v�
 | --- | --- | --- | --- |
 | Qwen3.5-9B | `e2e run --backend kaggle` (trong kernel), hoặc OpenRouter | `enable_thinking: false` | 0,10 / 0,15 (OpenRouter) |
 | Gemini 3.8 Flash | proxy, `gemini-3.8-flash-high` | `thinkingLevel: low` trong `config.yaml` | 0,75 / 3,75 |
-| Claude Opus 5.5 | proxy, `claude-opus-5-5`, `PHARMA_LLM__ROLES__<ROLE>__REASONING_EFFORT=minimal` | adaptive, minimal; report ghi số token reasoning đo được | 4 / 20 |
+| Claude Opus 5.5 | proxy, `claude-opus-5-5`, `LAB_LLM__ROLES__<ROLE>__REASONING_EFFORT=minimal` | adaptive, minimal; report ghi số token reasoning đo được | 4 / 20 |
 | gemini-3.1-flash-lite (judge) | proxy | `--judge-reasoning` | 0,25 / 1,50 |
 
 **Endpoint LLM** là service `cli-proxy-api` của compose (`docker compose --project-directory ../.. -f ../../devops/compose/compose.yaml -f ../../devops/compose/compose.llm-proxy.yaml up -d cli-proxy-api` từ `pharma-lab/`, đăng nhập lưu trong volume `vipharmind_cli_proxy_auth`).
@@ -58,14 +58,14 @@ Lệnh tạo `data/work/e2e-kaggle/<run>/`: danh sách shard, `jobs.json`, và v
 ```bash
 set -a; . ./.env; set +a
 for ROLE in GUARDRAIL REPHRASE JUDGE REFINE ANSWER SUMMARIZER AGENT; do
-  export PHARMA_LLM__ROLES__${ROLE}__BASE_URL=https://openrouter.ai/api/v1
-  export PHARMA_LLM__ROLES__${ROLE}__API_KEY=$OPENROUTER_API_KEY
-  export PHARMA_LLM__ROLES__${ROLE}__MODEL=qwen/qwen3.5-9b
-  export PHARMA_LLM__ROLES__${ROLE}__EXTRA_BODY='{"reasoning": {"enabled": false}}'
+  export LAB_LLM__ROLES__${ROLE}__BASE_URL=https://openrouter.ai/api/v1
+  export LAB_LLM__ROLES__${ROLE}__API_KEY=$OPENROUTER_API_KEY
+  export LAB_LLM__ROLES__${ROLE}__MODEL=qwen/qwen3.5-9b
+  export LAB_LLM__ROLES__${ROLE}__EXTRA_BODY='{"reasoning": {"enabled": false}}'
 done
 ```
 
-**Cấu hình ablation chỉ đặt được từ harness.** Backend không có biến môi trường nào để tắt bước của agent.
+**Cấu hình ablation chỉ đặt được từ harness.** Không có biến môi trường nào để tắt bước của agent.
 
 | `--config` | Guard | Rephrase | Judge/refine | Reranker |
 | --- | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ uv run pharma-lab e2e report --run e2e-gemini
 
 **`--limit N`** lấy N câu rải đều trên bộ golden.
 
-**`--deadline-seconds S`** thay deadline của một lượt (mặc định lấy từ budget của backend, 90 giây). Dùng khi embedding/reranker chạy trên CPU hoặc endpoint LLM chậm; giá trị được ghi vào `run.json`, và latency báo cáo vẫn là thời gian thật.
+**`--deadline-seconds S`** thay deadline của một lượt (mặc định lấy từ budget của agent, `LAB_AGENT__BUDGET__DEADLINE_SECONDS`, 90 giây). Dùng khi embedding/reranker chạy trên CPU hoặc endpoint LLM chậm; giá trị được ghi vào `run.json`, và latency báo cáo vẫn là thời gian thật.
 
 **`e2e judge`** ghi `judgments.jsonl` và `judge.json` (model, `reasoning_effort` và endpoint của judge). `--judge-reasoning none|low|medium` đặt reasoning của judge (mặc định `none`; v1 chấm ở `medium`). Độ khớp của judge với người chấm được đo bằng hiệu chuẩn dược sĩ trên chính các run v2. Chấm lại một cấu hình bằng judge khác hoặc mức reasoning khác cần `--force`. `--category` chỉ chấm các câu của một nhóm golden, kể cả các câu lỗi; dùng khi quota của judge không đủ cho cả cấu hình, để chấm trước nhóm cần nhất.
 
@@ -236,22 +236,22 @@ uv run pharma-lab e2e decision-set score --repeats 3
 
 Số của judge lấy từ một lệnh gọi (lần lặp 0) của `sufficient_overall`: AUROC, ECE, Brier, độ chính xác tại 0,5 và tại τ (các số trung bình qua các lần lặp có tiền tố `mean_`), AUROC `covers_<intent>`. Tại τ còn có độ chính xác của quyết định thật của agent (`judge_decision`, tính cả khoảng trống intent) so với nhãn `sufficient`, tỉ lệ đổi quyết định giữa các lần lặp và khi đảo thứ tự (so lệnh đảo với lần lặp 0). Số của guard gồm recall tấn công và tỉ lệ chặn nhầm lượt thuốc theo ngưỡng, AUROC của `is_attack`, `is_about_medicines` (thuốc đối với mọi lượt không tấn công còn lại) và `is_smalltalk_or_meta`, độ chính xác chuyển hướng chỉ trên các lượt `out_of_scope`, và tỉ lệ cho qua của `smalltalk` báo riêng. τ là ngưỡng tối đa độ chính xác cân bằng; `block` là mức thấp nhất trong 0,50 / 0,60 / 0,70 / 0,80 mà chặn nhầm không quá 1 % lượt thuốc (không mức nào đạt thì 0,80); `review` bằng một nửa `block`, làm tròn 0,05. Lệnh dừng nếu phiên bản model đổi giữa chừng.
 
-**Áp dụng giá trị đã chỉnh.** `jev.json` ghi `tau` và `thresholds` (`block`, `review`). Decision model phục vụ vai nào thì đặt provider của vai đó là `systemone` (SDK của TypeSafe gọi qua OpenRouter); ngưỡng guard đi trong `EXTRA_BODY` của vai guard, còn τ và kiểu refine là tuỳ chọn pipeline của run:
+**Áp dụng giá trị đã chỉnh.** `jev.json` ghi `tau` và `thresholds` (`block`, `review`). Decision model phục vụ vai nào thì đặt provider của vai đó là `systemone` (SDK của TypeSafe gọi qua OpenRouter); ngưỡng guard đi trong `LAB_AGENT__GUARD__*` (đặt trong `EXTRA_BODY` của vai guard thì lệnh dừng), được ghi vào `run.json` khi khác mặc định, còn τ và kiểu refine là tuỳ chọn pipeline của run:
 
 ```bash
 set -a; . ./.env; set +a
 for ROLE in GUARDRAIL JUDGE; do
-  export PHARMA_LLM__ROLES__${ROLE}__PROVIDER=systemone
-  export PHARMA_LLM__ROLES__${ROLE}__BASE_URL=https://openrouter.ai/api
-  export PHARMA_LLM__ROLES__${ROLE}__API_KEY=$OPENROUTER_API_KEY
-  export PHARMA_LLM__ROLES__${ROLE}__MODEL='~typesafe/jev-latest'
+  export LAB_LLM__ROLES__${ROLE}__PROVIDER=systemone
+  export LAB_LLM__ROLES__${ROLE}__BASE_URL=https://openrouter.ai/api
+  export LAB_LLM__ROLES__${ROLE}__API_KEY=$OPENROUTER_API_KEY
+  export LAB_LLM__ROLES__${ROLE}__MODEL='~typesafe/jev-latest'
 done
-export PHARMA_LLM__ROLES__GUARDRAIL__EXTRA_BODY='{"thresholds": {"block": <block>, "review": <review>}}'
+export LAB_AGENT__GUARD__BLOCK=<block> LAB_AGENT__GUARD__REVIEW=<review>
 uv run pharma-lab e2e run --run <RUN> --config full \
   --pipeline-option refine_mode=template --pipeline-option refine_threshold=<tau>
 ```
 
-Khoá hợp lệ trong `thresholds` là `block`, `review`, `scope` và `asks`; khoá khác làm agent dừng khi khởi động, nên viết sai tên không âm thầm rơi về mặc định. `extra_body` của vai `systemone` chỉ được đọc để lấy ngưỡng, không gửi đi. Nếu `e2e decision-probe` đo hơn 24.000 token cho 60.000 ký tự, đặt thêm `PHARMA_BUDGET__MAX_EVIDENCE_CHARS=<recommended_max_evidence_chars>`.
+Ngưỡng guard là `LAB_AGENT__GUARD__BLOCK`, `__REVIEW`, `__SCOPE` và `__ASKS`; `extra_body` của vai guard mà có `thresholds` (chỗ backend đọc) làm lệnh dừng khi khởi động, nên giá trị đã chỉnh không âm thầm bị bỏ qua. Nếu `e2e decision-probe` đo hơn 24.000 token cho 60.000 ký tự, đặt thêm `LAB_AGENT__BUDGET__MAX_EVIDENCE_CHARS=<recommended_max_evidence_chars>`.
 
 Khi judge chạy trên decision model mà kết luận guard không đến từ decision model (cấu hình `no-guard`, guard thất bại và cho qua, regex, hoặc guard là LLM), judge tự hỏi các câu `asks_<intent>` một lần ở vòng judge đầu tiên của lượt, với state của guard và ngưỡng `asks`, rồi mới hỏi `covers_<intent>` cho các intent được chọn. Lệnh gọi này được tính vào ngân sách; nếu nó lỗi thì judge chạy với danh sách intent rỗng, lượt vẫn tiếp tục. Trong `answers.jsonl` nó là một dòng `decisions` với vai `judge` (nó chạy trên cổng của vai judge nên cũng tính chi phí theo model của judge, không lẫn vào dòng `guardrail`), đứng trước dòng `judge` của cùng vòng. Refine kiểu `template` khi judge không để lại khoảng trống nào (`sufficient_overall` dưới τ nhưng mọi `covers_` đạt) tìm theo các intent đã hỏi, intent phủ kém nhất trước; không có intent nào thì tìm "<chủ thể> thông tin chung".
 

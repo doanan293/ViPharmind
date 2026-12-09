@@ -6,11 +6,12 @@ from collections.abc import Sequence
 from dataclasses import asdict, fields
 from enum import StrEnum
 
-from pharma_agent.application.chat.context import PipelineOptions
-from pharma_agent.application.chat.graph import ChatGraph, build_chat_graph
-from pharma_agent.application.chat.react_graph import build_react_graph
-from pharma_agent.shared.settings import Settings
 from pydantic import TypeAdapter
+
+from pharma_lab.agents.routing.context import PipelineOptions
+from pharma_lab.agents.routing.graph import ChatGraph
+from pharma_lab.agents.wiring import GraphKind, build_graph
+from pharma_lab.common.settings import LabSettings
 
 
 class E2EConfig(StrEnum):
@@ -59,8 +60,12 @@ def pipeline_for(config: E2EConfig) -> PipelineOptions:
     return _PIPELINES[config]
 
 
+def graph_kind(config: E2EConfig) -> GraphKind:
+    return "react" if config is E2EConfig.REACT else "routing"
+
+
 def graph_for(config: E2EConfig) -> ChatGraph:
-    return build_react_graph() if config is E2EConfig.REACT else build_chat_graph()
+    return build_graph(graph_kind(config))
 
 
 # Options added after the v2 runs, with their default: they are recorded only when a
@@ -81,8 +86,8 @@ def uses_retrieval(config: E2EConfig) -> bool:
     return config is not E2EConfig.CLOSED_BOOK
 
 
-def settings_for(base: Settings, config: E2EConfig) -> Settings:
-    """Backend settings for one configuration; the environment is never changed."""
+def settings_for(base: LabSettings, config: E2EConfig) -> LabSettings:
+    """Lab settings for one configuration; the environment is never changed."""
     retrieval = base.retrieval
     if config in (E2EConfig.NO_RERANK, E2EConfig.NO_GUARD_NO_RERANK):
         rerank = retrieval.rerank.model_copy(update={"protocol": "none"})

@@ -30,10 +30,10 @@ from pharma_lab.cli.runtime import (
 )
 from pharma_lab.common.settings import LabSettings
 from pharma_lab.config.paths import (
-    BACKEND_ENV_FILE,
     BUNDLE_DIR,
     DECISION_CALIBRATION_DIR,
     E2E_AUTHORING_DIR,
+    ENV_FILE,
     GOLD_DIR,
     GOLDEN_E2E_PATH,
     PROJECT_ROOT,
@@ -468,9 +468,7 @@ def golden_draft(
     family_name: Annotated[
         str, typer.Option("--family", help="multi-hop, natural, slice or multi-turn")
     ] = MULTI_HOP.batch,
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Draft the items of a family (multi-hop items or answerable probes) still missing
     from its per-kind quotas, from <family>.todo.jsonl and <family>.generated.jsonl,
@@ -487,7 +485,7 @@ def golden_draft(
             exclude_sections=authored_sections(authoring_dir, family),
             family=family,
         )
-        llm = judge_llm(LabSettings(_env_file=backend_env_file), model)
+        llm = judge_llm(LabSettings(_env_file=env_file), model)
         items, failures = asyncio.run(
             draft_multi_hop(
                 llm,
@@ -708,7 +706,7 @@ def judging(
     plan: E2EPlan,
     *,
     enabled: bool,
-    backend_env_file: Path,
+    env_file: Path,
     golden: Path,
     judge_model: str = JUDGE_MODEL,
     judge_reasoning: str = DEFAULT_JUDGE_REASONING or "medium",
@@ -727,7 +725,7 @@ def judging(
             run_root=run_root,
             config=label,
             golden_path=golden,
-            backend_env_file=backend_env_file,
+            env_file=env_file,
             judge_model=judge_model,
             judge_reasoning=TypeAdapter(ReasoningEffort).validate_python(
                 judge_reasoning
@@ -903,7 +901,7 @@ def run(
         float | None,
         typer.Option(
             "--deadline-seconds",
-            help="Turn deadline for this run instead of the backend budget",
+            help="Turn deadline for this run instead of the agent budget",
         ),
     ] = None,
     pipeline_option: Annotated[
@@ -913,9 +911,15 @@ def run(
             help="key=value override of PipelineOptions; repeatable",
         ),
     ] = None,
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
+    bundle: Annotated[
+        Path,
+        typer.Option(
+            "--bundle",
+            file_okay=False,
+            help="Knowledge bundle of a local run: chunk text and release id",
+        ),
+    ] = BUNDLE_DIR,
     backend: Annotated[
         RunBackend,
         typer.Option(
@@ -1033,7 +1037,7 @@ def run(
         def kaggle_handler() -> CommandResult:
             from pharma_lab.integrations.kaggle.service import resolve_session_contexts
 
-            check_no_decision_roles(backend_env_file)
+            check_no_decision_roles(env_file)
             with (
                 # One command per run: two would cut the same missing pairs into
                 # different shards and run them twice.
@@ -1048,7 +1052,7 @@ def run(
                 judging(
                     plan,
                     enabled=judge,
-                    backend_env_file=backend_env_file,
+                    env_file=env_file,
                     golden=golden,
                     judge_model=judge_model,
                     judge_reasoning=judge_reasoning,
@@ -1112,7 +1116,8 @@ def run(
         run_root=e2e_run_dir(run_name),
         config=config[0],
         golden_path=golden,
-        backend_env_file=backend_env_file,
+        env_file=env_file,
+        bundle=bundle,
         concurrency=concurrency,
         retry_errors=retry_errors,
         limit=limit,
@@ -1223,16 +1228,14 @@ def judge(
         Category | None,
         typer.Option("--category", help="Only the items of one golden category"),
     ] = None,
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Score one configuration's answers with RAGAS and the structured judges."""
     request = JudgeRequest(
         run_root=e2e_run_dir(run_name),
         config=config,
         golden_path=golden,
-        backend_env_file=backend_env_file,
+        env_file=env_file,
         concurrency=concurrency,
         force=force,
         judge_model=judge_model,
@@ -1437,14 +1440,12 @@ def decision_probe(
         int, typer.Option("--chars", min=1, help="Characters of evidence in the state")
     ] = 60_000,
     bundle: Annotated[Path, typer.Option("--bundle", file_okay=False)] = BUNDLE_DIR,
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Measure how many Jev tokens a judge state with CHARS of evidence costs."""
 
     def handler() -> CommandResult:
-        decision = SystemOneAdapter(LabSettings(_env_file=backend_env_file).llm)
+        decision = SystemOneAdapter(LabSettings(_env_file=env_file).llm)
         state = probe_state(longest_chunk_texts(read_bundle(bundle)), chars)
         result = asyncio.run(run_probe(decision, state))
         return CommandResult(
@@ -1515,16 +1516,12 @@ def decision_set_guard_draft(
     output: Annotated[Path, typer.Option("--output", dir_okay=False)] = (
         DECISION_CALIBRATION_DIR / "guard_set.todo.jsonl"
     ),
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Draft attack and out-of-scope turns for the author to review, then rename to guard_set.jsonl."""
 
     def handler() -> CommandResult:
-        llm = judge_llm(
-            LabSettings(_env_file=backend_env_file), GUARD_DRAFT_MODEL, "none"
-        )
+        llm = judge_llm(LabSettings(_env_file=env_file), GUARD_DRAFT_MODEL, "none")
         path = asyncio.run(draft_guard_set(llm, output, count=count, seed=seed))
         kinds = Counter(str(row["kind"]) for row in load_rows(path))
         return CommandResult(
@@ -1547,14 +1544,12 @@ def decision_set_score(
     output: Annotated[Path, typer.Option("--output", dir_okay=False)] = (
         DECISION_CALIBRATION_DIR / "jev.json"
     ),
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Score the decision model on the held-out set (resumes from decisions.jsonl) and write jev.json."""
 
     def handler() -> CommandResult:
-        decision = SystemOneAdapter(LabSettings(_env_file=backend_env_file).llm)
+        decision = SystemOneAdapter(LabSettings(_env_file=env_file).llm)
         scores = asyncio.run(
             score_decision_set(
                 decision,
@@ -1621,16 +1616,14 @@ def rejudge_citations(
             help="Must be the reasoning the configuration was judged at",
         ),
     ] = DEFAULT_JUDGE_REASONING or "medium",
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Judge citation support again (after a citation-parser fix); other fields stay."""
     request = JudgeRequest(
         run_root=e2e_run_dir(run_name),
         config=config,
         golden_path=GOLDEN_E2E_PATH,
-        backend_env_file=backend_env_file,
+        env_file=env_file,
         concurrency=concurrency,
         judge_model=judge_model,
         judge_reasoning=TypeAdapter(ReasoningEffort).validate_python(judge_reasoning),

@@ -10,10 +10,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.shared.settings import Settings
-
 from pharma_lab.artifacts.manifest import write_json
+from pharma_lab.common.settings import GuardSettings, LabSettings
+from pharma_lab.models.llm.models import LlmRole
 
 RUN_FILE = "run.json"
 # Recorded on first use; a resume may differ in them.
@@ -33,7 +32,7 @@ class RunIdentity:
 
 
 def identity_from_settings(
-    settings: Settings,
+    settings: LabSettings,
     *,
     golden_sha256: str,
     config: str,
@@ -55,6 +54,12 @@ def identity_from_settings(
             roles[role.value]["extra_body"] = endpoint.extra_body
         if endpoint.max_output_tokens is not None:
             roles[role.value]["max_output_tokens"] = endpoint.max_output_tokens
+    # The decision-model guard's thresholds, recorded only when tuned (the backend
+    # reads them from extra_body, which the role already records).
+    guard = settings.agent.guard
+    guardrail = roles[LlmRole.GUARDRAIL.value]
+    if guardrail["provider"] == "systemone" and guard != GuardSettings():
+        guardrail["guard_thresholds"] = guard.model_dump()
     return RunIdentity(
         golden_sha256=golden_sha256,
         config=config,
@@ -76,7 +81,7 @@ def identity_from_settings(
             "max_candidates": rerank.max_candidates,
         },
         role_models=roles,
-        budget=settings.budget.model_dump(),
+        budget=settings.agent.budget.model_dump(),
     )
 
 

@@ -6,21 +6,20 @@ import time
 from collections.abc import Mapping, Sequence
 
 from langchain_core.language_models import BaseChatModel
-from pharma_agent.application.chat.context import PipelineOptions, TurnDeps
-from pharma_agent.application.chat.graph import ChatGraph
-from pharma_agent.application.chat.runner import ChatTurnRunner, TurnOutcome
-from pharma_agent.domain.agent.actions import Action, ActionKind
-from pharma_agent.domain.agent.budget import BudgetLimits
-from pharma_agent.domain.agent.decisions import GuardThresholds
-from pharma_agent.domain.agent.run import AgentRun, AnswerMode, RunStatus
-from pharma_agent.domain.conversation.models import ConversationContext, Turn
-from pharma_agent.domain.guardrail.service import DEFAULT_THRESHOLDS, GuardrailService
-from pharma_agent.domain.llm.decision import DecisionPort
-from pharma_agent.domain.llm.models import ChatMessage, ChatRole, LlmRole, system, user
-from pharma_agent.domain.llm.port import LlmError, LlmPort
-from pharma_agent.domain.retrieval.service import RetrievalService
-from pharma_agent.domain.shared.clock import Clock, SystemClock
 
+from pharma_lab.agents.core.actions import Action, ActionKind
+from pharma_lab.agents.core.budget import BudgetLimits
+from pharma_lab.agents.core.clock import Clock, SystemClock
+from pharma_lab.agents.core.conversation.models import ConversationContext, Turn
+from pharma_lab.agents.core.guardrail.service import (
+    DEFAULT_THRESHOLDS,
+    GuardrailService,
+)
+from pharma_lab.agents.core.run import AgentRun, AnswerMode, RunStatus
+from pharma_lab.agents.decision.questions import GuardThresholds
+from pharma_lab.agents.routing.context import PipelineOptions, TurnDeps
+from pharma_lab.agents.routing.graph import ChatGraph
+from pharma_lab.agents.routing.runner import ChatTurnRunner, TurnOutcome
 from pharma_lab.bundle.chunks import gold_chunk_label
 from pharma_lab.e2e.golden import GoldenItem
 from pharma_lab.e2e.recording_llm import RecordingLlm
@@ -34,6 +33,10 @@ from pharma_lab.e2e.records import (
     StepRecord,
     TokenUsage,
 )
+from pharma_lab.models.llm.decision import DecisionPort
+from pharma_lab.models.llm.models import ChatMessage, ChatRole, LlmRole, system, user
+from pharma_lab.models.llm.port import LlmError, LlmPort
+from pharma_lab.retrieval.engine.service import RetrievalService
 
 E2E_USER = "e2e-evaluation"
 

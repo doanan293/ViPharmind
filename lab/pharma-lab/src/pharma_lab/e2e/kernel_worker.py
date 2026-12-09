@@ -24,7 +24,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
-from pharma_lab.e2e.kernel_env import kernel_backend_env
+from pharma_lab.e2e.kernel_env import kernel_lab_env
 from pharma_lab.e2e.llm_presets import LlmPreset, preset_named
 from pharma_lab.e2e.proxy_kernel import (
     CONFIG_NAME,
@@ -464,11 +464,10 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
     models = config["models"]
     env = (
         os.environ
-        | kernel_backend_env(
+        | kernel_lab_env(
             llm_port=ports[models[0]],
             rerank_port=ports[models[1]],
             embedding_port=ports[models[2]],
-            postgres_dsn=POSTGRES_DSN,
             qdrant_url=QDRANT_URL,
             preset=llm_preset_of(job),
             embedding_model=models[2],
@@ -491,10 +490,12 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
                     )
             log("model servers are healthy")
             with phases.phase("corpus_import"):
-                _backend(python, env, source / "scripts" / "migrate.py")
+                # The backend scripts read PHARMA_*; the harness reads LAB_* only.
+                backend_env = env | {"PHARMA_POSTGRES__DSN": POSTGRES_DSN}
+                _backend(python, backend_env, source / "scripts" / "migrate.py")
                 _backend(
                     python,
-                    env,
+                    backend_env,
                     source / "scripts" / "corpus.py",
                     "import",
                     str(job_dir / "corpus"),
@@ -511,6 +512,7 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
                         str(job_path),
                         str(job_dir / "golden_e2e.jsonl"),
                         str(run_root),
+                        str(job_dir / "corpus"),
                     ],
                     env=env,
                     run_root=run_root,

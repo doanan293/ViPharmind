@@ -4,12 +4,21 @@ from pathlib import Path
 
 import pytest
 from langchain_core.language_models import BaseChatModel
-from pharma_agent.application.chat.graph import ChatGraph, build_chat_graph
-from pharma_agent.application.chat.react_graph import build_react_graph
-from pharma_agent.domain.agent.actions import Action, ActionKind
-from pharma_agent.domain.agent.budget import BudgetLimits
-from pharma_agent.domain.agent.decisions import GuardThresholds
-from pharma_agent.domain.agent.schemas import (
+from tests.e2e.factories import (
+    FakeDecision,
+    FakeRetriever,
+    ScriptedChatModel,
+    answering,
+    make_hit,
+    retrieval_service,
+    searching,
+)
+from tests.e2e.llm_fakes import ScriptedLlm
+
+from pharma_lab.agents.core.actions import Action, ActionKind
+from pharma_lab.agents.core.budget import BudgetLimits
+from pharma_lab.agents.core.guardrail.models import LlmGuardVerdict
+from pharma_lab.agents.core.schemas import (
     Audience,
     Intent,
     JudgeDecision,
@@ -17,21 +26,10 @@ from pharma_agent.domain.agent.schemas import (
     Language,
     RephraseResult,
 )
-from pharma_agent.domain.guardrail.models import LlmGuardVerdict
-from pharma_agent.domain.llm.models import LlmRole, LlmUsage
-from pharma_agent.domain.llm.port import LlmError
-from pharma_agent.shared.settings import Settings
-from tests.e2e.factories import (
-    FakeDecision,
-    FakeRetriever,
-    ScriptedChatModel,
-    ScriptedLlm,
-    answering,
-    make_hit,
-    retrieval_service,
-    searching,
-)
-
+from pharma_lab.agents.decision.questions import GuardThresholds
+from pharma_lab.agents.react.graph import build_react_graph
+from pharma_lab.agents.routing.graph import ChatGraph, build_chat_graph
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.configs import E2EConfig, pipeline_for
 from pharma_lab.e2e.executor import (
     BackendTurnExecutor,
@@ -55,6 +53,8 @@ from pharma_lab.e2e.records import (
     RetrievedChunk,
     RoundRecord,
 )
+from pharma_lab.models.llm.models import LlmRole, LlmUsage
+from pharma_lab.models.llm.port import LlmError
 
 SECTION = "drug:paracetamol:lieu-dung"
 
@@ -433,12 +433,12 @@ def test_spread_takes_items_across_the_set() -> None:
 
 
 def test_deadline_override_changes_only_the_budget() -> None:
-    base = Settings(_env_file=None)
+    base = LabSettings(_env_file=None)
     assert with_deadline(base, None) is base
     longer = with_deadline(base, 600)
-    assert longer.budget.deadline_seconds == 600
-    assert base.budget.deadline_seconds == 90
-    assert longer.budget.max_llm_calls == base.budget.max_llm_calls
+    assert longer.agent.budget.deadline_seconds == 600
+    assert base.agent.budget.deadline_seconds == 90
+    assert longer.agent.budget.max_llm_calls == base.agent.budget.max_llm_calls
     with pytest.raises(ValueError, match="positive"):
         with_deadline(base, 0)
 

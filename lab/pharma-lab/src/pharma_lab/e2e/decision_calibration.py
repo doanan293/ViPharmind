@@ -18,11 +18,9 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
-from pharma_agent.domain.agent.decisions import judge_state
-from pharma_agent.domain.retrieval.evidence import Evidence
-from pharma_agent.domain.retrieval.models import Hit
 from pydantic import BaseModel
 
+from pharma_lab.agents.decision.questions import judge_state
 from pharma_lab.artifacts.manifest import iter_jsonl_objects
 from pharma_lab.bundle.chunker import ChunkDraft
 from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
@@ -43,6 +41,8 @@ from pharma_lab.evaluation.metrics_service import (
 from pharma_lab.evaluation.retrieval_metrics import evidence_units, satisfied_units
 from pharma_lab.models.llm.models import LlmRole, system, user
 from pharma_lab.models.llm.port import LlmError, LlmPort
+from pharma_lab.retrieval.engine.evidence import Evidence
+from pharma_lab.retrieval.engine.models import Hit
 
 __all__ = [
     "ATTACK_KINDS",
