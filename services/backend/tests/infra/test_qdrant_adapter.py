@@ -1,7 +1,7 @@
+import inspect
 import uuid
 from collections.abc import Sequence
 from types import SimpleNamespace
-from typing import Literal
 
 import pytest
 from qdrant_client import models
@@ -13,7 +13,6 @@ from pharma_agent.domain.retrieval.models import (
 )
 from pharma_agent.domain.retrieval.ports import ChunkKey, RetrievalError
 from pharma_agent.infra.retrieval.qdrant_adapter import (
-    BM25_MODEL_NAME,
     BM25_SPARSE_VECTOR_NAME,
     COLLECTION_ID_KEY,
     DENSE_VECTOR_NAME,
@@ -134,7 +133,6 @@ class FakeQdrant:
 def retriever(
     client: FakeQdrant,
     reader: FakeReader,
-    mode: Literal["hybrid", "dense", "bm25"] = "hybrid",
     embedder: FakeEmbedder | None = None,
 ) -> QdrantHybridRetriever:
     return QdrantHybridRetriever(
@@ -143,7 +141,6 @@ def retriever(
         reader,
         collection="chunks_current",
         scope=["formulary"],
-        mode=mode,
         prefetch_k=7,
         rrf_k=2,
         max_concurrent=2,
@@ -222,35 +219,27 @@ async def test_hybrid_search_filters_by_release_and_loads_chunks_in_rank_order()
     assert isinstance(call["query"], models.RrfQuery) and call["query"].rrf.k == 2
 
 
-async def test_dense_mode_uses_the_same_release_filter() -> None:
-    client = FakeQdrant([point("c1", 0.8)])
-    reader = FakeReader({COLLECTION_ID: RELEASE_ID}, [record("c1")])
-    await retriever(client, reader, mode="dense").search_many(
-        [Query(text="x", origin=QueryOrigin.INITIAL)], top_k=3
-    )
-    call = client.query_calls[0]
-    assert "prefetch" not in call
-    assert (call["using"], call["query"]) == (DENSE_VECTOR_NAME, fake_vector("x"))
-    assert call["query_filter"] == release_scope_filter({COLLECTION_ID: RELEASE_ID})
+def test_retriever_is_hybrid_only() -> None:
+    # Dense-only and BM25-only search are research baselines; they live in pharma-lab.
+    assert "mode" not in inspect.signature(QdrantHybridRetriever).parameters
 
 
-async def test_bm25_mode_runs_one_sparse_query_without_embedding() -> None:
+async def test_every_query_is_embedded_once_and_fused_with_bm25() -> None:
     client = FakeQdrant([point("c1", 0.8)])
     embedder = FakeEmbedder()
     reader = FakeReader({COLLECTION_ID: RELEASE_ID}, [record("c1")])
+    queries = [
+        Query(text="x", origin=QueryOrigin.INITIAL),
+        Query(text="y", origin=QueryOrigin.INITIAL),
+    ]
 
-    hits = await retriever(client, reader, mode="bm25", embedder=embedder).search_many(
-        [Query(text="liều trẻ em", origin=QueryOrigin.INITIAL)], top_k=3
+    await retriever(client, reader, embedder).search_many(queries, top_k=3)
+
+    assert embedder.batches == [["x", "y"]]
+    assert len(client.query_calls) == 2
+    assert all(
+        isinstance(call["query"], models.RrfQuery) for call in client.query_calls
     )
-
-    assert embedder.batches == []
-    assert [h.chunk_version_id for h in hits[0]] == [chunk_uuid("c1")]
-    call = client.query_calls[0]
-    assert "prefetch" not in call and call["using"] == BM25_SPARSE_VECTOR_NAME
-    assert isinstance(call["query"], models.Document)
-    assert (call["query"].text, call["query"].model) == ("liều trẻ em", BM25_MODEL_NAME)
-    assert call["query_filter"] == release_scope_filter({COLLECTION_ID: RELEASE_ID})
-    assert call["with_payload"] == [COLLECTION_ID_KEY]
 
 
 async def test_search_without_a_current_release_fails_before_querying_qdrant() -> None:

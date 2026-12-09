@@ -6,7 +6,6 @@ embedder is replaced, by the deterministic FakeEmbedder, on both sides.
 
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Literal
 
 import pytest
 from qdrant_client import AsyncQdrantClient
@@ -53,7 +52,6 @@ EDITED_MARKERS = ["kxmoi1", *FIRST_MARKERS[1:]]
 def settings_for(
     dsn: str,
     qdrant_url: str,
-    mode: Literal["hybrid", "dense", "bm25"] = "hybrid",
     *,
     qdrant_collection: str | None = None,
 ) -> Settings:
@@ -64,7 +62,6 @@ def settings_for(
         postgres={"dsn": dsn},
         qdrant={"url": qdrant_url},
         retrieval={
-            "mode": mode,
             "collections": [COLLECTION_KEY],
             "prefetch_k": 100,
             "embedding": {
@@ -188,27 +185,6 @@ async def test_imported_bundle_is_searchable_and_chunks_are_read_as_stored(
     )
     item = next(i for i in result.items if i.chunk_version_id == top.chunk_version_id)
     assert item.chunk_text == top.chunk_text
-
-
-async def test_bm25_mode_searches_the_imported_release_without_embedding(
-    platform: Platform,
-) -> None:
-    await platform.corpus.importer(
-        bundle_with_long_section(FIRST_MARKERS),
-        embeddings=small_bundle_embeddings,
-        publish=True,
-    )
-    embedder = FakeEmbedder()
-    stack = build_retrieval_service(
-        settings_for(platform.dsn, platform.qdrant_url, "bm25"), embedder=embedder
-    )
-    try:
-        hits = await search(stack, "kxdoan6")
-    finally:
-        await stack.aclose()
-
-    assert with_marker(hits[:1], "kxdoan6")
-    assert embedder.batches == []
 
 
 async def test_custom_qdrant_collection_is_used_for_import_and_search(

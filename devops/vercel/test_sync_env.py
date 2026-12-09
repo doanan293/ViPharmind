@@ -44,6 +44,29 @@ def test_reports_yaml_owned_variables_still_set_on_vercel() -> None:
     assert "PHARMA_POSTGRES__DSN" not in owned
 
 
+def test_removed_settings_are_listed_as_unmanaged_and_not_pushed() -> None:
+    sync_env = _load()
+    env = {
+        "PHARMA_POSTGRES__DSN": "postgresql://neon",
+        "PHARMA_LLM__ROLES__ANSWER__MODEL": "big",
+        "PHARMA_RETRIEVAL__MODE": "bm25",  # removed: hybrid is the only retrieval
+        "PHARMA_LLM__ROLES__GUARDRAIL__PROVIDER": "systemone",  # removed with SystemOne
+        "PHARMA_LLM__ROLES__AGENT__MODEL": "react",  # removed role
+        "CRON_SECRET": "c" * 32,
+    }
+
+    assert sync_env.unmanaged_variables(env) == [
+        "PHARMA_LLM__ROLES__AGENT__MODEL",
+        "PHARMA_LLM__ROLES__GUARDRAIL__PROVIDER",
+        "PHARMA_RETRIEVAL__MODE",
+    ]
+    assert set(sync_env.select(env, "backend")) == {
+        "PHARMA_POSTGRES__DSN",
+        "PHARMA_LLM__ROLES__ANSWER__MODEL",
+        "CRON_SECRET",
+    }
+
+
 def test_each_target_redeploys_its_own_deployment() -> None:
     sync_env = _load()
     assert sync_env.production_url("backend") == "https://vipharmind-api.vercel.app"

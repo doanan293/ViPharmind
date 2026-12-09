@@ -1,8 +1,4 @@
-"""Rerankers over an OpenAI-style `/v1/rerank` endpoint (llama.cpp, OpenRouter, TEI, vLLM).
-
-The rerank template ships inside the GGUF, so the agent and the pharma-lab evaluation
-score candidates with the same computation without copying prompts.
-"""
+"""Rerankers over a `/v1/rerank` endpoint (OpenRouter in production, llama.cpp locally)."""
 
 import asyncio
 from collections.abc import Sequence
@@ -68,7 +64,7 @@ class NativeReranker:
                 response.raise_for_status()
                 payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise RetrievalError(f"llama.cpp /v1/rerank failed: {exc}") from exc
+            raise RetrievalError(f"/v1/rerank failed: {exc}") from exc
         results = payload.get("results") if isinstance(payload, dict) else None
         if not isinstance(results, list):
             raise RetrievalError("rerank response has no results")

@@ -7,7 +7,7 @@ and fused scores inside those releases, then loads the chunks from Postgres in o
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from qdrant_client import models
@@ -101,7 +101,7 @@ def _scored_point(point: Any) -> tuple[UUID, UUID, float]:
 
 
 class QdrantHybridRetriever:
-    """Hybrid, dense or BM25 search in Qdrant, with chunks loaded from Postgres."""
+    """Hybrid search in Qdrant (dense and BM25 fused by RRF), chunks loaded from Postgres."""
 
     def __init__(
         self,
@@ -111,12 +111,11 @@ class QdrantHybridRetriever:
         *,
         collection: str,
         scope: Sequence[str],
-        mode: Literal["hybrid", "dense", "bm25"] = "hybrid",
         prefetch_k: int = 50,
         rrf_k: int = 2,
         max_concurrent: int = 3,
     ) -> None:
-        """Search Qdrant collection `collection` in `mode`.
+        """Search Qdrant collection `collection`.
 
         `scope` lists the collection keys searched when no user scope is given;
         `prefetch_k` and `rrf_k` tune hybrid fusion; at most `max_concurrent` queries
@@ -127,7 +126,6 @@ class QdrantHybridRetriever:
         self._reader = reader
         self._collection = collection
         self._scope = list(scope)
-        self._mode = mode
         self._prefetch_k = prefetch_k
         self._rrf_k = rrf_k
         self._semaphore = asyncio.Semaphore(max_concurrent)
@@ -138,7 +136,7 @@ class QdrantHybridRetriever:
         """One ranked hit list per query, in the order of `queries`.
 
         `scope` is what a user may search; None falls back to the configured
-        collections, for runs without a user (evaluation, CLI).
+        collections, for runs without a user (CLI).
 
         Raises:
             RetrievalError: When embedding, Qdrant or Postgres fails, or no configured
@@ -149,11 +147,7 @@ class QdrantHybridRetriever:
         releases = dict(scope) if scope is not None else await self._default_releases()
         if not releases:
             return [[] for _ in queries]
-        # bm25 needs no query vector, so the embedding endpoint is not called at all.
-        vectors: list[list[float] | None] = [None] * len(queries)
-        if self._mode != "bm25":
-            embedded = await self._embedder.embed([q.text for q in queries])
-            vectors = [*embedded]
+        vectors = await self._embedder.embed([q.text for q in queries])
         release_filter = release_scope_filter(releases)
         try:
             ranked = await asyncio.gather(
@@ -192,55 +186,32 @@ class QdrantHybridRetriever:
     async def _search_one(
         self,
         query: Query,
-        vector: list[float] | None,
+        vector: list[float],
         top_k: int,
         scope: models.Filter,
     ) -> list[tuple[UUID, UUID, float]]:
         async with self._semaphore:
-            if self._mode == "bm25":
-                response = await self._client.query_points(
-                    collection_name=self._collection,
-                    query=models.Document(text=query.text, model=BM25_MODEL_NAME),
-                    using=BM25_SPARSE_VECTOR_NAME,
-                    query_filter=scope,
-                    limit=top_k,
-                    with_payload=[COLLECTION_ID_KEY],
-                )
-            elif vector is None:
-                raise RetrievalError(f"{self._mode} search needs a query vector")
-            elif self._mode == "hybrid":
-                response = await self._client.query_points(
-                    collection_name=self._collection,
-                    prefetch=[
-                        models.Prefetch(
-                            query=vector,
-                            using=DENSE_VECTOR_NAME,
-                            filter=scope,
-                            limit=self._prefetch_k,
-                        ),
-                        models.Prefetch(
-                            query=models.Document(
-                                text=query.text, model=BM25_MODEL_NAME
-                            ),
-                            using=BM25_SPARSE_VECTOR_NAME,
-                            filter=scope,
-                            limit=self._prefetch_k,
-                        ),
-                    ],
-                    query=models.RrfQuery(rrf=models.Rrf(k=self._rrf_k)),
-                    query_filter=scope,
-                    limit=top_k,
-                    with_payload=[COLLECTION_ID_KEY],
-                )
-            else:
-                response = await self._client.query_points(
-                    collection_name=self._collection,
-                    query=vector,
-                    using=DENSE_VECTOR_NAME,
-                    query_filter=scope,
-                    limit=top_k,
-                    with_payload=[COLLECTION_ID_KEY],
-                )
+            response = await self._client.query_points(
+                collection_name=self._collection,
+                prefetch=[
+                    models.Prefetch(
+                        query=vector,
+                        using=DENSE_VECTOR_NAME,
+                        filter=scope,
+                        limit=self._prefetch_k,
+                    ),
+                    models.Prefetch(
+                        query=models.Document(text=query.text, model=BM25_MODEL_NAME),
+                        using=BM25_SPARSE_VECTOR_NAME,
+                        filter=scope,
+                        limit=self._prefetch_k,
+                    ),
+                ],
+                query=models.RrfQuery(rrf=models.Rrf(k=self._rrf_k)),
+                query_filter=scope,
+                limit=top_k,
+                with_payload=[COLLECTION_ID_KEY],
+            )
         return [_scored_point(point) for point in response.points]
 
     async def verify_collection(self, *, embedding_model: str, dimension: int) -> None:

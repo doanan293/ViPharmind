@@ -35,21 +35,13 @@ from pharma_agent.infra.retrieval.qdrant_adapter import (
     QdrantHybridRetriever,
 )
 from pharma_agent.infra.retrieval.rerankers import build_reranker
-from pharma_agent.shared.settings import (
-    RetrievalSettings,
-    Settings,
-)
+from pharma_agent.shared.settings import Settings
 
 
 @dataclass
 class RetrievalStack:
-    """Retrieval over Postgres (schema `corpus`) and Qdrant.
+    """Retrieval over Postgres (schema `corpus`) and Qdrant; release it with `aclose`."""
 
-    Public entry point for the pharma-lab evaluation (spec C §4); release everything
-    with `aclose`.
-    """
-
-    settings: RetrievalSettings
     service: RetrievalService
     retriever: QdrantHybridRetriever
     embedder: Embedder
@@ -103,7 +95,7 @@ def build_retrieval_service(
     """Build retrieval from settings.
 
     Pass `database` to reuse a pool the caller disposes, and `embedder` to replace the
-    OpenAI-compatible query embedder (the evaluation injects a cached one).
+    OpenAI-compatible query embedder (the end-to-end tests inject a fake one).
     """
     _export_langfuse_environment(settings)
     retrieval_settings = settings.retrieval
@@ -145,7 +137,6 @@ def build_retrieval_service(
         reader,
         collection=retrieval_settings.qdrant_collection,
         scope=retrieval_settings.collections,
-        mode=retrieval_settings.mode,
         prefetch_k=retrieval_settings.prefetch_k,
         rrf_k=retrieval_settings.rrf_k,
         max_concurrent=retrieval_settings.max_concurrent_searches,
@@ -168,7 +159,6 @@ def build_retrieval_service(
         ),
     )
     return RetrievalStack(
-        settings=retrieval_settings,
         service=service,
         retriever=retriever,
         embedder=query_embedder,

@@ -4,8 +4,10 @@
 CRON_SECRET (the name Vercel Cron reads), becomes an encrypted Production environment variable of
 the `vipharmind-api` project, plus the settings below that only apply to Vercel.
 `--target frontend`: the four frontend variables go to the project services/frontend/ is
-linked to. Variables of the env file that settings.yaml owns are listed (not pushed): remove
-them from the file, and delete any copy still set on Vercel with `vercel env ls`/`rm`. Needs a logged-in Vercel CLI (`vercel login`).
+linked to. Variables of the env file that settings.yaml owns, and PHARMA_* variables that set
+no setting (a removed one such as PHARMA_RETRIEVAL__MODE), are listed (not pushed): remove them
+from the file, and delete any copy still set on Vercel with `vercel env ls`/`rm`. Needs a
+logged-in Vercel CLI (`vercel login`).
 
     uv run python devops/vercel/sync_env.py [--target frontend]
 """
@@ -19,7 +21,11 @@ from typing import Literal
 
 import yaml
 from dotenv import dotenv_values
-from pharma_agent.shared.settings import settings_yaml_path
+from pharma_agent.shared.settings import (
+    SETTINGS_FILE_VARIABLE,
+    environment_field_path,
+    settings_yaml_path,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT / ".env.production"
@@ -67,17 +73,28 @@ def yaml_owned_variables() -> set[str]:
     return {f"PHARMA_{name}" for name in _flatten(loaded)}
 
 
+def unmanaged_variables(env: dict[str, str]) -> list[str]:
+    """The PHARMA_* names of `env` that set no setting, such as a removed one (sorted)."""
+    return sorted(
+        name
+        for name in env
+        if name.startswith("PHARMA_")
+        and name != SETTINGS_FILE_VARIABLE
+        and environment_field_path(name) is None
+    )
+
+
 def select(
     env: dict[str, str], target: Literal["backend", "frontend"]
 ) -> dict[str, str]:
     """The variables of `env` that belong on the `target` Vercel project."""
     if target == FRONTEND:
         return {k: v for k, v in env.items() if k in FRONTEND_VARIABLES}
-    owned = yaml_owned_variables()
+    skipped = yaml_owned_variables() | set(unmanaged_variables(env))
     return {
         k: v
         for k, v in env.items()
-        if (k.startswith("PHARMA_") and k not in owned) or k == "CRON_SECRET"
+        if (k.startswith("PHARMA_") and k not in skipped) or k == "CRON_SECRET"
     }
 
 
@@ -151,6 +168,12 @@ def main() -> None:
             print(
                 "in the env file but owned by settings.yaml (remove them from it and from Vercel): "
                 + ", ".join(stale)
+            )
+        unmanaged = unmanaged_variables(env)
+        if unmanaged:
+            print(
+                "in the env file but set no setting (removed; delete them from it and from "
+                "Vercel): " + ", ".join(unmanaged)
             )
     for key, value in sorted(variables.items()):
         vercel(

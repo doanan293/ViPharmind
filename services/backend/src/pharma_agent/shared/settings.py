@@ -29,6 +29,8 @@ ReasoningEffort = (
 )
 
 SETTINGS_FILE_VARIABLE = "PHARMA_SETTINGS_FILE"
+ENV_PREFIX = "PHARMA_"
+ENV_NESTED_DELIMITER = "__"
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -173,7 +175,7 @@ class RerankSettings(BaseModel):
     model: str = "qwen3-reranker:4b-q8_0"
     top_n: int = 5
     # Candidates scored per search round, taken round-robin across queries by fused rank.
-    # A single query (candidate_k=20) is scored in full, like the evaluation.
+    # A single query (candidate_k=20) is scored in full.
     max_candidates: int = Field(default=40, ge=1)
     timeout_seconds: float = 120.0
     # Concurrent /v1/rerank requests; each carries a whole search round (compose sets 1).
@@ -181,15 +183,13 @@ class RerankSettings(BaseModel):
 
 
 class RetrievalSettings(BaseModel):
-    """Search over Qdrant and the corpus: modes, fusion and candidate counts."""
+    """Hybrid search over Qdrant and the corpus: fusion and candidate counts."""
 
     # Alias of the physical collection chunks_<embedding model slug> (spec C §8.3).
     qdrant_collection: str = "chunks_current"
-    # Scope of runs without a user (evaluation harness, CLI ask/check); each needs a
-    # current release. Chat over the API searches what the signed-in user may see.
+    # Scope of runs without a user (CLI ask/check); each needs a current release. Chat
+    # over the API searches what the signed-in user may see.
     collections: list[str] = Field(default_factory=lambda: ["formulary"])
-    # bm25 = sparse only with no query embedding (evaluation baseline).
-    mode: Literal["hybrid", "dense", "bm25"] = "hybrid"
     prefetch_k: int = 50
     rrf_k: int = 2
     candidate_k: int = 20
@@ -392,8 +392,8 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_prefix="PHARMA_",
-        env_nested_delimiter="__",
+        env_prefix=ENV_PREFIX,
+        env_nested_delimiter=ENV_NESTED_DELIMITER,
         env_file=repo_env_file() or ".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -447,3 +447,41 @@ class Settings(BaseSettings):
                 f"CRON_SECRET must be at least {MIN_SECRET_LENGTH} characters"
             )
         return value
+
+
+def _model_field_path(model: type[BaseModel], parts: list[str]) -> str | None:
+    """The dotted path of `parts` when they name a field, descending into models."""
+    field = model.model_fields.get(parts[0])
+    if field is None:
+        return None
+    if len(parts) == 1:
+        return parts[0]
+    annotation = field.annotation
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        rest = _model_field_path(annotation, parts[1:])
+        return None if rest is None else f"{parts[0]}.{rest}"
+    return None
+
+
+def _role_field_path(parts: list[str]) -> str | None:
+    """The path of `llm.roles.<role>[.<field>]`, None for an unknown role or field."""
+    role, *fields = parts[2:]
+    if role not in {known.value for known in LlmRole}:
+        return None
+    if fields and (fields[1:] or fields[0] not in LlmEndpoint.model_fields):
+        return None
+    return ".".join(parts)
+
+
+def environment_field_path(name: str) -> str | None:
+    """The dotted settings field the `PHARMA_*` variable `name` sets.
+
+    None when it sets no field, such as a setting that was removed: `Settings` ignores
+    such a variable, and devops/vercel/sync_env.py lists it for deletion.
+    """
+    if not name.startswith(ENV_PREFIX):
+        return None
+    parts = name.removeprefix(ENV_PREFIX).lower().split(ENV_NESTED_DELIMITER)
+    if parts[:2] == ["llm", "roles"] and parts[2:]:
+        return _role_field_path(parts)
+    return _model_field_path(Settings, parts)

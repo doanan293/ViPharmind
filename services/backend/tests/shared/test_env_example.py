@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from pharma_agent.shared.settings import LlmEndpoint, Settings
+from pharma_agent.shared.settings import Settings, environment_field_path
 from tests.shared.test_settings_sources import YAML_OWNED
 
 EXAMPLE = Path(__file__).resolve().parents[4] / ".env.example"
@@ -26,32 +26,10 @@ def _is_owned_by_yaml(path: str) -> bool:
     return any(path == owned or path.startswith(f"{owned}.") for owned in YAML_OWNED)
 
 
-def _resolves(model: type[BaseModel], parts: list[str]) -> str | None:
-    """The dotted path of `parts` when they name a field, descending into models."""
-    field = model.model_fields.get(parts[0])
-    if field is None:
-        return None
-    annotation = field.annotation
-    if len(parts) == 1:
-        return parts[0]
-    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        rest = _resolves(annotation, parts[1:])
-        return None if rest is None else f"{parts[0]}.{rest}"
-    return None
-
-
-def _field_path(name: str) -> str | None:
-    parts = name.removeprefix("PHARMA_").lower().split("__")
-    if parts[:2] == ["llm", "roles"] and len(parts) == 4:
-        # PHARMA_LLM__ROLES__<ROLE>__<field>: a role override is an LlmEndpoint.
-        return f"llm.roles.{parts[3]}" if parts[3] in LlmEndpoint.model_fields else None
-    return _resolves(Settings, parts)
-
-
 def test_example_names_are_settings_fields() -> None:
     names = _backend_names()
     assert names
-    assert [name for name in names if _field_path(name) is None] == []
+    assert [name for name in names if environment_field_path(name) is None] == []
 
 
 def test_example_lists_no_field_owned_by_settings_yaml() -> None:
@@ -59,7 +37,7 @@ def test_example_lists_no_field_owned_by_settings_yaml() -> None:
     owned = [
         name
         for name in names
-        if _is_owned_by_yaml(_field_path(name) or "no-such-field")
+        if _is_owned_by_yaml(environment_field_path(name) or "no-such-field")
     ]
     assert owned == []
 
@@ -77,7 +55,7 @@ def _secret_paths(model: type[BaseModel], prefix: str = "") -> list[str]:
 
 
 def test_example_lists_every_secret_field() -> None:
-    listed = {_field_path(name) for name in _backend_names()}
+    listed = {environment_field_path(name) for name in _backend_names()}
     # CRON_SECRET is the one setting Vercel Cron fixes without the PHARMA_ prefix.
     if re.search(r"^#?\s*CRON_SECRET=", EXAMPLE.read_text(encoding="utf-8"), re.M):
         listed.add("cron_secret")

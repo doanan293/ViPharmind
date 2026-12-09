@@ -1,6 +1,5 @@
 import uuid
 from collections.abc import AsyncIterator, Sequence
-from typing import Literal
 
 import pytest
 from qdrant_client import AsyncQdrantClient, models
@@ -112,7 +111,6 @@ async def client(qdrant_client: AsyncQdrantClient) -> AsyncIterator[AsyncQdrantC
 def retriever_for(
     client: AsyncQdrantClient,
     release_id: uuid.UUID,
-    mode: Literal["hybrid", "dense", "bm25"] = "hybrid",
 ) -> QdrantHybridRetriever:
     reader = FakeReader(
         {COLLECTION_ID: release_id},
@@ -124,7 +122,6 @@ def retriever_for(
         reader,
         collection=COLLECTION,
         scope=["formulary"],
-        mode=mode,
         prefetch_k=10,
         rrf_k=2,
     )
@@ -156,27 +153,6 @@ async def test_hybrid_search_returns_only_points_of_the_current_release(
         chunk_uuid("c3"),
     }
     assert {h.release_id for h in next_hits} == {NEXT_RELEASE}
-
-
-async def test_bm25_mode_matches_terms_inside_the_current_release_only(
-    client: AsyncQdrantClient,
-) -> None:
-    query = [Query(text="trẻ em mg/kg", origin=QueryOrigin.INITIAL)]
-
-    current = (
-        await retriever_for(client, RELEASE_ID, "bm25").search_many(query, top_k=4)
-    )[0]
-    assert current[0].chunk_version_id == chunk_uuid("c1")
-    assert chunk_uuid("c2") not in {
-        h.chunk_version_id for h in current
-    }  # no query term
-    assert {h.release_id for h in current} == {RELEASE_ID}
-
-    upcoming = (
-        await retriever_for(client, NEXT_RELEASE, "bm25").search_many(query, top_k=4)
-    )[0]
-    assert upcoming[0].chunk_version_id == chunk_uuid("c3")
-    assert chunk_uuid("c1") not in {h.chunk_version_id for h in upcoming}
 
 
 @pytest.mark.parametrize("on_disk", [False, True])
