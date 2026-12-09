@@ -1,3 +1,4 @@
+import asyncio
 import re
 import uuid
 from collections.abc import Callable
@@ -6,11 +7,12 @@ from typing import override
 
 import pytest
 
-from pharma_agent.application.errors import DeliveryFailed, RateLimited
+from pharma_agent.application.errors import RateLimited
 from pharma_agent.application.organizations.errors import (
     AlreadyMember,
     ForbiddenRole,
     InvitationAlreadyOpen,
+    InvitationDeliveryFailed,
     InvitationEmailMismatch,
     InvitationExpired,
     InvitationNotFound,
@@ -357,7 +359,7 @@ async def test_a_failed_delivery_gives_the_limiter_slots_back() -> None:
     s, f, org, owner = await build(per_email=1)
     me = as_role(owner, org, Role.OWNER)
     f.email.fail = True
-    with pytest.raises(DeliveryFailed):
+    with pytest.raises(InvitationDeliveryFailed):
         await s.invite(me, org.id, "x@example.com", Role.MEMBER, locale="vi")
     f.email.fail = False
     stored = next(iter(f.invitations.rows.values()))
@@ -374,3 +376,41 @@ async def test_listing_invitations_looks_up_inviter_names_in_one_query() -> None
     views = await s.list(me, org.id)
     assert {v.invited_by_name for v in views} == {"owner@example.com"}
     assert f.accounts.get_many_calls == 1
+
+
+async def test_a_failed_delivery_is_audited_and_the_invitation_can_be_resent() -> None:
+    s, f, org, owner = await build()
+    me = as_role(owner, org, Role.OWNER)
+    f.email.fail = True
+    with pytest.raises(InvitationDeliveryFailed) as raised:
+        await s.invite(me, org.id, "x@example.com", Role.MEMBER, locale="vi")
+    assert raised.value.code == "INVITATION_DELIVERY_FAILED"
+    assert f.audit.actions() == [
+        AuditAction.INVITATION_CREATED,
+        AuditAction.INVITATION_DELIVERY_FAILED,
+    ]
+    # A retry of the invite is refused, so the error points to resending from the list.
+    with pytest.raises(InvitationAlreadyOpen):
+        await s.invite(me, org.id, "x@example.com", Role.MEMBER, locale="vi")
+    f.email.fail = False
+    [stored] = f.invitations.rows.values()
+    resent = await s.resend(me, org.id, stored.id, locale="vi")
+    assert resent.status is InvitationStatus.SENT and len(f.email.sent) == 1
+
+
+class CancellingSender(RecordingEmailSender):
+    @override
+    async def send(self, *, to: str, subject: str, text: str, html: str) -> None:
+        raise asyncio.CancelledError
+
+
+async def test_a_cancelled_request_gives_the_limiter_slots_back() -> None:
+    s, f, org, owner = await build(per_email=1, sender=lambda _: CancellingSender())
+    me = as_role(owner, org, Role.OWNER)
+    with pytest.raises(asyncio.CancelledError):
+        await s.invite(me, org.id, "x@example.com", Role.MEMBER, locale="vi")
+    f.email.fail = False
+    [stored] = f.invitations.rows.values()
+    # Same sender cancels again, but taking the slot must not be refused.
+    with pytest.raises(asyncio.CancelledError):
+        await s.resend(me, org.id, stored.id, locale="vi")

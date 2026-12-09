@@ -10,6 +10,7 @@ from pharma_agent.domain.account.codes import MAX_ATTEMPTS
 from pharma_agent.domain.account.models import AccountConflict, OtpPurpose
 from pharma_agent.domain.shared.clock import FixedClock
 from pharma_agent.infra.persistence.postgres.account_repository import (
+    PostgresAccountAdmin,
     PostgresAccountRepository,
 )
 from pharma_agent.infra.persistence.postgres.database import Database
@@ -26,6 +27,9 @@ from pharma_agent.infra.persistence.postgres.tables import (
     AccessTokenTable,
     OAuthAccountTable,
     UserTable,
+)
+from pharma_agent.infra.persistence.postgres.transaction import (
+    PostgresTransactionFactory,
 )
 
 pytestmark = pytest.mark.integration
@@ -265,3 +269,23 @@ async def test_get_many_returns_the_accounts_that_exist_in_one_call(
     assert set(found) == {first, second}
     assert found[first].email == "a@example.com"
     assert await repo.get_many([]) == {}
+
+
+async def test_admin_quota_update_writes_only_the_quotas_given(
+    database: Database,
+) -> None:
+    admin = PostgresAccountAdmin(database.sessions)
+    tx = PostgresTransactionFactory(database.sessions)
+    user = await add_user(database, "q@example.com")
+    async with tx.begin() as t:
+        await admin.set_quotas(user, text_quota_bytes=100, tx=t)
+    async with tx.begin() as t:
+        await admin.set_quotas(user, collection_quota=4, tx=t)
+    stored = await admin.get(user)
+    assert stored is not None
+    assert (stored.text_quota_bytes, stored.collection_quota) == (100, 4)
+    async with tx.begin() as t:
+        await admin.set_quotas(user, text_quota_bytes=None, tx=t)
+    cleared = await admin.get(user)
+    assert cleared is not None
+    assert (cleared.text_quota_bytes, cleared.collection_quota) == (None, 4)

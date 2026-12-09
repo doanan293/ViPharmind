@@ -46,6 +46,7 @@
   "INVITATION_NOT_PENDING": "The invitation was already handled.",
   "INVITATION_EMAIL_MISMATCH": "This invitation is for a different email.",
   "INVITATION_ALREADY_OPEN": "This email already has an open invitation.",
+  "INVITATION_DELIVERY_FAILED": "The invitation was saved but the email could not be sent. Resend it from the list.",
   "COLLECTION_NOT_FOUND": "The collection was not found.",
   "SYSTEM_COLLECTION_READ_ONLY": "The system collection cannot be changed here.",
   "QUOTA_EXCEEDED": "You have used up your quota.",

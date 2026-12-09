@@ -13,6 +13,7 @@ from pharma_agent.domain.organizations.models import (
 )
 from pharma_agent.domain.shared.errors import DomainError
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.domain.shared.unset import UNSET, QuotaChange
 
 
 class InvitationConflict(DomainError):
@@ -70,12 +71,16 @@ class OrganizationRepository(Protocol):
         self,
         organization_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
         now: datetime,
         tx: Transaction,
     ) -> None:
-        """Overwrite both quota overrides inside `tx`; None uses the default."""
+        """Change only the quota overrides given, inside `tx`; None uses the default.
+
+        A quota left out (UNSET) is not written, so concurrent changes to different
+        quotas cannot overwrite each other.
+        """
         ...
 
     async def delete(self, organization_id: uuid.UUID, tx: Transaction) -> None:
@@ -105,6 +110,12 @@ class OrganizationRepository(Protocol):
         Two requests that change owners of one organization take turns here, so each
         sees the other's committed result.
         """
+        ...
+
+    async def member_role(
+        self, organization_id: uuid.UUID, user_id: uuid.UUID, tx: Transaction
+    ) -> Role | None:
+        """The member's role, or None for a non-member; locks the row until `tx` ends."""
         ...
 
     async def add_member(self, membership: Membership, tx: Transaction) -> None:

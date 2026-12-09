@@ -163,3 +163,10 @@ async def test_organizations_page_counts_members_in_one_query() -> None:
     page = await w.service.organizations(w.admin, limit=10, cursor=None)
     assert [i.member_count for i in page.items] == [1, 1, 1]
     assert w.organizations.member_counts_calls == 1
+
+
+async def test_the_audit_names_only_the_quotas_a_change_sets() -> None:
+    w = World()
+    user = w.accounts.add(email="an@example.com")
+    await w.service.update_user(w.admin, user.id, collection_quota=3)
+    assert w.audit.events[-1].details == {"collection_quota": 3}

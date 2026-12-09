@@ -46,6 +46,7 @@
   "INVITATION_NOT_PENDING": "Lời mời đã được xử lý.",
   "INVITATION_EMAIL_MISMATCH": "Lời mời này dành cho một email khác.",
   "INVITATION_ALREADY_OPEN": "Email này đã có một lời mời đang chờ.",
+  "INVITATION_DELIVERY_FAILED": "Lời mời đã được lưu nhưng chưa gửi được email. Hãy gửi lại từ danh sách.",
   "COLLECTION_NOT_FOUND": "Không tìm thấy bộ tài liệu.",
   "SYSTEM_COLLECTION_READ_ONLY": "Bộ tài liệu hệ thống không sửa được ở đây.",
   "QUOTA_EXCEEDED": "Bạn đã dùng hết hạn mức.",

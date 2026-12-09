@@ -24,6 +24,7 @@ export const AuditAction = {
   invitationrevoked: "invitation.revoked",
   invitationdeclined: "invitation.declined",
   invitationresent: "invitation.resent",
+  invitationdelivery_failed: "invitation.delivery_failed",
   collectioncreated: "collection.created",
   collectionrenamed: "collection.renamed",
   collectiondeleted: "collection.deleted",

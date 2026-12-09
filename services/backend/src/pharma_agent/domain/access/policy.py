@@ -71,12 +71,13 @@ def can_cancel_invitation(
     return actor.role_in(organization_id) is not None and actor.user_id == invited_by
 
 
-def can_leave(actor: Actor, organization_id: uuid.UUID, *, owner_count: int) -> bool:
-    """Leave the organization: any member, except its last owner."""
-    role = actor.role_in(organization_id)
-    if role is None:
-        return False
-    return role is not Role.OWNER or owner_count > 1
+def keeps_an_owner(current: Role, new_role: Role | None, *, owner_count: int) -> bool:
+    """False when changing a member from `current` to `new_role` leaves no owner.
+
+    `new_role` is None when the member leaves or is removed; `owner_count` counts the
+    owners before the change.
+    """
+    return current is not Role.OWNER or new_role is Role.OWNER or owner_count > 1
 
 
 def can_view_collection(actor: Actor, collection: Collection) -> bool:

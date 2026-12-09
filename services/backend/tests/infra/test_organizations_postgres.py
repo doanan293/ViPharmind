@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import override
 
 import pytest
-from sqlalchemy import insert, text
+from sqlalchemy import event, insert, text
 
 from pharma_agent.application.organizations.errors import LastOwner
 from pharma_agent.application.organizations.service import OrganizationService
@@ -273,3 +273,77 @@ async def test_member_counts_cover_a_page_of_organizations_at_once(
         small.id: 1,
         empty_id: 0,
     }
+
+
+async def test_owner_count_locks_owner_rows_in_one_order(database: Database) -> None:
+    repo = PostgresOrganizationRepository(database.sessions)
+    tx = PostgresTransactionFactory(database.sessions)
+    owner = await add_user(database, "An")
+    org = organization()
+    async with tx.begin() as t:
+        await repo.create(org, owner, t)
+    statements: list[str] = []
+
+    def capture(
+        _connection: object,
+        _cursor: object,
+        statement: str,
+        *_rest: object,
+    ) -> None:
+        statements.append(statement)
+
+    event.listen(database.engine.sync_engine, "before_cursor_execute", capture)
+    try:
+        async with tx.begin() as t:
+            await repo.owner_count(org.id, t)
+    finally:
+        event.remove(database.engine.sync_engine, "before_cursor_execute", capture)
+    [locking] = [s for s in statements if "FOR UPDATE" in s]
+    assert "ORDER BY" in locking and locking.index("ORDER BY") < locking.index(
+        "FOR UPDATE"
+    )
+
+
+async def test_member_role_reads_the_role_inside_the_transaction(
+    database: Database,
+) -> None:
+    repo = PostgresOrganizationRepository(database.sessions)
+    tx = PostgresTransactionFactory(database.sessions)
+    owner = await add_user(database, "An")
+    org = organization()
+    async with tx.begin() as t:
+        await repo.create(org, owner, t)
+    async with tx.begin() as t:
+        assert await repo.member_role(org.id, owner, t) is Role.OWNER
+        assert await repo.member_role(org.id, uuid.uuid4(), t) is None
+
+
+async def test_concurrent_quota_changes_to_different_quotas_both_stick(
+    database: Database,
+) -> None:
+    repo = PostgresOrganizationRepository(database.sessions)
+    tx = PostgresTransactionFactory(database.sessions)
+    owner = await add_user(database, "An")
+    org = organization()
+    async with tx.begin() as t:
+        await repo.create(org, owner, t)
+
+    async def set_text() -> None:
+        async with tx.begin() as t:
+            await repo.set_quotas(org.id, text_quota_bytes=500, now=NOW, tx=t)
+            await asyncio.sleep(0.2)
+
+    async def set_collections() -> None:
+        await asyncio.sleep(0.05)
+        async with tx.begin() as t:
+            await repo.set_quotas(org.id, collection_quota=7, now=NOW, tx=t)
+
+    await asyncio.gather(set_text(), set_collections())
+    stored = await repo.get(org.id)
+    assert stored is not None
+    assert (stored.text_quota_bytes, stored.collection_quota) == (500, 7)
+    async with tx.begin() as t:
+        await repo.set_quotas(org.id, text_quota_bytes=None, now=NOW, tx=t)
+    cleared = await repo.get(org.id)
+    assert cleared is not None
+    assert (cleared.text_quota_bytes, cleared.collection_quota) == (None, 7)

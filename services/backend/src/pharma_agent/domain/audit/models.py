@@ -25,6 +25,7 @@ class AuditAction(StrEnum):
     INVITATION_REVOKED = "invitation.revoked"
     INVITATION_DECLINED = "invitation.declined"
     INVITATION_RESENT = "invitation.resent"
+    INVITATION_DELIVERY_FAILED = "invitation.delivery_failed"
     COLLECTION_CREATED = "collection.created"
     COLLECTION_RENAMED = "collection.renamed"
     COLLECTION_DELETED = "collection.deleted"

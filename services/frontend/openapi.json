@@ -318,6 +318,7 @@
           "invitation.revoked",
           "invitation.declined",
           "invitation.resent",
+          "invitation.delivery_failed",
           "collection.created",
           "collection.renamed",
           "collection.deleted",

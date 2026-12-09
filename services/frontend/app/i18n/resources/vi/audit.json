@@ -34,7 +34,8 @@
       "rejected": "{{actor}} đã từ chối lời mời gửi {{email}}",
       "revoked": "{{actor}} đã thu hồi lời mời gửi {{email}}",
       "declined": "{{actor}} đã từ chối lời mời vào tổ chức",
-      "resent": "{{actor}} đã gửi lại lời mời tới {{email}}"
+      "resent": "{{actor}} đã gửi lại lời mời tới {{email}}",
+      "delivery_failed": "{{actor}} đã mời {{email}} nhưng chưa gửi được email"
     },
     "collection": {
       "created": "{{actor}} đã tạo bộ tài liệu {{title}}",

@@ -13,6 +13,7 @@ from pharma_agent.domain.account.models import (
 )
 from pharma_agent.domain.shared.errors import DomainError
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.domain.shared.unset import UNSET, QuotaChange
 
 
 class DeliveryError(DomainError):
@@ -216,9 +217,12 @@ class AccountAdmin(Protocol):
         self,
         user_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
         tx: Transaction,
     ) -> None:
-        """Set the account's quota overrides; None uses the configured default."""
+        """Change only the quota overrides given; None uses the configured default.
+
+        A quota left out (UNSET) is not written.
+        """
         ...

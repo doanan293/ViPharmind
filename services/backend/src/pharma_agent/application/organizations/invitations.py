@@ -4,6 +4,7 @@ Owners and editors send at once. A member's invitation waits until an owner or e
 approves it; only then is a token made and the email sent. Tokens are stored hashed.
 """
 
+import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
@@ -17,6 +18,7 @@ from pharma_agent.application.organizations.errors import (
     AlreadyMember,
     ForbiddenRole,
     InvitationAlreadyOpen,
+    InvitationDeliveryFailed,
     InvitationEmailMismatch,
     InvitationExpired,
     InvitationNotFound,
@@ -53,6 +55,8 @@ from pharma_agent.domain.organizations.ports import (
 )
 from pharma_agent.domain.shared.clock import Clock
 from pharma_agent.domain.shared.transaction import Transaction, TransactionFactory
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -208,7 +212,7 @@ class InvitationService:
             AlreadyMember: If the address belongs to a member.
             InvitationAlreadyOpen: If an invitation to the address is already open.
             RateLimited: If the inviter or the address got too many invitations.
-            DeliveryFailed: If the email could not be sent.
+            InvitationDeliveryFailed: If the email could not be sent.
         """
         organization = await self._organization(actor, organization_id)
         if role not in policy.invitable_roles(actor, organization_id):
@@ -279,7 +283,7 @@ class InvitationService:
 
         Raises:
             RateLimited: If the inviter or the address got too many invitations.
-            DeliveryFailed: If the email could not be sent; the invitation stays sent and
+            InvitationDeliveryFailed: If the email could not be sent; the invitation stays sent and
                 can be resent.
         """
         taken = await self._slots.take_all(
@@ -303,6 +307,8 @@ class InvitationService:
             token_hash=invitation_token_hash(token),
             expires_at=self._clock.now() + INVITATION_TTL,
         )
+        # The slots are held from here until the email is out; any way out before that,
+        # a failure or a cancelled request, gives them back.
         try:
             async with self._tx.begin() as tx:
                 await write(tx)
@@ -310,15 +316,29 @@ class InvitationService:
                     sent, tx, expected=invitation.status
                 ):
                     raise InvitationNotPending("the invitation changed meanwhile")
-        except Exception:
-            await self._slots.release_all(taken)
-            raise
-        try:
-            await self._deliver(actor, organization, sent, token, locale)
-        except DeliveryFailed:
+            try:
+                await self._deliver(actor, organization, sent, token, locale)
+            except DeliveryFailed as exc:
+                await self._record_failed_delivery(actor, sent)
+                raise InvitationDeliveryFailed(
+                    "the invitation is saved but not sent: resend it from the list"
+                ) from exc
+        except BaseException:
             await self._slots.release_all(taken)
             raise
         return sent
+
+    async def _record_failed_delivery(
+        self, actor: Actor, invitation: Invitation
+    ) -> None:
+        """Audit the failed send; a failing audit must not hide the delivery error."""
+        try:
+            async with self._tx.begin() as tx:
+                await self._record(
+                    tx, actor, AuditAction.INVITATION_DELIVERY_FAILED, invitation
+                )
+        except Exception:
+            logger.exception("could not audit the failed delivery of an invitation")
 
     async def _deliver(
         self,
@@ -376,7 +396,7 @@ class InvitationService:
             InvitationNotPending: If it no longer waits for approval.
             ForbiddenRole: If the actor is not an owner or editor.
             RateLimited: If the inviter or the address got too many invitations.
-            DeliveryFailed: If the email could not be sent.
+            InvitationDeliveryFailed: If the email could not be sent.
         """
         organization, invitation = await self._decide(
             actor,

@@ -24,6 +24,7 @@ from pharma_agent.domain.organizations.models import (
 )
 from pharma_agent.domain.organizations.ports import InvitationConflict
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.domain.shared.unset import UNSET, QuotaChange, Unset
 from tests.account_fakes import START, InMemoryAccounts
 
 
@@ -42,16 +43,24 @@ def _tx(tx: Transaction) -> InMemoryTx:
 
 
 class InMemoryTransactions:
-    def __init__(self) -> None:
+    def __init__(self, on_begin: Callable[[], None] | None = None) -> None:
         self.commits = 0
+        # Runs as each transaction opens: a concurrent request landing just before it.
+        self._on_begin = on_begin
 
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[Transaction]:
+        if self._on_begin is not None:
+            self._on_begin()
         tx = InMemoryTx()
         yield tx
         for write in tx.pending:
             write()
         self.commits += 1
+
+
+def _chosen(change: QuotaChange, current: int | None) -> int | None:
+    return current if isinstance(change, Unset) else change
 
 
 class InMemoryOrganizations:
@@ -62,6 +71,20 @@ class InMemoryOrganizations:
         self.fail_next = False
         self.member_counts_calls = 0
         self.removal_finds_nobody = False
+
+    @staticmethod
+    def _with_quotas(
+        organization: Organization,
+        text_quota_bytes: QuotaChange,
+        collection_quota: QuotaChange,
+        now: datetime,
+    ) -> Organization:
+        return replace(
+            organization,
+            text_quota_bytes=_chosen(text_quota_bytes, organization.text_quota_bytes),
+            collection_quota=_chosen(collection_quota, organization.collection_quota),
+            updated_at=now,
+        )
 
     def _maybe_fail(self) -> None:
         if self.fail_next:
@@ -136,8 +159,8 @@ class InMemoryOrganizations:
         self,
         organization_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
         now: datetime,
         tx: Transaction,
     ) -> None:
@@ -145,11 +168,11 @@ class InMemoryOrganizations:
         _tx(tx).later(
             lambda: self.organizations.__setitem__(
                 organization_id,
-                replace(
+                self._with_quotas(
                     self.organizations[organization_id],
-                    text_quota_bytes=text_quota_bytes,
-                    collection_quota=collection_quota,
-                    updated_at=now,
+                    text_quota_bytes,
+                    collection_quota,
+                    now,
                 ),
             )
         )
@@ -201,6 +224,12 @@ class InMemoryOrganizations:
             m.role is Role.OWNER
             for m in self.memberships.get(organization_id, {}).values()
         )
+
+    async def member_role(
+        self, organization_id: uuid.UUID, user_id: uuid.UUID, tx: Transaction
+    ) -> Role | None:
+        _tx(tx)
+        return self.role_of(organization_id, user_id)
 
     async def add_member(self, membership: Membership, tx: Transaction) -> None:
         self._maybe_fail()
@@ -387,8 +416,8 @@ class InMemoryAccountAdmin:
         self,
         user_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
         tx: Transaction,
     ) -> None:
         _tx(tx).later(
@@ -396,8 +425,12 @@ class InMemoryAccountAdmin:
                 user_id,
                 replace(
                     self.accounts.users[user_id],
-                    text_quota_bytes=text_quota_bytes,
-                    collection_quota=collection_quota,
+                    text_quota_bytes=_chosen(
+                        text_quota_bytes, self.accounts.users[user_id].text_quota_bytes
+                    ),
+                    collection_quota=_chosen(
+                        collection_quota, self.accounts.users[user_id].collection_quota
+                    ),
                 ),
             )
         )

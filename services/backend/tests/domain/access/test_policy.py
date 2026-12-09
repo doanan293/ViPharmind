@@ -69,14 +69,30 @@ ORGANIZATION_RULES: list[tuple[Check, list[int]]] = [
         lambda a: policy.can_cancel_invitation(a, ORG, invited_by=ME),
         [1, 1, 1, 0, 1],
     ),
-    (lambda a: policy.can_leave(a, ORG, owner_count=1), [0, 1, 1, 0, 0]),
-    (lambda a: policy.can_leave(a, ORG, owner_count=2), [1, 1, 1, 0, 0]),
 ]
 
 
 @pytest.mark.parametrize(("check", "expected"), ORGANIZATION_RULES)
 def test_organization_rules(check: Check, expected: list[int]) -> None:
     assert [check(a) for a in ACTORS] == [bool(x) for x in expected]
+
+
+@pytest.mark.parametrize(
+    ("current", "new_role", "owner_count", "expected"),
+    [
+        (Role.OWNER, Role.EDITOR, 1, False),
+        (Role.OWNER, None, 1, False),
+        (Role.OWNER, Role.EDITOR, 2, True),
+        (Role.OWNER, None, 2, True),
+        (Role.OWNER, Role.OWNER, 1, True),
+        (Role.EDITOR, None, 1, True),
+        (Role.MEMBER, Role.OWNER, 1, True),
+    ],
+)
+def test_an_organization_keeps_at_least_one_owner(
+    current: Role, new_role: Role | None, owner_count: int, *, expected: bool
+) -> None:
+    assert policy.keeps_an_owner(current, new_role, owner_count=owner_count) is expected
 
 
 def test_invitable_roles() -> None:

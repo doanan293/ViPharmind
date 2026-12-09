@@ -25,6 +25,7 @@ from pharma_agent.domain.organizations.models import (
     Organization,
 )
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.domain.shared.unset import UNSET, QuotaChange, Unset
 from pharma_agent.infra.persistence.postgres.corpus_tables import (
     CollectionTable,
 )
@@ -53,6 +54,15 @@ def _organization(
         created_at=record.created_at,
         updated_at=record.updated_at,
     )
+
+
+def _given(**changes: QuotaChange) -> dict[str, int | None]:
+    """The columns a change names; those left UNSET are not written."""
+    return {
+        column: value
+        for column, value in changes.items()
+        if not isinstance(value, Unset)
+    }
 
 
 class PostgresOrganizationRepository:
@@ -164,19 +174,20 @@ class PostgresOrganizationRepository:
         self,
         organization_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
         now: datetime,
         tx: Transaction,
     ) -> None:
-        """Overwrite both quota overrides inside `tx`; None uses the configured default."""
+        """Change only the quota overrides given, inside `tx`; None uses the default."""
         await session_of(tx).execute(
             update(OrganizationTable)
             .where(_org.id == organization_id)
             .values(
-                text_quota_bytes=text_quota_bytes,
-                collection_quota=collection_quota,
                 updated_at=now,
+                **_given(
+                    text_quota_bytes=text_quota_bytes, collection_quota=collection_quota
+                ),
             )
         )
 
@@ -250,9 +261,26 @@ class PostgresOrganizationRepository:
                 _member.organization_id == organization_id,
                 _member.role == Role.OWNER.value,
             )
+            # One lock order for every transaction, so two of them cannot deadlock.
+            .order_by(_member.user_id)
             .with_for_update()
         )
         return len((await session_of(tx).execute(query)).all())
+
+    async def member_role(
+        self, organization_id: uuid.UUID, user_id: uuid.UUID, tx: Transaction
+    ) -> Role | None:
+        """The member's role, or None for a non-member; locks the row (FOR UPDATE)."""
+        query = (
+            select(_member.role)
+            .where(
+                _member.organization_id == organization_id,
+                _member.user_id == user_id,
+            )
+            .with_for_update()
+        )
+        role = (await session_of(tx).execute(query)).scalar_one_or_none()
+        return None if role is None else Role(role)
 
     async def add_member(self, membership: Membership, tx: Transaction) -> None:
         """Insert the membership inside `tx`."""

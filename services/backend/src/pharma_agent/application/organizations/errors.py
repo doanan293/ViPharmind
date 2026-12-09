@@ -9,6 +9,7 @@ from pharma_agent.application.errors import (
     ForbiddenRole,
     InvalidInput,
     OrganizationNotFound,
+    ServiceUnavailable,
 )
 
 __all__ = ["ForbiddenRole", "OrganizationNotFound"]
@@ -44,6 +45,12 @@ class InvitationEmailMismatch(ApplicationError):
 
 class InvitationAlreadyOpen(ApplicationError):
     code = "INVITATION_ALREADY_OPEN"
+
+
+class InvitationDeliveryFailed(ServiceUnavailable):
+    """The invitation is saved but its email was not sent: resend it from the list."""
+
+    code = "INVITATION_DELIVERY_FAILED"
 
 
 class OrganizationNameInvalid(InvalidInput):

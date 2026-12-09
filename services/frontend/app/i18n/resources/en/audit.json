@@ -34,7 +34,8 @@
       "rejected": "{{actor}} rejected the invitation to {{email}}",
       "revoked": "{{actor}} revoked the invitation to {{email}}",
       "declined": "{{actor}} declined the invitation",
-      "resent": "{{actor}} resent the invitation to {{email}}"
+      "resent": "{{actor}} resent the invitation to {{email}}",
+      "delivery_failed": "{{actor}} invited {{email}}, but the email could not be sent"
     },
     "collection": {
       "created": "{{actor}} created the collection {{title}}",

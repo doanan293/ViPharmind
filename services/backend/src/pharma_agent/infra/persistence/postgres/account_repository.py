@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.domain.account.models import AccountConflict, AccountUser
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.domain.shared.unset import UNSET, QuotaChange, Unset
 from pharma_agent.infra.persistence.postgres.tables import (
     OAuthAccountTable,
     UserTable,
@@ -259,15 +260,22 @@ class PostgresAccountAdmin:
         self,
         user_id: uuid.UUID,
         *,
-        text_quota_bytes: int | None,
-        collection_quota: int | None,
+        text_quota_bytes: QuotaChange = UNSET,
+        collection_quota: QuotaChange = UNSET,
         tx: Transaction,
     ) -> None:
-        """Overwrite both quota overrides inside `tx`; None clears an override."""
+        """Change only the quota overrides given, inside `tx`; None clears an override."""
+        changes = {
+            "text_quota_bytes": text_quota_bytes,
+            "collection_quota": collection_quota,
+        }
+        given = {
+            column: value
+            for column, value in changes.items()
+            if not isinstance(value, Unset)
+        }
+        if not given:
+            return
         await session_of(tx).execute(
-            update(UserTable)
-            .where(_user.id == user_id)
-            .values(
-                text_quota_bytes=text_quota_bytes, collection_quota=collection_quota
-            )
+            update(UserTable).where(_user.id == user_id).values(**given)
         )

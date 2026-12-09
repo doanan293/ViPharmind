@@ -6,7 +6,7 @@ API checks the superadmin flag before calling those.
 
 import uuid
 from datetime import datetime
-from enum import Enum, auto
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -26,21 +26,18 @@ from pharma_agent.domain.organizations.models import Organization
 from pharma_agent.domain.organizations.ports import OrganizationRepository
 from pharma_agent.domain.shared.clock import Clock
 from pharma_agent.domain.shared.transaction import Transaction, TransactionFactory
+from pharma_agent.domain.shared.unset import UNSET, QuotaChange, Unset
 
 
-class Unset(Enum):
-    """Marks a quota the caller left out, as opposed to None, which restores the default."""
-
-    UNSET = auto()
-
-
-UNSET = Unset.UNSET
-type QuotaChange = int | Unset | None
-
-
-def _chosen(change: QuotaChange, current: int | None) -> int | None:
-    """The new quota: `current` when `change` is UNSET, else `change`."""
-    return current if isinstance(change, Unset) else change
+def _given(
+    text_quota_bytes: QuotaChange, collection_quota: QuotaChange
+) -> dict[str, Any]:
+    """The audit details of a quota change: only the quotas it names."""
+    changes = {
+        "text_quota_bytes": text_quota_bytes,
+        "collection_quota": collection_quota,
+    }
+    return {k: v for k, v in changes.items() if not isinstance(v, Unset)}
 
 
 class AdminUserView(BaseModel):
@@ -220,14 +217,14 @@ class AdminService:
         self._require(actor)
         if user_id == actor.user_id and is_active is False:
             raise InvalidInput("you cannot disable your own account")
-        user = await self._user(user_id)
+        await self._user(user_id)
         async with self._tx.begin() as tx:
             if is_active is not None:
                 await self._write_active(actor, user_id, active=is_active, tx=tx)
             if not (text_quota_bytes is UNSET and collection_quota is UNSET):
                 await self._write_user_quotas(
                     actor,
-                    user,
+                    user_id,
                     text_quota_bytes=text_quota_bytes,
                     collection_quota=collection_quota,
                     tx=tx,
@@ -254,25 +251,25 @@ class AdminService:
     async def _write_user_quotas(
         self,
         actor: Actor,
-        user: AccountUser,
+        user_id: uuid.UUID,
         *,
         text_quota_bytes: QuotaChange,
         collection_quota: QuotaChange,
         tx: Transaction,
     ) -> None:
-        text = _chosen(text_quota_bytes, user.text_quota_bytes)
-        count = _chosen(collection_quota, user.collection_quota)
         await self._accounts.set_quotas(
-            user.id, text_quota_bytes=text, collection_quota=count, tx=tx
+            user_id,
+            text_quota_bytes=text_quota_bytes,
+            collection_quota=collection_quota,
+            tx=tx,
         )
         await self._audit.record(
             new_event(
                 actor,
                 AuditAction.QUOTA_CHANGED,
                 self._clock.now(),
-                subject_user_id=user.id,
-                text_quota_bytes=text,
-                collection_quota=count,
+                subject_user_id=user_id,
+                **_given(text_quota_bytes, collection_quota),
             ),
             tx,
         )
@@ -331,16 +328,13 @@ class AdminService:
             OrganizationNotFound: If the organization does not exist.
         """
         self._require(actor)
-        current = await self._organizations.get(organization_id)
-        if current is None:
+        if await self._organizations.get(organization_id) is None:
             raise OrganizationNotFound(str(organization_id))
-        text = _chosen(text_quota_bytes, current.text_quota_bytes)
-        count = _chosen(collection_quota, current.collection_quota)
         async with self._tx.begin() as tx:
             await self._organizations.set_quotas(
                 organization_id,
-                text_quota_bytes=text,
-                collection_quota=count,
+                text_quota_bytes=text_quota_bytes,
+                collection_quota=collection_quota,
                 now=self._clock.now(),
                 tx=tx,
             )
@@ -350,8 +344,7 @@ class AdminService:
                     AuditAction.QUOTA_CHANGED,
                     self._clock.now(),
                     organization_id=organization_id,
-                    text_quota_bytes=text,
-                    collection_quota=count,
+                    **_given(text_quota_bytes, collection_quota),
                 ),
                 tx,
             )

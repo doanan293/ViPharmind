@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Callable
 
 import pytest
 
@@ -13,7 +14,8 @@ from pharma_agent.application.organizations.errors import (
 from pharma_agent.application.organizations.service import OrganizationService
 from pharma_agent.domain.access.models import Role
 from pharma_agent.domain.audit.models import AuditAction
-from tests.account_fakes import MutableClock
+from pharma_agent.domain.organizations.models import Organization
+from tests.account_fakes import START, MutableClock
 from tests.organization_fakes import (
     InMemoryAuditLog,
     InMemoryOrganizations,
@@ -172,3 +174,75 @@ async def test_removing_a_member_who_already_left_is_reported() -> None:
     with pytest.raises(MemberNotFound):
         await service.remove_member(actor(me, {org.id: Role.OWNER}), org.id, other)
     assert fakes.audit.actions() == [AuditAction.ORGANIZATION_CREATED]
+
+
+def add_organization(fakes: Fakes, organization_id: uuid.UUID) -> None:
+    fakes.organizations.organizations[organization_id] = Organization(
+        organization_id, "Org", None, None, START, START
+    )
+
+
+def build_with_race(
+    on_begin: Callable[[], None],
+) -> tuple[OrganizationService, Fakes]:
+    fakes = Fakes()
+    service = OrganizationService(
+        organizations=fakes.organizations,
+        audit=fakes.audit,
+        tx=InMemoryTransactions(on_begin),
+        clock=fakes.clock,
+    )
+    return service, fakes
+
+
+async def test_a_role_changed_just_before_the_write_is_judged_on_its_new_value() -> (
+    None
+):
+    first, second, org = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    holder: list[InMemoryOrganizations] = []
+
+    def second_is_demoted() -> None:
+        holder[0].seed_member(org, second, Role.EDITOR)
+
+    service, fakes = build_with_race(second_is_demoted)
+    holder.append(fakes.organizations)
+    add_organization(fakes, org)
+    fakes.organizations.seed_member(org, first, Role.OWNER)
+    fakes.organizations.seed_member(org, second, Role.OWNER)
+    owner = actor(first, {org: Role.OWNER})
+    # Another request already made `second` an editor: this one finds nothing to change.
+    await service.set_role(owner, org, second, Role.EDITOR)
+    assert fakes.audit.actions() == []
+
+
+async def test_leaving_counts_owners_after_a_concurrent_demotion() -> None:
+    first, second, org = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    holder: list[InMemoryOrganizations] = []
+
+    def second_is_demoted() -> None:
+        holder[0].seed_member(org, second, Role.EDITOR)
+
+    service, fakes = build_with_race(second_is_demoted)
+    holder.append(fakes.organizations)
+    add_organization(fakes, org)
+    fakes.organizations.seed_member(org, first, Role.OWNER)
+    fakes.organizations.seed_member(org, second, Role.OWNER)
+    with pytest.raises(LastOwner):
+        await service.leave(actor(first, {org: Role.OWNER}), org)
+    assert fakes.organizations.role_of(org, first) is Role.OWNER
+
+
+async def test_removing_a_member_who_is_gone_by_write_time_is_reported() -> None:
+    first, gone, org = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    holder: list[InMemoryOrganizations] = []
+
+    def member_left() -> None:
+        holder[0].memberships[org].pop(gone, None)
+
+    service, fakes = build_with_race(member_left)
+    holder.append(fakes.organizations)
+    add_organization(fakes, org)
+    fakes.organizations.seed_member(org, first, Role.OWNER)
+    fakes.organizations.seed_member(org, gone, Role.MEMBER)
+    with pytest.raises(MemberNotFound):
+        await service.remove_member(actor(first, {org: Role.OWNER}), org, gone)

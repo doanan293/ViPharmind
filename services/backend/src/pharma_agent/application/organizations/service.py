@@ -223,23 +223,18 @@ class OrganizationService:
             for member in await self._organizations.members(organization_id)
         ]
 
-    async def _member_role(
-        self, organization_id: uuid.UUID, user_id: uuid.UUID
-    ) -> Role:
-        role = (await self._organizations.memberships_of(user_id)).get(organization_id)
-        if role is None:
-            raise MemberNotFound(str(user_id))
-        return role
+    async def _lock_member(
+        self, organization_id: uuid.UUID, user_id: uuid.UUID, tx: Transaction
+    ) -> tuple[Role | None, int]:
+        """The member's role and the owner count, both read under row locks in `tx`.
 
-    async def _keep_an_owner(
-        self, organization_id: uuid.UUID, current: Role, tx: Transaction
-    ) -> None:
-        """Refuse to take away the last owner; counts under a lock held until `tx` ends."""
-        if (
-            current is Role.OWNER
-            and await self._organizations.owner_count(organization_id, tx) <= 1
-        ):
-            raise LastOwner("an organization keeps at least one owner")
+        Owners are locked first, in one order, then the member; what the caller decides
+        from the result cannot be changed by a concurrent request before `tx` ends.
+        """
+        owners = await self._organizations.owner_count(organization_id, tx)
+        return await self._organizations.member_role(
+            organization_id, user_id, tx
+        ), owners
 
     async def set_role(
         self, actor: Actor, organization_id: uuid.UUID, user_id: uuid.UUID, role: Role
@@ -255,12 +250,15 @@ class OrganizationService:
         await self._visible(actor, organization_id)
         if not policy.can_manage_members(actor, organization_id):
             raise ForbiddenRole("only owners change roles")
-        current = await self._member_role(organization_id, user_id)
-        if current is role:
-            return
         now = self._clock.now()
         async with self._tx.begin() as tx:
-            await self._keep_an_owner(organization_id, current, tx)
+            current, owners = await self._lock_member(organization_id, user_id, tx)
+            if current is None:
+                raise MemberNotFound(str(user_id))
+            if current is role:
+                return
+            if not policy.keeps_an_owner(current, role, owner_count=owners):
+                raise LastOwner("an organization keeps at least one owner")
             await self._organizations.set_role(organization_id, user_id, role, tx)
             await self._audit.record(
                 new_event(
@@ -288,10 +286,7 @@ class OrganizationService:
         await self._visible(actor, organization_id)
         if not policy.can_manage_members(actor, organization_id):
             raise ForbiddenRole("only owners remove members")
-        current = await self._member_role(organization_id, user_id)
-        await self._remove(
-            actor, organization_id, user_id, AuditAction.MEMBER_REMOVED, current
-        )
+        await self._remove(actor, organization_id, user_id, AuditAction.MEMBER_REMOVED)
 
     async def leave(self, actor: Actor, organization_id: uuid.UUID) -> None:
         """Remove the actor from an organization they belong to.
@@ -302,13 +297,12 @@ class OrganizationService:
         """
         if actor.role_in(organization_id) is None:
             raise OrganizationNotFound(str(organization_id))
-        await self._remove(
-            actor,
-            organization_id,
-            actor.user_id,
-            AuditAction.MEMBER_LEFT,
-            actor.role_in(organization_id),
-        )
+        try:
+            await self._remove(
+                actor, organization_id, actor.user_id, AuditAction.MEMBER_LEFT
+            )
+        except MemberNotFound as exc:
+            raise OrganizationNotFound(str(organization_id)) from exc
 
     async def _remove(
         self,
@@ -316,12 +310,14 @@ class OrganizationService:
         organization_id: uuid.UUID,
         user_id: uuid.UUID,
         action: AuditAction,
-        current: Role | None,
     ) -> None:
         now = self._clock.now()
         async with self._tx.begin() as tx:
-            if current is Role.OWNER:
-                await self._keep_an_owner(organization_id, current, tx)
+            current, owners = await self._lock_member(organization_id, user_id, tx)
+            if current is None:
+                raise MemberNotFound(str(user_id))
+            if not policy.keeps_an_owner(current, None, owner_count=owners):
+                raise LastOwner("an organization keeps at least one owner")
             if not await self._organizations.remove_member(
                 organization_id, user_id, tx
             ):
