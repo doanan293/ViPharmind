@@ -1,12 +1,16 @@
 # Judge spike: Claude Code backend (not run)
 
-Status on 2026-12-09: **not run.** `claude -p` answered `Failed to authenticate: OAuth
-session expired and could not be refreshed`, so no call was made on the golden items.
-The backend returns that as a `JudgeError`, never as a score of 0.
+Status on 2026-12-09: **not run on golden items.** A single smoke call with the default
+token worked (`claude-opus-5-5`, 3.1 s, 3.6k input / 52 output tokens, USD 0.021 list price), but
+the only run with answers (`e2e-smoke-react`) was made with a golden set that is no longer
+archived, so `e2e judge` refuses it. The spike needs a fresh run with answers. A failed call is a
+`JudgeError`, never a score of 0.
 
 To run the spike:
 
-1. Give the judge a token: run `claude setup-token` and put the result in the root `.env` as
+1. The token: the judge reads `CLAUDE_CODE_OAUTH_TOKEN` from the environment or `.env`, else the
+   default token of the `claude-token` alias (`~/.config/claude/default` →
+   `oauth-token-<name>`). To set one by hand: run `claude setup-token` and put the result in the root `.env` as
    `CLAUDE_CODE_OAUTH_TOKEN=...` (or export it); `e2e judge --judge-backend claude-code` passes it to
    `claude` through the environment, never on the command line. Without it `claude` uses its own
    login (`! claude`, then `/login`).
