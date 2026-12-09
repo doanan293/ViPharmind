@@ -1,21 +1,33 @@
 import uuid
+from collections.abc import Sequence
+from typing import Any, override
 
 import pytest
 from qdrant_client import AsyncQdrantClient, models
+from qdrant_client.conversions import common_types as types
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from pharma_agent.domain.corpus.identity import sha256_hex
 from pharma_agent.domain.corpus.models import IndexItem, IndexMismatch
 from pharma_agent.domain.corpus.ports import VectorIndex
+from pharma_agent.domain.retrieval.ports import RetrievalError
+from pharma_agent.infra.retrieval.postgres_corpus import PostgresCorpusReader
 from pharma_agent.infra.retrieval.qdrant_adapter import (
     BM25_MODEL_NAME,
     BM25_SPARSE_VECTOR_NAME,
     DENSE_VECTOR_NAME,
+    QdrantHybridRetriever,
 )
 from pharma_agent.infra.retrieval.qdrant_index import (
     CURRENT_ALIAS,
     QdrantVectorIndex,
 )
-from tests.fakes import FAKE_EMBEDDING_DIMENSION, FAKE_EMBEDDING_MODEL, fake_vector
+from tests.fakes import (
+    FAKE_EMBEDDING_DIMENSION,
+    FAKE_EMBEDDING_MODEL,
+    FakeEmbedder,
+    fake_vector,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -67,19 +79,85 @@ async def test_ensure_collection_creates_the_layout_once(
     ]
 
 
+class AliasCountingClient(AsyncQdrantClient):
+    """A real client that records every alias update it sends."""
+
+    def __init__(self, url: str) -> None:
+        super().__init__(url=url)
+        self.alias_updates: list[list[types.AliasOperations]] = []
+
+    @override
+    async def update_collection_aliases(
+        self,
+        change_aliases_operations: Sequence[types.AliasOperations],
+        timeout: int | None = None,
+        **kwargs: Any,
+    ) -> bool:
+        self.alias_updates.append(list(change_aliases_operations))
+        return await super().update_collection_aliases(
+            change_aliases_operations, timeout, **kwargs
+        )
+
+
 async def test_ensure_collection_rejects_mismatched_metadata_and_keeps_alias(
     qdrant_client: AsyncQdrantClient,
 ) -> None:
     await fake_index(qdrant_client).ensure_collection()
     with pytest.raises(IndexMismatch, match="fake-embedding-4d"):
         await fake_index(qdrant_client, dimension=8).ensure_collection()
-
-    other = QdrantVectorIndex(qdrant_client, model="Other-Embedding:v2", dimension=4)
-    assert await other.ensure_collection() == "chunks_other_embedding_v2"
     aliases = (await qdrant_client.get_aliases()).aliases
     assert [(a.alias_name, a.collection_name) for a in aliases] == [
         (CURRENT_ALIAS, COLLECTION)
     ]
+
+
+async def test_a_new_embedding_model_moves_the_alias_in_one_update(
+    qdrant_client: AsyncQdrantClient, qdrant_url: str
+) -> None:
+    await fake_index(qdrant_client).ensure_collection()
+    client = AliasCountingClient(qdrant_url)
+    try:
+        other = QdrantVectorIndex(client, model="Other-Embedding:v2", dimension=4)
+        assert await other.ensure_collection() == "chunks_other_embedding_v2"
+    finally:
+        await client.close()
+
+    aliases = (await qdrant_client.get_aliases()).aliases
+    assert [(a.alias_name, a.collection_name) for a in aliases] == [
+        (CURRENT_ALIAS, "chunks_other_embedding_v2")
+    ]
+    assert len(client.alias_updates) == 1
+    delete, create = client.alias_updates[0]
+    assert isinstance(delete, models.DeleteAliasOperation)
+    assert isinstance(create, models.CreateAliasOperation)
+
+
+async def test_index_and_retriever_reject_the_same_wrong_vector_size(
+    qdrant_client: AsyncQdrantClient,
+) -> None:
+    # The metadata names the model and 4 dims, but the dense vectors hold 8 values.
+    await qdrant_client.create_collection(
+        COLLECTION,
+        vectors_config={
+            DENSE_VECTOR_NAME: models.VectorParams(
+                size=8, distance=models.Distance.COSINE
+            )
+        },
+        metadata={"embedding_model": FAKE_EMBEDDING_MODEL, "dims": 4},
+    )
+    with pytest.raises(IndexMismatch, match="dimension 8"):
+        await fake_index(qdrant_client).ensure_collection()
+    retriever = QdrantHybridRetriever(
+        qdrant_client,
+        FakeEmbedder(),
+        PostgresCorpusReader(async_sessionmaker()),
+        collection=COLLECTION,
+        scope=[],
+    )
+    with pytest.raises(RetrievalError, match="dimension 8"):
+        await retriever.verify_collection(
+            embedding_model=FAKE_EMBEDDING_MODEL, dimension=4
+        )
 
 
 async def test_non_default_alias_is_created_and_used(

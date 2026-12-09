@@ -13,8 +13,7 @@ from pharma_agent.api.auth.users import (
     SessionLogin,
 )
 from pharma_agent.api.composition.container import Container
-from pharma_agent.api.composition.maintenance import Maintenance, MaintenanceReport
-from pharma_agent.api.composition.organizations import OrganizationServices
+from pharma_agent.api.composition.maintenance import MaintenanceReport
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.account.messages import (
     Locale,
@@ -22,15 +21,11 @@ from pharma_agent.application.account.messages import (
 )
 from pharma_agent.application.account.service import AccountService
 from pharma_agent.application.chat.service import ChatService
-from pharma_agent.application.corpus.collections import CollectionService
-from pharma_agent.application.corpus.content import ContentService
-from pharma_agent.application.corpus.jobs import PublishService
 from pharma_agent.application.errors import (
     AgentUnavailable,
     ServiceNotConfigured,
     ServiceStarting,
 )
-from pharma_agent.application.feedback.service import FeedbackService
 
 UserIdDependency = Callable[..., Awaitable[str]]
 
@@ -46,10 +41,7 @@ ContainerDep = Annotated[Container, Depends(get_container)]
 
 
 def session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
-    sessions = get_container(request).sessions
-    if sessions is None:
-        raise ServiceNotConfigured("the database is not configured")
-    return sessions
+    return get_container(request).sessions
 
 
 def require_chat(container: Container) -> ChatService:
@@ -58,12 +50,6 @@ def require_chat(container: Container) -> ChatService:
             "the agent is not configured (set PHARMA_LLM__DEFAULT__API_KEY)"
         )
     return container.chat
-
-
-def require_feedback(container: Container) -> FeedbackService:
-    if container.feedback is None:
-        raise ServiceNotConfigured("feedback is not configured")
-    return container.feedback
 
 
 def user_id_dependency(auth: Auth) -> UserIdDependency:
@@ -76,24 +62,6 @@ def user_id_dependency(auth: Auth) -> UserIdDependency:
 
 
 ActorDependency = Callable[..., Awaitable[Actor]]
-
-
-def require_content(container: Container) -> ContentService:
-    if container.content is None:
-        raise ServiceNotConfigured("authoring is not configured")
-    return container.content
-
-
-def require_publishing(container: Container) -> PublishService:
-    if container.publishing is None:
-        raise ServiceNotConfigured("publishing is not configured")
-    return container.publishing.service
-
-
-def require_maintenance(container: Container) -> Maintenance:
-    if container.maintenance is None:
-        raise ServiceNotConfigured("maintenance is not configured")
-    return container.maintenance
 
 
 def verify_cron_caller(request: Request) -> None:
@@ -109,18 +77,6 @@ def verify_cron_caller(request: Request) -> None:
 CronCaller = Annotated[None, Depends(verify_cron_caller)]
 
 
-def require_collections(container: Container) -> CollectionService:
-    if container.collections is None:
-        raise ServiceNotConfigured("collections are not configured")
-    return container.collections
-
-
-def require_organizations(container: Container) -> OrganizationServices:
-    if container.organizations is None:
-        raise ServiceNotConfigured("organizations are not configured")
-    return container.organizations
-
-
 def actor_dependency(auth: Auth) -> ActorDependency:
     """Who is acting: the user authentication loaded, memberships read fresh."""
 
@@ -128,7 +84,7 @@ def actor_dependency(auth: Auth) -> ActorDependency:
         user: Annotated[AppUser, Depends(auth.current_active_user)],
         container: ContainerDep,
     ) -> Actor:
-        return await require_organizations(container).actors.for_user(
+        return await container.organizations.actors.for_user(
             user.id, is_superuser=user.is_superuser
         )
 

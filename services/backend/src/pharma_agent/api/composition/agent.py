@@ -1,12 +1,17 @@
 """The only module that knows concrete adapters: the retrieval stack, TurnDeps and the runner."""
 
-import os
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 
-from langfuse import get_client
-from openai import AsyncOpenAI
 from qdrant_client import AsyncQdrantClient
 
+from pharma_agent.api.composition.clients import (
+    open_database,
+    open_embedder,
+    open_llm,
+    open_qdrant,
+    open_reranker,
+)
 from pharma_agent.application.chat.context import TurnDeps
 from pharma_agent.application.chat.graph import build_chat_graph
 from pharma_agent.application.chat.runner import ChatTurnRunner
@@ -17,51 +22,21 @@ from pharma_agent.domain.observability.tracing import TurnTracer
 from pharma_agent.domain.retrieval.ports import CorpusReader, Reranker
 from pharma_agent.domain.retrieval.service import RetrievalConfig, RetrievalService
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infra.llm.openai_adapter import (
-    OpenAiLlmAdapter,
-    default_client_factory,
-    langfuse_client_factory,
-)
-from pharma_agent.infra.observability.langfuse_retrieval import (
-    LangfuseTracedReranker,
-)
-from pharma_agent.infra.openai_client import build_async_openai
 from pharma_agent.infra.persistence.postgres.database import Database
-from pharma_agent.infra.retrieval.postgres_corpus import (
-    PostgresCorpusReader,
-)
-from pharma_agent.infra.retrieval.qdrant_adapter import (
-    OpenAiEmbedder,
-    QdrantHybridRetriever,
-)
-from pharma_agent.infra.retrieval.rerankers import build_reranker
+from pharma_agent.infra.retrieval.postgres_corpus import PostgresCorpusReader
+from pharma_agent.infra.retrieval.qdrant_adapter import QdrantHybridRetriever
 from pharma_agent.shared.settings import Settings
 
 
 @dataclass
 class RetrievalStack:
-    """Retrieval over Postgres (schema `corpus`) and Qdrant; release it with `aclose`."""
+    """Retrieval over Postgres (schema `corpus`) and Qdrant; its clients close with the stack."""
 
     service: RetrievalService
     retriever: QdrantHybridRetriever
     embedder: Embedder
     reranker: Reranker
     reader: CorpusReader
-    qdrant: AsyncQdrantClient
-    embed_client: AsyncOpenAI | None
-    database: Database
-    owns_database: bool
-
-    async def aclose(self) -> None:
-        """Close the Qdrant, embedding and reranker clients, and an owned database."""
-        await self.qdrant.close()
-        if self.embed_client is not None:
-            await self.embed_client.close()
-        close_reranker = getattr(self.reranker, "aclose", None)
-        if close_reranker is not None:
-            await close_reranker()
-        if self.owns_database:
-            await self.database.dispose()
 
 
 @dataclass
@@ -73,66 +48,31 @@ class Application:
     runner: ChatTurnRunner
     retrieval: RetrievalStack
 
-    async def aclose(self) -> None:
-        """Close retrieval."""
-        await self.retrieval.aclose()
-
-
-def _export_langfuse_environment(settings: Settings) -> None:
-    """Langfuse's OpenAI integration reads its credentials from the environment."""
-    if settings.langfuse.enabled:
-        os.environ.setdefault("LANGFUSE_PUBLIC_KEY", settings.langfuse.public_key or "")
-        os.environ.setdefault("LANGFUSE_SECRET_KEY", settings.langfuse.secret_key or "")
-        os.environ.setdefault("LANGFUSE_HOST", settings.langfuse.host)
-
 
 def build_retrieval_service(
     settings: Settings,
+    stack: AsyncExitStack,
     *,
     database: Database | None = None,
+    qdrant: AsyncQdrantClient | None = None,
     embedder: Embedder | None = None,
 ) -> RetrievalStack:
-    """Build retrieval from settings.
+    """Build retrieval from settings; clients it opens close with `stack`.
 
-    Pass `database` to reuse a pool the caller disposes, and `embedder` to replace the
-    OpenAI-compatible query embedder (the end-to-end tests inject a fake one).
+    `database`, `qdrant` and `embedder` reuse clients the caller already opened (the API
+    container shares them with publishing; end-to-end tests inject a fake embedder).
     """
-    _export_langfuse_environment(settings)
     retrieval_settings = settings.retrieval
-    db = (
-        database
-        if database is not None
-        else Database(
-            settings.postgres.dsn,
-            pool_size=settings.postgres.pool_size,
-            echo=settings.postgres.echo,
-        )
-    )
-    embed_client: AsyncOpenAI | None = None
-    if embedder is not None:
-        query_embedder = embedder
-    else:
-        embed_client = build_async_openai(
-            api_key=retrieval_settings.embedding.api_key,
-            base_url=retrieval_settings.embedding.base_url,
-            timeout=retrieval_settings.embedding.timeout_seconds,
-            max_retries=retrieval_settings.embedding.max_retries,
-            traced=settings.langfuse.enabled,
-        )
-        query_embedder = OpenAiEmbedder(
-            embed_client,
-            model=retrieval_settings.embedding.model,
-            dimension=retrieval_settings.embedding.dimension,
-        )
-    qdrant = AsyncQdrantClient(
-        url=settings.qdrant.url,
-        api_key=settings.qdrant.api_key,
-        timeout=int(settings.qdrant.timeout_seconds),
-        check_compatibility=settings.qdrant.check_compatibility,
+    db = database if database is not None else open_database(settings, stack)
+    client = qdrant if qdrant is not None else open_qdrant(settings, stack)
+    query_embedder = (
+        embedder
+        if embedder is not None
+        else open_embedder(settings, stack, traced=settings.langfuse.enabled)
     )
     reader = PostgresCorpusReader(db.sessions)
     retriever = QdrantHybridRetriever(
-        qdrant,
+        client,
         query_embedder,
         reader,
         collection=retrieval_settings.qdrant_collection,
@@ -141,14 +81,7 @@ def build_retrieval_service(
         rrf_k=retrieval_settings.rrf_k,
         max_concurrent=retrieval_settings.max_concurrent_searches,
     )
-    reranker = build_reranker(retrieval_settings.rerank)
-    if settings.langfuse.enabled:
-        reranker = LangfuseTracedReranker(
-            reranker,
-            get_client(public_key=settings.langfuse.public_key),
-            protocol=retrieval_settings.rerank.protocol,
-            model=retrieval_settings.rerank.model,
-        )
+    reranker = open_reranker(settings, stack)
     service = RetrievalService(
         retriever,
         reranker,
@@ -164,35 +97,31 @@ def build_retrieval_service(
         embedder=query_embedder,
         reranker=reranker,
         reader=reader,
-        qdrant=qdrant,
-        embed_client=embed_client,
-        database=db,
-        owns_database=database is None,
     )
 
 
 def build_application(
     settings: Settings,
+    stack: AsyncExitStack,
     *,
     tracer: TurnTracer | None = None,
     database: Database | None = None,
+    qdrant: AsyncQdrantClient | None = None,
     llm: LlmPort | None = None,
     embedder: Embedder | None = None,
 ) -> Application:
-    """Build the chat application from settings.
+    """Build the chat application from settings; clients it opens close with `stack`.
 
-    `llm` and `embedder` replace the OpenAI-compatible adapters built from settings.
+    `llm` and `embedder` replace the OpenAI-compatible adapters built from settings;
+    `database` and `qdrant` reuse clients the caller opened.
+
+    Raises:
+        ValueError: When no `llm` is given and a role has no API key or model.
     """
-    _export_langfuse_environment(settings)
-    client_factory = (
-        langfuse_client_factory if settings.langfuse.enabled else default_client_factory
+    llm_port: LlmPort = llm if llm is not None else open_llm(settings, stack)
+    retrieval = build_retrieval_service(
+        settings, stack, database=database, qdrant=qdrant, embedder=embedder
     )
-    llm_port: LlmPort = (
-        llm
-        if llm is not None
-        else OpenAiLlmAdapter(settings.llm, client_factory=client_factory)
-    )
-    retrieval = build_retrieval_service(settings, database=database, embedder=embedder)
     deps = TurnDeps(
         llm=llm_port,
         guardrail=GuardrailService(llm_port),

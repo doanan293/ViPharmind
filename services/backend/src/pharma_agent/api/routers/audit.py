@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, Query
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
-    require_organizations,
 )
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
@@ -28,7 +27,7 @@ def build_audit_router(current_actor: ActorDependency) -> APIRouter:
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
     ) -> AuditPage:
-        return await require_organizations(container).audit.mine(
+        return await container.organizations.audit.mine(
             actor, limit=limit, cursor=cursor
         )
 

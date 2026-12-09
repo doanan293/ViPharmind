@@ -1,3 +1,4 @@
+import psycopg
 import pytest
 
 from tests.api.harness import build_harness
@@ -35,9 +36,9 @@ async def test_maintenance_needs_the_exact_vercel_cron_header(
     async with build_harness().client() as client:
         for headers in wrong_headers:
             assert (await client.get(URL, headers=headers)).status_code == 401
-        # Past the check; this harness has no database, so nothing can be cleaned.
-        allowed = await client.get(URL, headers={"Authorization": f"Bearer {SECRET}"})
-        assert allowed.status_code == 503
+        # Past the check, the run reaches Postgres, which this harness does not have.
+        with pytest.raises(psycopg.OperationalError):
+            await client.get(URL, headers={"Authorization": f"Bearer {SECRET}"})
         assert (await client.post(URL)).status_code == 405
 
 

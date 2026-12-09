@@ -5,6 +5,7 @@ embedder is replaced, by the deterministic FakeEmbedder, on both sides.
 """
 
 from collections.abc import AsyncIterator, Sequence
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 
 import pytest
@@ -92,17 +93,16 @@ async def platform(
     await reset_corpus(database)
     await database.dispose()
     settings = settings_for(migrated_dsn, qdrant_url)
-    async with open_corpus_services(settings, embedder=FakeEmbedder()) as corpus:
-        retrieval = build_retrieval_service(settings, embedder=FakeEmbedder())
-        try:
-            yield Platform(
-                corpus=corpus,
-                retrieval=retrieval,
-                dsn=migrated_dsn,
-                qdrant_url=qdrant_url,
-            )
-        finally:
-            await retrieval.aclose()
+    async with (
+        open_corpus_services(settings, embedder=FakeEmbedder()) as corpus,
+        AsyncExitStack() as stack,
+    ):
+        yield Platform(
+            corpus=corpus,
+            retrieval=build_retrieval_service(settings, stack, embedder=FakeEmbedder()),
+            dsn=migrated_dsn,
+            qdrant_url=qdrant_url,
+        )
 
 
 def long_section(
@@ -204,14 +204,12 @@ async def test_custom_qdrant_collection_is_used_for_import_and_search(
     assert {a.alias_name: a.collection_name for a in aliases} == {
         "p3_custom_alias": "chunks_fake_embedding_4d"
     }
-    stack = build_retrieval_service(settings, embedder=FakeEmbedder())
-    try:
+    async with AsyncExitStack() as clients:
+        stack = build_retrieval_service(settings, clients, embedder=FakeEmbedder())
         await stack.retriever.verify_corpus(
             embedding_model=FAKE_EMBEDDING_MODEL, dimension=FAKE_EMBEDDING_DIMENSION
         )
         assert with_marker(await search(stack, "kxdoan4"), "kxdoan4")
-    finally:
-        await stack.aclose()
     # Nothing was written under the default alias, so retrieval on defaults is not ready.
     with pytest.raises(RetrievalError):
         await platform.retrieval.retriever.verify_corpus(

@@ -49,9 +49,3 @@ class LangfuseTracedReranker:
                 ]
             )
             return ranked
-
-    async def aclose(self) -> None:
-        """Close the inner reranker when it can be closed."""
-        close = getattr(self._inner, "aclose", None)
-        if close is not None:
-            await close()

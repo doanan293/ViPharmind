@@ -39,6 +39,7 @@ from pharma_agent.infra.persistence.postgres.tables import (
 )
 from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, Settings
 from tests.api.asgi import running
+from tests.api.database_services import build_database_services
 from tests.api.harness import ui_chunks
 from tests.api.postgres_app import AppOutbox, csrf_header
 from tests.api.test_chat_api import script_turn
@@ -74,8 +75,16 @@ def _e2e_app(
         clock = SystemClock()
         feedback_repository = PostgresFeedbackRepository(database.sessions)
         gate = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
+        services = build_database_services(
+            resolved, database.sessions, email=outbox.email
+        )
         try:
             yield Container(
+                organizations=services.organizations,
+                collections=services.collections,
+                content=services.content,
+                publishing=services.publishing,
+                maintenance=services.maintenance,
                 password_gate=gate,
                 sessions=database.sessions,
                 conversations=ConversationService(

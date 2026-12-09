@@ -18,6 +18,7 @@ from pharma_agent.infra.retrieval.qdrant_adapter import (
     BM25_MODEL_NAME,
     BM25_SPARSE_VECTOR_NAME,
     DENSE_VECTOR_NAME,
+    collection_mismatch,
 )
 
 CURRENT_ALIAS = "chunks_current"
@@ -75,6 +76,8 @@ class QdrantVectorIndex:
     async def ensure_collection(self) -> str:
         """Create the collection or check its metadata, then payload indexes and alias.
 
+        The alias moves to this collection when it pointed at another one (the
+        embedding model changed), so retrieval reads what this index writes.
         Returns the physical collection name.
 
         Raises:
@@ -239,15 +242,14 @@ class QdrantVectorIndex:
 
     async def _verify_metadata(self) -> None:
         info = await self._client.get_collection(self.collection_name)
-        metadata = info.config.metadata or {}
-        if (
-            metadata.get("embedding_model") != self._model
-            or metadata.get("dims") != self._dimension
-        ):
-            raise IndexMismatch(
-                f"collection {self.collection_name} has metadata {metadata}, expected "
-                f"embedding_model={self._model} dims={self._dimension}"
-            )
+        problem = collection_mismatch(
+            info,
+            name=self.collection_name,
+            model=self._model,
+            dimension=self._dimension,
+        )
+        if problem is not None:
+            raise IndexMismatch(problem)
 
     async def _ensure_payload_indexes(self) -> None:
         info = await self._client.get_collection(self.collection_name)
@@ -271,15 +273,27 @@ class QdrantVectorIndex:
                 )
 
     async def _ensure_alias(self) -> None:
+        """Point the alias at this collection; a move is one atomic alias update."""
         aliases = (await self._client.get_aliases()).aliases
-        if any(alias.alias_name == self.alias for alias in aliases):
+        current = next(
+            (a.collection_name for a in aliases if a.alias_name == self.alias), None
+        )
+        if current == self.collection_name:
             return
-        await self._client.update_collection_aliases(
-            change_aliases_operations=[
-                models.CreateAliasOperation(
-                    create_alias=models.CreateAlias(
-                        collection_name=self.collection_name, alias_name=self.alias
-                    )
+        operations: list[models.AliasOperations] = []
+        if current is not None:
+            operations.append(
+                models.DeleteAliasOperation(
+                    delete_alias=models.DeleteAlias(alias_name=self.alias)
                 )
-            ]
+            )
+        operations.append(
+            models.CreateAliasOperation(
+                create_alias=models.CreateAlias(
+                    collection_name=self.collection_name, alias_name=self.alias
+                )
+            )
+        )
+        await self._client.update_collection_aliases(
+            change_aliases_operations=operations
         )

@@ -6,6 +6,7 @@ to organization O and is shared with its members. B is a member of O.
 
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -123,8 +124,8 @@ async def world(
             await corpus.importer(
                 keyed(bundle, key), embeddings=small_bundle_embeddings, publish=True
             )
-    retrieval = build_retrieval_service(settings, embedder=FakeEmbedder())
-    try:
+    async with AsyncExitStack() as stack:
+        retrieval = build_retrieval_service(settings, stack, embedder=FakeEmbedder())
         yield World(
             a=a,
             b=b,
@@ -141,9 +142,7 @@ async def world(
             organizations=organizations,
             tx=tx,
         )
-    finally:
-        await retrieval.aclose()
-        await database.dispose()
+    await database.dispose()
 
 
 async def test_users_only_hit_what_they_may_see(world: World) -> None:

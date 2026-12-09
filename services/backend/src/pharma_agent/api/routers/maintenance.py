@@ -6,7 +6,6 @@ from pharma_agent.api.dependencies import (
     ContainerDep,
     CronCaller,
     MaintenanceReport,
-    require_maintenance,
 )
 
 
@@ -19,6 +18,6 @@ def build_maintenance_router() -> APIRouter:
     async def run_daily_maintenance(
         _caller: CronCaller, container: ContainerDep
     ) -> MaintenanceReport:
-        return await require_maintenance(container).run()
+        return await container.maintenance.run()
 
     return router

@@ -21,12 +21,19 @@ class Retriever(Protocol):
     """Finds candidate chunks for queries."""
 
     async def search_many(
-        self, queries: Sequence[Query], top_k: int, scope: ReleaseScope | None = None
+        self,
+        queries: Sequence[Query],
+        top_k: int,
+        scope: ReleaseScope | None = None,
+        *,
+        max_candidates: int | None = None,
     ) -> list[list[Hit]]:
         """One ranked hit list per query, same order as `queries`.
 
         Reads only the releases in `scope`. None means the configured default
-        collections, for runs without a user (evaluation, CLI). Raises RetrievalError.
+        collections, for runs without a user (CLI). With `max_candidates`, only the
+        chunks of the round-robin pool of that size (`pool.round_robin`) are returned,
+        so no other chunk is loaded. Raises RetrievalError.
         """
         ...
 

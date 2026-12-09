@@ -9,9 +9,6 @@ from pydantic import BaseModel, Field
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
-    require_collections,
-    require_organizations,
-    require_publishing,
 )
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import CONVERSATION_ID_PATTERN
@@ -78,7 +75,7 @@ def _add_user_routes(router: APIRouter, current_superadmin: ActorDependency) -> 
         limit: PageSize = 50,
         cursor: Cursor = None,
     ) -> AdminUserPage:
-        return await require_organizations(container).admin.users(
+        return await container.organizations.admin.users(
             actor, query=q, limit=limit, cursor=cursor
         )
 
@@ -87,7 +84,7 @@ def _add_user_routes(router: APIRouter, current_superadmin: ActorDependency) -> 
         user_id: uuid.UUID, body: UpdateUser, actor: Admin, container: ContainerDep
     ) -> AdminUserView:
         sent = body.model_fields_set
-        return await require_organizations(container).admin.update_user(
+        return await container.organizations.admin.update_user(
             actor,
             user_id,
             is_active=body.is_active if "is_active" in sent else None,
@@ -118,7 +115,7 @@ def _add_organization_routes(
         limit: PageSize = 50,
         cursor: Cursor = None,
     ) -> AdminOrganizationPage:
-        return await require_organizations(container).admin.organizations(
+        return await container.organizations.admin.organizations(
             actor, limit=limit, cursor=cursor
         )
 
@@ -130,7 +127,7 @@ def _add_organization_routes(
         container: ContainerDep,
     ) -> AdminOrganizationView:
         sent = body.model_fields_set
-        return await require_organizations(container).admin.set_organization_quotas(
+        return await container.organizations.admin.set_organization_quotas(
             actor,
             organization_id,
             text_quota_bytes=body.text_quota_bytes
@@ -155,13 +152,13 @@ def _add_corpus_routes(router: APIRouter, current_superadmin: ActorDependency) -
     async def list_collections(
         actor: Admin, container: ContainerDep
     ) -> list[CollectionStats]:
-        return await require_collections(container).overview(actor)
+        return await container.collections.overview(actor)
 
     @router.get("/ingest-jobs", name="admin:ingest_jobs.list")
     async def list_jobs(
         actor: Admin, container: ContainerDep, limit: PageSize = 50
     ) -> list[JobView]:
-        return await require_publishing(container).recent(actor, limit=limit)
+        return await container.publishing.service.recent(actor, limit=limit)
 
 
 def _add_conversation_routes(
@@ -225,6 +222,6 @@ def _add_audit_routes(router: APIRouter, current_superadmin: ActorDependency) ->
         limit: PageSize = 50,
         cursor: Cursor = None,
     ) -> AuditPage:
-        return await require_organizations(container).audit.everything(
+        return await container.organizations.audit.everything(
             actor, limit=limit, cursor=cursor
         )

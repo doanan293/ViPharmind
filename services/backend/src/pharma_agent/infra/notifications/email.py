@@ -27,22 +27,13 @@ class LogEmailSender(EmailSender):
 class ResendEmailSender:
     """EmailSender over the Resend HTTP API."""
 
-    def __init__(
-        self,
-        *,
-        api_key: str,
-        sender: str,
-        timeout: float,
-        client: httpx.AsyncClient | None = None,
-    ) -> None:
-        """Send as `sender` with `api_key`.
+    def __init__(self, *, api_key: str, sender: str, client: httpx.AsyncClient) -> None:
+        """Send as `sender` with `api_key` through `client`, which the caller closes.
 
-        `timeout` is in seconds. Without `client`, each send opens and closes its own
-        client.
+        The request timeout is the client's.
         """
         self._api_key = api_key
         self._sender = sender
-        self._timeout = timeout
         self._client = client
 
     async def send(self, *, to: str, subject: str, text: str, html: str) -> None:
@@ -60,15 +51,9 @@ class ResendEmailSender:
         }
         headers = {"Authorization": f"Bearer {self._api_key}"}
         try:
-            if self._client is not None:
-                response = await self._client.post(
-                    RESEND_URL, json=payload, headers=headers, timeout=self._timeout
-                )
-            else:
-                async with httpx.AsyncClient(timeout=self._timeout) as client:
-                    response = await client.post(
-                        RESEND_URL, json=payload, headers=headers
-                    )
+            response = await self._client.post(
+                RESEND_URL, json=payload, headers=headers
+            )
         except httpx.HTTPError as exc:
             raise DeliveryError(f"Resend request failed: {exc}") from exc
         if response.status_code >= FIRST_ERROR_STATUS:

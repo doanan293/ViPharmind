@@ -12,12 +12,13 @@ from pharma_agent.domain.retrieval.models import (
     QueryOrigin,
 )
 from pharma_agent.domain.retrieval.ports import ChunkKey, RetrievalError
+from pharma_agent.domain.retrieval.service import RetrievalConfig, RetrievalService
+from pharma_agent.infra.retrieval.llama_cpp_reranker import NoopReranker
 from pharma_agent.infra.retrieval.qdrant_adapter import (
     BM25_SPARSE_VECTOR_NAME,
     COLLECTION_ID_KEY,
     DENSE_VECTOR_NAME,
     RELEASE_IDS_KEY,
-    OpenAiEmbedder,
     QdrantHybridRetriever,
     release_scope_filter,
 )
@@ -62,37 +63,6 @@ class FakeReader:
         return [r for r in self.records if (r.release_id, r.chunk_version_id) in wanted]
 
 
-class FakeEmbeddings:
-    def __init__(self, dimension: int) -> None:
-        self.dimension = dimension
-        self.inputs: list[list[str]] = []
-        self.models: list[str] = []
-
-    async def create(self, *, model: str, input: list[str]) -> SimpleNamespace:
-        self.models.append(model)
-        self.inputs.append(list(input))
-        data = [
-            SimpleNamespace(index=i, embedding=[float(i)] * self.dimension)
-            for i in range(len(input))
-        ]
-        return SimpleNamespace(data=list(reversed(data)))
-
-
-async def test_embedder_returns_vectors_in_input_order_and_checks_dimension() -> None:
-    embeddings = FakeEmbeddings(4)
-    embedder = OpenAiEmbedder(
-        SimpleNamespace(embeddings=embeddings), model="m", dimension=4
-    )
-    vectors = await embedder.embed(["a", "b"])
-    assert vectors == [[0.0] * 4, [1.0] * 4]
-    assert embeddings.models == ["m"]
-    bad = OpenAiEmbedder(
-        SimpleNamespace(embeddings=FakeEmbeddings(3)), model="m", dimension=4
-    )
-    with pytest.raises(RetrievalError, match="dimension"):
-        await bad.embed(["a"])
-
-
 def point(
     label: str, score: float, collection_id: uuid.UUID = COLLECTION_ID
 ) -> SimpleNamespace:
@@ -111,12 +81,26 @@ class FakeQdrant:
         self.metadata = (
             metadata if metadata is not None else {"embedding_model": "m", "dims": 2}
         )
-        self.query_calls: list[dict[str, object]] = []
+        self.batch_calls: list[dict[str, object]] = []
         self.collections_read: list[str] = []
 
-    async def query_points(self, **kwargs: object) -> SimpleNamespace:
-        self.query_calls.append(kwargs)
-        return SimpleNamespace(points=self.points)
+    @property
+    def requests(self) -> list[models.QueryRequest]:
+        """Every query request sent, across batch calls."""
+        sent: list[models.QueryRequest] = []
+        for call in self.batch_calls:
+            requests = call["requests"]
+            assert isinstance(requests, list)
+            sent.extend(requests)
+        return sent
+
+    async def query_batch_points(
+        self, collection_name: str, requests: list[models.QueryRequest]
+    ) -> list[SimpleNamespace]:
+        self.batch_calls.append(
+            {"collection_name": collection_name, "requests": requests}
+        )
+        return [SimpleNamespace(points=self.points) for _ in requests]
 
     async def get_collection(self, collection_name: str) -> SimpleNamespace:
         self.collections_read.append(collection_name)
@@ -198,15 +182,15 @@ async def test_hybrid_search_filters_by_release_and_loads_chunks_in_rank_order()
     top = hits[0][0]
     assert top.release_id == RELEASE_ID and top.matched_queries == ["paracetamol"]
     assert top.chunk_text == "text c2"
-    call = client.query_calls[0]
-    assert call["collection_name"] == "chunks_current" and call["limit"] == 5
-    assert call["with_payload"] == [COLLECTION_ID_KEY]
+    assert client.batch_calls[0]["collection_name"] == "chunks_current"
+    (request,) = client.requests
+    assert request.limit == 5
+    assert request.with_payload == [COLLECTION_ID_KEY]
     expected_scope = release_scope_filter({COLLECTION_ID: RELEASE_ID})
-    assert call["query_filter"] == expected_scope
-    prefetch = call["prefetch"]
+    assert request.filter is None
+    prefetch = request.prefetch
     assert isinstance(prefetch, list)
     dense, sparse = prefetch
-    assert isinstance(dense, models.Prefetch) and isinstance(sparse, models.Prefetch)
     assert (dense.using, dense.limit, dense.query) == (
         DENSE_VECTOR_NAME,
         7,
@@ -216,7 +200,7 @@ async def test_hybrid_search_filters_by_release_and_loads_chunks_in_rank_order()
     assert sparse.using == BM25_SPARSE_VECTOR_NAME
     assert isinstance(sparse.query, models.Document)
     assert sparse.query.text == "paracetamol" and sparse.query.model == "Qdrant/bm25"
-    assert isinstance(call["query"], models.RrfQuery) and call["query"].rrf.k == 2
+    assert isinstance(request.query, models.RrfQuery) and request.query.rrf.k == 2
 
 
 def test_retriever_is_hybrid_only() -> None:
@@ -236,10 +220,8 @@ async def test_every_query_is_embedded_once_and_fused_with_bm25() -> None:
     await retriever(client, reader, embedder).search_many(queries, top_k=3)
 
     assert embedder.batches == [["x", "y"]]
-    assert len(client.query_calls) == 2
-    assert all(
-        isinstance(call["query"], models.RrfQuery) for call in client.query_calls
-    )
+    assert len(client.requests) == 2
+    assert all(isinstance(r.query, models.RrfQuery) for r in client.requests)
 
 
 async def test_search_without_a_current_release_fails_before_querying_qdrant() -> None:
@@ -248,7 +230,7 @@ async def test_search_without_a_current_release_fails_before_querying_qdrant() -
         await retriever(client, FakeReader({}, [])).search_many(
             [Query(text="x", origin=QueryOrigin.INITIAL)], top_k=3
         )
-    assert client.query_calls == []
+    assert client.batch_calls == []
 
 
 async def test_malformed_point_is_reported_as_retrieval_error() -> None:
@@ -264,10 +246,14 @@ async def test_verify_collection_checks_dimension_and_metadata() -> None:
     client = FakeQdrant([])
     await retriever(client, reader).verify_collection(embedding_model="m", dimension=2)
     assert client.collections_read == ["chunks_current"]
-    with pytest.raises(RetrievalError, match="dimension"):
+    with pytest.raises(RetrievalError, match="metadata"):
         await retriever(FakeQdrant([]), reader).verify_collection(
             embedding_model="m", dimension=2560
         )
+    with pytest.raises(RetrievalError, match="dimension 2 != configured 3"):
+        await retriever(
+            FakeQdrant([], metadata={"embedding_model": "m", "dims": 3}), reader
+        ).verify_collection(embedding_model="m", dimension=3)
     with pytest.raises(RetrievalError, match="metadata"):
         await retriever(
             FakeQdrant([], metadata={"embedding_model": "other", "dims": 2}), reader
@@ -304,8 +290,9 @@ async def test_a_given_scope_replaces_the_configured_collections() -> None:
 
     assert reader.release_calls == []
     assert [h.chunk_version_id for h in hits[0]] == [chunk_uuid("c1")]
-    query_filter = client.query_calls[0]["query_filter"]
-    assert query_filter == release_scope_filter({COLLECTION_ID: RELEASE_ID})
+    prefetch = client.requests[0].prefetch
+    assert isinstance(prefetch, list)
+    assert prefetch[0].filter == release_scope_filter({COLLECTION_ID: RELEASE_ID})
 
 
 async def test_an_empty_scope_queries_nothing() -> None:
@@ -317,4 +304,50 @@ async def test_an_empty_scope_queries_nothing() -> None:
     )
 
     assert hits == [[]]
-    assert client.query_calls == [] and reader.release_calls == []
+    assert client.batch_calls == [] and reader.release_calls == []
+
+
+async def test_three_queries_make_one_qdrant_call_filtered_only_in_the_prefetches() -> (
+    None
+):
+    client = FakeQdrant([point("c1", 0.8)])
+    reader = FakeReader({COLLECTION_ID: RELEASE_ID}, [record("c1")])
+    queries = [Query(text=t, origin=QueryOrigin.INITIAL) for t in ("x", "y", "z")]
+
+    hits = await retriever(client, reader).search_many(queries, top_k=3)
+
+    assert [len(h) for h in hits] == [1, 1, 1]
+    assert len(client.batch_calls) == 1
+    call = client.batch_calls[0]
+    assert call["collection_name"] == "chunks_current"
+    requests = call["requests"]
+    assert isinstance(requests, list) and len(requests) == 3
+    expected_scope = release_scope_filter({COLLECTION_ID: RELEASE_ID})
+    for request in requests:
+        assert isinstance(request, models.QueryRequest)
+        assert request.filter is None
+        assert isinstance(request.prefetch, list)
+        assert [p.filter for p in request.prefetch] == [expected_scope] * 2
+
+
+async def test_only_the_capped_candidate_pool_is_loaded_from_postgres() -> None:
+    labels = [f"c{i}" for i in range(6)]
+    client = FakeQdrant([point(label, 1.0 - i / 10) for i, label in enumerate(labels)])
+    reader = FakeReader(
+        {COLLECTION_ID: RELEASE_ID}, [record(label) for label in labels]
+    )
+    service = RetrievalService(
+        retriever(client, reader),
+        NoopReranker(),
+        RetrievalConfig(candidate_k=6, rerank_top_n=2, rerank_candidates=2),
+    )
+    queries = [Query(text=t, origin=QueryOrigin.INITIAL) for t in ("x", "y", "z")]
+
+    result = await service.search(queries, "x")
+
+    assert result.succeeded
+    assert [len(keys) for keys in reader.loaded] == [2]
+    assert reader.loaded[0] == [
+        (RELEASE_ID, chunk_uuid("c0")),
+        (RELEASE_ID, chunk_uuid("c1")),
+    ]

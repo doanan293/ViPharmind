@@ -10,7 +10,6 @@ from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
     RequestLocale,
-    require_organizations,
 )
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor, Role
@@ -90,23 +89,19 @@ def _add_organization_routes(router: APIRouter, current_actor: ActorDependency) 
     async def list_organizations(
         actor: CurrentActor, container: ContainerDep
     ) -> list[OrganizationView]:
-        return await require_organizations(container).organizations.list_mine(actor)
+        return await container.organizations.organizations.list_mine(actor)
 
     @router.post("", status_code=201, name="organizations:create")
     async def create_organization(
         body: OrganizationName, actor: CurrentActor, container: ContainerDep
     ) -> OrganizationView:
-        return await require_organizations(container).organizations.create(
-            actor, body.name
-        )
+        return await container.organizations.organizations.create(actor, body.name)
 
     @router.get("/{organization_id}", name="organizations:get")
     async def get_organization(
         organization_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> OrganizationView:
-        return await require_organizations(container).organizations.get(
-            actor, organization_id
-        )
+        return await container.organizations.organizations.get(actor, organization_id)
 
     @router.patch("/{organization_id}", name="organizations:rename")
     async def rename_organization(
@@ -115,7 +110,7 @@ def _add_organization_routes(router: APIRouter, current_actor: ActorDependency) 
         actor: CurrentActor,
         container: ContainerDep,
     ) -> OrganizationView:
-        return await require_organizations(container).organizations.rename(
+        return await container.organizations.organizations.rename(
             actor, organization_id, body.name
         )
 
@@ -131,7 +126,7 @@ def _add_organization_routes(router: APIRouter, current_actor: ActorDependency) 
         actor: CurrentActor,
         container: ContainerDep,
     ) -> Response:
-        await require_organizations(container).organizations.delete(
+        await container.organizations.organizations.delete(
             actor, organization_id, confirm_name=body.confirm_name
         )
         return no_content()
@@ -150,7 +145,7 @@ def _add_member_routes(router: APIRouter, current_actor: ActorDependency) -> Non
     async def list_members(
         organization_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> list[MemberItem]:
-        return await require_organizations(container).organizations.members(
+        return await container.organizations.organizations.members(
             actor, organization_id
         )
 
@@ -168,7 +163,7 @@ def _add_member_routes(router: APIRouter, current_actor: ActorDependency) -> Non
         actor: CurrentActor,
         container: ContainerDep,
     ) -> Response:
-        await require_organizations(container).organizations.set_role(
+        await container.organizations.organizations.set_role(
             actor, organization_id, user_id, body.role
         )
         return no_content()
@@ -186,7 +181,7 @@ def _add_member_routes(router: APIRouter, current_actor: ActorDependency) -> Non
         actor: CurrentActor,
         container: ContainerDep,
     ) -> Response:
-        await require_organizations(container).organizations.remove_member(
+        await container.organizations.organizations.remove_member(
             actor, organization_id, user_id
         )
         return no_content()
@@ -201,9 +196,7 @@ def _add_member_routes(router: APIRouter, current_actor: ActorDependency) -> Non
     async def leave_organization(
         organization_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> Response:
-        await require_organizations(container).organizations.leave(
-            actor, organization_id
-        )
+        await container.organizations.organizations.leave(actor, organization_id)
         return no_content()
 
 
@@ -220,9 +213,7 @@ def _add_invitation_routes(router: APIRouter, current_actor: ActorDependency) ->
     async def list_invitations(
         organization_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> list[InvitationView]:
-        return await require_organizations(container).invitations.list(
-            actor, organization_id
-        )
+        return await container.organizations.invitations.list(actor, organization_id)
 
     @router.post(
         "/{organization_id}/invitations",
@@ -237,7 +228,7 @@ def _add_invitation_routes(router: APIRouter, current_actor: ActorDependency) ->
         container: ContainerDep,
         locale: RequestLocale,
     ) -> InvitationView:
-        return await require_organizations(container).invitations.invite(
+        return await container.organizations.invitations.invite(
             actor, organization_id, body.email, body.role, locale=locale
         )
 
@@ -253,7 +244,7 @@ def _add_invitation_routes(router: APIRouter, current_actor: ActorDependency) ->
         container: ContainerDep,
         locale: RequestLocale,
     ) -> InvitationView:
-        return await require_organizations(container).invitations.approve(
+        return await container.organizations.invitations.approve(
             actor, organization_id, invitation_id, locale=locale
         )
 
@@ -268,7 +259,7 @@ def _add_invitation_routes(router: APIRouter, current_actor: ActorDependency) ->
         actor: CurrentActor,
         container: ContainerDep,
     ) -> InvitationView:
-        return await require_organizations(container).invitations.reject(
+        return await container.organizations.invitations.reject(
             actor, organization_id, invitation_id
         )
 
@@ -283,7 +274,7 @@ def _add_invitation_routes(router: APIRouter, current_actor: ActorDependency) ->
         actor: CurrentActor,
         container: ContainerDep,
     ) -> InvitationView:
-        return await require_organizations(container).invitations.revoke(
+        return await container.organizations.invitations.revoke(
             actor, organization_id, invitation_id
         )
 
@@ -299,7 +290,7 @@ def _add_invitation_routes(router: APIRouter, current_actor: ActorDependency) ->
         container: ContainerDep,
         locale: RequestLocale,
     ) -> InvitationView:
-        return await require_organizations(container).invitations.resend(
+        return await container.organizations.invitations.resend(
             actor, organization_id, invitation_id, locale=locale
         )
 
@@ -321,6 +312,6 @@ def _add_audit_routes(router: APIRouter, current_actor: ActorDependency) -> None
         limit: PageSize = 50,
         cursor: Cursor = None,
     ) -> AuditPage:
-        return await require_organizations(container).audit.for_organization(
+        return await container.organizations.audit.for_organization(
             actor, organization_id, limit=limit, cursor=cursor
         )

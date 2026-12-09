@@ -17,7 +17,7 @@ from fastapi import (
 from fastapi.routing import APIRoute
 from starlette.types import Message
 
-from pharma_agent.api.dependencies import ActorDependency, ContainerDep, require_content
+from pharma_agent.api.dependencies import ActorDependency, ContainerDep
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.corpus.content import (
@@ -106,7 +106,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
     async def list_documents(
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> list[DocumentView]:
-        return await require_content(container).list_documents(actor, collection_id)
+        return await container.content.list_documents(actor, collection_id)
 
     @router.post(
         "/documents",
@@ -120,9 +120,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
         actor: CurrentActor,
         container: ContainerDep,
     ) -> DocumentDetail:
-        return await require_content(container).create_document(
-            actor, collection_id, body
-        )
+        return await container.content.create_document(actor, collection_id, body)
 
     async def upload_document(
         collection_id: uuid.UUID,
@@ -136,7 +134,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
         refused with 413 before the file is read.
         """
         data = await file.read(MAX_UPLOAD_BYTES + 1)
-        return await require_content(container).upload(
+        return await container.content.upload(
             actor, collection_id, file.filename or "", data
         )
 
@@ -156,9 +154,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
         actor: CurrentActor,
         container: ContainerDep,
     ) -> DocumentDetail:
-        return await require_content(container).get_document(
-            actor, collection_id, document_id
-        )
+        return await container.content.get_document(actor, collection_id, document_id)
 
     @router.put("/documents/{document_id}", name="documents:update")
     async def update_document(
@@ -168,7 +164,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
         actor: CurrentActor,
         container: ContainerDep,
     ) -> DocumentDetail:
-        return await require_content(container).update_document(
+        return await container.content.update_document(
             actor, collection_id, document_id, body
         )
 
@@ -184,9 +180,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
         actor: CurrentActor,
         container: ContainerDep,
     ) -> Response:
-        await require_content(container).delete_document(
-            actor, collection_id, document_id
-        )
+        await container.content.delete_document(actor, collection_id, document_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -203,7 +197,7 @@ def _add_vocabulary_routes(router: APIRouter, current_actor: ActorDependency) ->
     async def get_glossary(
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> list[GlossaryEntry]:
-        return await require_content(container).glossary(actor, collection_id)
+        return await container.content.glossary(actor, collection_id)
 
     @router.put("/glossary", name="collections:glossary.put")
     async def put_glossary(
@@ -212,15 +206,13 @@ def _add_vocabulary_routes(router: APIRouter, current_actor: ActorDependency) ->
         actor: CurrentActor,
         container: ContainerDep,
     ) -> list[GlossaryEntry]:
-        return await require_content(container).replace_glossary(
-            actor, collection_id, body
-        )
+        return await container.content.replace_glossary(actor, collection_id, body)
 
     @router.get("/colloquial", name="collections:colloquial.get")
     async def get_colloquial(
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> list[ColloquialMappingRecord]:
-        return await require_content(container).colloquial(actor, collection_id)
+        return await container.content.colloquial(actor, collection_id)
 
     @router.put("/colloquial", name="collections:colloquial.put")
     async def put_colloquial(
@@ -229,12 +221,10 @@ def _add_vocabulary_routes(router: APIRouter, current_actor: ActorDependency) ->
         actor: CurrentActor,
         container: ContainerDep,
     ) -> list[ColloquialMappingRecord]:
-        return await require_content(container).replace_colloquial(
-            actor, collection_id, body
-        )
+        return await container.content.replace_colloquial(actor, collection_id, body)
 
     @router.get("/sections", name="collections:sections")
     async def list_sections(
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> list[SectionChoice]:
-        return await require_content(container).sections(actor, collection_id)
+        return await container.content.sections(actor, collection_id)

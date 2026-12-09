@@ -3,7 +3,7 @@ import pytest
 from pharma_agent.api.composition.corpus import open_corpus_services
 from pharma_agent.application.corpus.import_bundle import ImportKnowledgeBundle
 from pharma_agent.application.corpus.service import CorpusService
-from pharma_agent.infra.retrieval.qdrant_adapter import OpenAiEmbedder
+from pharma_agent.infra.retrieval.embedder import OpenAiEmbedder
 from pharma_agent.infra.retrieval.qdrant_index import QdrantVectorIndex
 from pharma_agent.shared.settings import Settings
 from tests.fakes import FakeEmbedder

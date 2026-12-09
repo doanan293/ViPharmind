@@ -120,6 +120,8 @@ class OpenAiLlmAdapter:
     ) -> AsyncIterator[StreamDelta]:
         """Stream the answer of `role` as text deltas, then one delta with the usage.
 
+        Closing the iterator early closes the underlying HTTP stream.
+
         Raises:
             LlmError: On an API error.
         """
@@ -132,15 +134,27 @@ class OpenAiLlmAdapter:
                 stream_options={"include_usage": True},
                 **_options(endpoint),
             )
-            async for chunk in stream:
-                if chunk.choices:
-                    delta = chunk.choices[0].delta
-                    if delta is not None and delta.content:
-                        yield StreamDelta(text=delta.content)
-                if getattr(chunk, "usage", None) is not None:
-                    yield StreamDelta(usage=_usage(chunk.usage))
+            try:
+                async for chunk in stream:
+                    if chunk.choices:
+                        delta = chunk.choices[0].delta
+                        if delta is not None and delta.content:
+                            yield StreamDelta(text=delta.content)
+                    if getattr(chunk, "usage", None) is not None:
+                        yield StreamDelta(usage=_usage(chunk.usage))
+            finally:
+                # A consumer that stops early (the user left) must not leave the
+                # HTTP response open until the server finishes generating.
+                await stream.close()
         except OpenAIError as exc:
             raise LlmError(f"{role.value}: {exc}") from exc
+
+    async def aclose(self) -> None:
+        """Close every client built so far."""
+        clients = list(self._clients.values())
+        self._clients.clear()
+        for client in clients:
+            await client.close()
 
 
 def _options(endpoint: ResolvedEndpoint) -> dict[str, Any]:

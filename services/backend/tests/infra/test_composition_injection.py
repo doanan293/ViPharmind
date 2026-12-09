@@ -1,5 +1,7 @@
 """Adapters injected into the composition root replace the ones built from settings."""
 
+from contextlib import AsyncExitStack
+
 import pytest
 
 from pharma_agent.api.composition.agent import build_application
@@ -26,12 +28,10 @@ async def test_build_application_uses_the_injected_llm_and_embedder(
     # Without an API key, building the OpenAI adapter would raise: injection must skip it.
     settings = Settings(_env_file=None, qdrant={"check_compatibility": False})
     llm, embedder = FakeLlm(), FakeEmbedder()
-    application = build_application(settings, llm=llm, embedder=embedder)
-    try:
+    async with AsyncExitStack() as stack:
+        application = build_application(settings, stack, llm=llm, embedder=embedder)
         assert application.deps.llm is llm
         assert application.retrieval.embedder is embedder
-    finally:
-        await application.aclose()
 
 
 @pytest.mark.integration

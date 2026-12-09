@@ -4,6 +4,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 
 from _env import build_parser, load_settings, say
 from pharma_agent.api.composition.agent import build_retrieval_service
@@ -26,9 +27,9 @@ def _llm_status(settings: Settings) -> tuple[str, bool, str]:
 
 async def _check(settings: Settings) -> list[tuple[str, bool, str]]:
     results: list[tuple[str, bool, str]] = [_llm_status(settings)]
-    retrieval = build_retrieval_service(settings)
     embedding = settings.retrieval.embedding
-    try:
+    async with AsyncExitStack() as stack:
+        retrieval = build_retrieval_service(settings, stack)
         try:
             await retrieval.retriever.verify_corpus(
                 embedding_model=embedding.model, dimension=embedding.dimension
@@ -66,8 +67,6 @@ async def _check(settings: Settings) -> list[tuple[str, bool, str]]:
         except Exception as exc:  # a diagnostic: every failure is a line, never a crash
             logger.debug("check step failed", exc_info=True)
             results.append(("rerank", False, str(exc)))
-    finally:
-        await retrieval.aclose()
     return results
 
 

@@ -7,7 +7,6 @@ from fastapi import APIRouter, Depends, Path, Response, status
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
-    require_organizations,
 )
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
@@ -28,7 +27,7 @@ def build_invitations_router(current_actor: ActorDependency) -> APIRouter:
     async def preview_invitation(
         token: Token, container: ContainerDep
     ) -> InvitationPreview:
-        return await require_organizations(container).invitations.preview(token)
+        return await container.organizations.invitations.preview(token)
 
     @router.post(
         "/{token}/accept",
@@ -38,7 +37,7 @@ def build_invitations_router(current_actor: ActorDependency) -> APIRouter:
     async def accept_invitation(
         token: Token, actor: CurrentActor, container: ContainerDep
     ) -> OrganizationView:
-        return await require_organizations(container).invitations.accept(actor, token)
+        return await container.organizations.invitations.accept(actor, token)
 
     @router.post(
         "/{token}/decline",
@@ -50,7 +49,7 @@ def build_invitations_router(current_actor: ActorDependency) -> APIRouter:
     async def decline_invitation(
         token: Token, actor: CurrentActor, container: ContainerDep
     ) -> Response:
-        await require_organizations(container).invitations.decline(actor, token)
+        await container.organizations.invitations.decline(actor, token)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return router

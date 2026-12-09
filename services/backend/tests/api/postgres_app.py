@@ -24,7 +24,9 @@ from pharma_agent.api.composition.organizations import (
 from pharma_agent.api.composition.publishing import Publishing, build_publishing
 from pharma_agent.application.chat.service import ChatService
 from pharma_agent.application.conversation.service import ConversationService
+from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.domain.corpus.ports import VectorIndex
+from pharma_agent.domain.observability.tracing import NullTracing
 from pharma_agent.domain.shared.clock import SystemClock
 from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.persistence.postgres.database import Database
@@ -112,15 +114,20 @@ async def postgres_app(
             resolved, database.sessions, index=vectors, clock=SystemClock()
         )
         gate = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
+        conversations = InMemoryConversationRepository()
+        feedback = InMemoryFeedbackRepository()
         yield Container(
             password_gate=gate,
             sessions=database.sessions,
             chat=chat,
             conversations=ConversationService(
-                InMemoryConversationRepository(),
+                conversations,
                 SystemClock(),
-                feedback=InMemoryFeedbackRepository(),
+                feedback=feedback,
                 citations=InMemoryCitationReader(),
+            ),
+            feedback=FeedbackService(
+                conversations, feedback, NullTracing(), SystemClock()
             ),
             account=build_account_service(
                 resolved,

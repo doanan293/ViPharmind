@@ -14,6 +14,7 @@ from qdrant_client import models
 
 from pharma_agent.domain.corpus.ports import Embedder
 from pharma_agent.domain.retrieval.models import Hit, Query, ReleaseScope
+from pharma_agent.domain.retrieval.pool import round_robin
 from pharma_agent.domain.retrieval.ports import ChunkKey, CorpusReader, RetrievalError
 
 DENSE_VECTOR_NAME = "dense_vector"
@@ -21,54 +22,6 @@ BM25_SPARSE_VECTOR_NAME = "bm25_sparse_vector"
 BM25_MODEL_NAME = "Qdrant/bm25"
 COLLECTION_ID_KEY = "collection_id"
 RELEASE_IDS_KEY = "release_ids"
-
-
-class OpenAiEmbedder:
-    """Embeddings through an OpenAI-compatible /v1/embeddings endpoint (OpenRouter, llama.cpp)."""
-
-    def __init__(self, client: Any, *, model: str, dimension: int) -> None:
-        """Embed with `model` through `client`; vectors must have `dimension` values."""
-        self._client = client
-        self._model = model
-        self._dimension = dimension
-
-    @property
-    def model(self) -> str:
-        """The embedding model name."""
-        return self._model
-
-    @property
-    def dimension(self) -> int:
-        """The configured vector dimension."""
-        return self._dimension
-
-    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """One vector per text, in input order.
-
-        Raises:
-            RetrievalError: When the request fails or returns the wrong number or
-                size of vectors.
-        """
-        if not texts:
-            return []
-        try:
-            response = await self._client.embeddings.create(
-                model=self._model, input=list(texts)
-            )
-        except Exception as exc:
-            raise RetrievalError(f"embedding request failed: {exc}") from exc
-        ordered = sorted(response.data, key=lambda item: item.index)
-        vectors = [list(item.embedding) for item in ordered]
-        if len(vectors) != len(texts):
-            raise RetrievalError(
-                f"embedding returned {len(vectors)} vectors for {len(texts)} inputs"
-            )
-        for vector in vectors:
-            if len(vector) != self._dimension:
-                raise RetrievalError(
-                    f"embedding dimension {len(vector)} != configured {self._dimension}"
-                )
-        return vectors
 
 
 def release_scope_filter(releases: Mapping[UUID, UUID]) -> models.Filter:
@@ -88,6 +41,30 @@ def release_scope_filter(releases: Mapping[UUID, UUID]) -> models.Filter:
         for collection_id, release_id in releases.items()
     ]
     return models.Filter(should=branches)
+
+
+def collection_mismatch(
+    info: Any, *, name: str, model: str, dimension: int
+) -> str | None:
+    """Why collection `name` (its `get_collection` info) does not fit `model`, or None.
+
+    The metadata must name `model` with `dimension` dims and the dense vectors must hold
+    `dimension` values. The retriever and the index both check a collection with this.
+    """
+    metadata = info.config.metadata or {}
+    if metadata.get("embedding_model") != model or metadata.get("dims") != dimension:
+        return (
+            f"collection {name} metadata {metadata!r} does not match "
+            f"embedding model {model} with {dimension} dims"
+        )
+    vectors = info.config.params.vectors
+    params = vectors.get(DENSE_VECTOR_NAME) if isinstance(vectors, dict) else vectors
+    size = int(getattr(params, "size", 0))
+    if size != dimension:
+        return (
+            f"collection {name} dense vector dimension {size} != configured {dimension}"
+        )
+    return None
 
 
 def _scored_point(point: Any) -> tuple[UUID, UUID, float]:
@@ -118,8 +95,8 @@ class QdrantHybridRetriever:
         """Search Qdrant collection `collection`.
 
         `scope` lists the collection keys searched when no user scope is given;
-        `prefetch_k` and `rrf_k` tune hybrid fusion; at most `max_concurrent` queries
-        run at a time.
+        `prefetch_k` and `rrf_k` tune hybrid fusion; at most `max_concurrent` search
+        requests run at a time.
         """
         self._client = client
         self._embedder = embedder
@@ -131,12 +108,19 @@ class QdrantHybridRetriever:
         self._semaphore = asyncio.Semaphore(max_concurrent)
 
     async def search_many(
-        self, queries: Sequence[Query], top_k: int, scope: ReleaseScope | None = None
+        self,
+        queries: Sequence[Query],
+        top_k: int,
+        scope: ReleaseScope | None = None,
+        *,
+        max_candidates: int | None = None,
     ) -> list[list[Hit]]:
         """One ranked hit list per query, in the order of `queries`.
 
         `scope` is what a user may search; None falls back to the configured
-        collections, for runs without a user (CLI).
+        collections, for runs without a user (CLI). All queries go to Qdrant in one
+        request. With `max_candidates`, only the chunks of the round-robin pool of that
+        size are loaded from Postgres and returned.
 
         Raises:
             RetrievalError: When embedding, Qdrant or Postgres fails, or no configured
@@ -148,13 +132,9 @@ class QdrantHybridRetriever:
         if not releases:
             return [[] for _ in queries]
         vectors = await self._embedder.embed([q.text for q in queries])
-        release_filter = release_scope_filter(releases)
         try:
-            ranked = await asyncio.gather(
-                *(
-                    self._search_one(q, v, top_k, release_filter)
-                    for q, v in zip(queries, vectors, strict=True)
-                )
+            ranked = await self._search_batch(
+                queries, vectors, top_k, release_scope_filter(releases)
             )
         except RetrievalError:
             raise
@@ -169,7 +149,12 @@ class QdrantHybridRetriever:
             ]
             for points in ranked
         ]
-        keys = list(dict.fromkeys(key for scored in per_query for key, _ in scored))
+        ranked_keys = [[key for key, _ in scored] for scored in per_query]
+        keys = (
+            round_robin(ranked_keys, max_candidates)
+            if max_candidates is not None
+            else list(dict.fromkeys(key for row in ranked_keys for key in row))
+        )
         records = {
             (record.release_id, record.chunk_version_id): record
             for record in await self._reader.load_chunks(keys)
@@ -183,16 +168,20 @@ class QdrantHybridRetriever:
             for query, scored in zip(queries, per_query, strict=True)
         ]
 
-    async def _search_one(
+    async def _search_batch(
         self,
-        query: Query,
-        vector: list[float],
+        queries: Sequence[Query],
+        vectors: Sequence[list[float]],
         top_k: int,
         scope: models.Filter,
-    ) -> list[tuple[UUID, UUID, float]]:
-        async with self._semaphore:
-            response = await self._client.query_points(
-                collection_name=self._collection,
+    ) -> list[list[tuple[UUID, UUID, float]]]:
+        """Every query in one Qdrant request; the release filter sits in the prefetches.
+
+        RRF fuses only prefetched points, so filtering the fused query again would
+        only repeat the work.
+        """
+        requests = [
+            models.QueryRequest(
                 prefetch=[
                     models.Prefetch(
                         query=vector,
@@ -208,11 +197,19 @@ class QdrantHybridRetriever:
                     ),
                 ],
                 query=models.RrfQuery(rrf=models.Rrf(k=self._rrf_k)),
-                query_filter=scope,
                 limit=top_k,
                 with_payload=[COLLECTION_ID_KEY],
             )
-        return [_scored_point(point) for point in response.points]
+            for query, vector in zip(queries, vectors, strict=True)
+        ]
+        async with self._semaphore:
+            responses = await self._client.query_batch_points(
+                collection_name=self._collection, requests=requests
+            )
+        return [
+            [_scored_point(point) for point in response.points]
+            for response in responses
+        ]
 
     async def verify_collection(self, *, embedding_model: str, dimension: int) -> None:
         """Raise RetrievalError unless the collection was built for this embedding model."""
@@ -222,22 +219,11 @@ class QdrantHybridRetriever:
             raise RetrievalError(
                 f"cannot read collection {self._collection}: {exc}"
             ) from exc
-        vectors = info.config.params.vectors
-        params = vectors[DENSE_VECTOR_NAME] if isinstance(vectors, dict) else vectors
-        size = int(getattr(params, "size", 0))
-        if size != dimension:
-            raise RetrievalError(
-                f"collection {self._collection} dense vector dimension {size} != configured {dimension}"
-            )
-        metadata = info.config.metadata or {}
-        if (
-            metadata.get("embedding_model") != embedding_model
-            or metadata.get("dims") != dimension
-        ):
-            raise RetrievalError(
-                f"collection {self._collection} metadata {metadata!r} does not match "
-                f"embedding model {embedding_model} with {dimension} dims"
-            )
+        problem = collection_mismatch(
+            info, name=self._collection, model=embedding_model, dimension=dimension
+        )
+        if problem is not None:
+            raise RetrievalError(problem)
 
     async def _default_releases(self) -> dict[UUID, UUID]:
         releases = await self._reader.current_releases(self._scope)

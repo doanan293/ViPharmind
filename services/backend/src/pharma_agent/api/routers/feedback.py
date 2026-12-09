@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, Path
 from pharma_agent.api.dependencies import (
     ContainerDep,
     UserIdDependency,
-    require_feedback,
 )
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import MESSAGE_ID_PATTERN, FeedbackRequest
@@ -30,7 +29,7 @@ def build_feedback_router(current_user_id: UserIdDependency) -> APIRouter:
         user_id: UserId,
         container: ContainerDep,
     ) -> FeedbackView:
-        return await require_feedback(container).submit(
+        return await container.feedback.submit(
             user_id=user_id, message_id=message_id, rating=body.rating, note=body.note
         )
 

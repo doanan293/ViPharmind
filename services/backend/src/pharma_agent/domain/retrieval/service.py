@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from pharma_agent.domain.retrieval.models import Hit, Query, ReleaseScope
+from pharma_agent.domain.retrieval.pool import round_robin
 from pharma_agent.domain.retrieval.ports import Reranker, RetrievalError, Retriever
 
 
@@ -67,7 +68,10 @@ class RetrievalService:
                 # Nothing the user may search: an empty result, not a failure.
                 return SearchResult(queries=list(queries))
             per_query = await self._retriever.search_many(
-                queries, self._config.candidate_k, scope
+                queries,
+                self._config.candidate_k,
+                scope,
+                max_candidates=self._config.rerank_candidates,
             )
         except RetrievalError as exc:
             return SearchResult(queries=list(queries), error=str(exc))
@@ -117,18 +121,12 @@ class RetrievalService:
 def _candidate_pool(per_query: list[list[Hit]], limit: int) -> list[Hit]:
     """Merge duplicates across queries, then pick up to `limit` chunks round-robin by rank.
 
-    Round-robin keeps every query's best hits in the pool when several queries run at once;
-    merged fields (best fusion score, matched queries in query order) cover every list.
+    Merged fields (best fusion score, matched queries in query order) cover every list.
     """
     merged = {hit.chunk_version_id: hit for hit in _dedupe(per_query)}
-    selected: list[UUID] = []
-    depth = max((len(hits) for hits in per_query), default=0)
-    for rank in range(depth):
-        for hits in per_query:
-            if len(selected) >= limit:
-                return [merged[chunk_id] for chunk_id in selected]
-            if rank < len(hits) and hits[rank].chunk_version_id not in selected:
-                selected.append(hits[rank].chunk_version_id)
+    selected = round_robin(
+        [[hit.chunk_version_id for hit in hits] for hits in per_query], limit
+    )
     return [merged[chunk_id] for chunk_id in selected]
 
 

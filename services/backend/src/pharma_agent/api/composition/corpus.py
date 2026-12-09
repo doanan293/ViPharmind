@@ -8,20 +8,20 @@ from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 
-from qdrant_client import AsyncQdrantClient
-
+from pharma_agent.api.composition.clients import (
+    open_database,
+    open_embedder,
+    open_qdrant,
+)
 from pharma_agent.api.composition.collections import build_collection_service
 from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.import_bundle import ImportKnowledgeBundle
 from pharma_agent.application.corpus.service import CorpusService
 from pharma_agent.domain.corpus.ports import Embedder, VectorIndex
 from pharma_agent.domain.shared.clock import SystemClock
-from pharma_agent.infra.openai_client import build_async_openai
 from pharma_agent.infra.persistence.postgres.corpus_repository import (
     PostgresCorpusRepository,
 )
-from pharma_agent.infra.persistence.postgres.database import Database
-from pharma_agent.infra.retrieval.qdrant_adapter import OpenAiEmbedder
 from pharma_agent.infra.retrieval.qdrant_index import QdrantVectorIndex
 from pharma_agent.shared.settings import Settings
 
@@ -55,32 +55,11 @@ async def open_corpus_services(
     `settings.retrieval.qdrant_collection`, the alias retrieval reads, so both sides always
     agree; the E2E server passes its own alias.
     """
-    database = Database(
-        settings.postgres.dsn, pool_size=CORPUS_POOL_SIZE, echo=settings.postgres.echo
-    )
-    qdrant = AsyncQdrantClient(
-        url=settings.qdrant.url,
-        api_key=settings.qdrant.api_key,
-        timeout=int(settings.qdrant.timeout_seconds),
-        check_compatibility=settings.qdrant.check_compatibility,
-    )
     async with AsyncExitStack() as stack:
-        stack.push_async_callback(database.dispose)
-        stack.push_async_callback(qdrant.close)
+        database = open_database(settings, stack, pool_size=CORPUS_POOL_SIZE)
+        qdrant = open_qdrant(settings, stack)
         if embedder is None:
-            embedding = settings.retrieval.embedding
-            # Bulk corpus embeddings are not chat turns, so they are not sent to Langfuse.
-            embed_client = build_async_openai(
-                api_key=embedding.api_key,
-                base_url=embedding.base_url,
-                timeout=embedding.timeout_seconds,
-                max_retries=embedding.max_retries,
-                traced=False,
-            )
-            stack.push_async_callback(embed_client.close)
-            embedder = OpenAiEmbedder(
-                embed_client, model=embedding.model, dimension=embedding.dimension
-            )
+            embedder = open_embedder(settings, stack, traced=False)
         repository = PostgresCorpusRepository(database.sessions)
         index = QdrantVectorIndex(
             qdrant,

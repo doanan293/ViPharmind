@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
-    require_collections,
 )
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
@@ -49,13 +48,13 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
     async def list_collections(
         actor: CurrentActor, container: ContainerDep
     ) -> CollectionGroups:
-        return await require_collections(container).visible(actor)
+        return await container.collections.visible(actor)
 
     @router.post("", status_code=201, name="collections:create")
     async def create_collection(
         body: CreateCollection, actor: CurrentActor, container: ContainerDep
     ) -> CollectionView:
-        return await require_collections(container).create(
+        return await container.collections.create(
             actor, title=body.title, owner_organization_id=body.owner_organization_id
         )
 
@@ -65,7 +64,7 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
         container: ContainerDep,
         organization_id: Annotated[uuid.UUID | None, Query()] = None,
     ) -> QuotaUsage:
-        return await require_collections(container).quota(
+        return await container.collections.quota(
             actor, owner_organization_id=organization_id
         )
 
@@ -73,7 +72,7 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
     async def get_collection(
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> CollectionView:
-        return await require_collections(container).get(actor, collection_id)
+        return await container.collections.get(actor, collection_id)
 
     @router.patch("/{collection_id}", name="collections:update")
     async def update_collection(
@@ -82,7 +81,7 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
         actor: CurrentActor,
         container: ContainerDep,
     ) -> CollectionView:
-        return await require_collections(container).update(
+        return await container.collections.update(
             actor, collection_id, title=body.title, visibility=body.visibility
         )
 
@@ -95,7 +94,7 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
     async def delete_collection(
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> Response:
-        await require_collections(container).delete(actor, collection_id)
+        await container.collections.delete(actor, collection_id)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return router

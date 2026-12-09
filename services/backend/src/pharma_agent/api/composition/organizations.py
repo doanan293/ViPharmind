@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from pharma_agent.api.composition.notifications import build_email_sender
 from pharma_agent.application.access.service import ActorResolver
 from pharma_agent.application.admin.service import AdminService
 from pharma_agent.application.audit.service import AuditService
@@ -54,12 +53,9 @@ def build_organization_services(
     sessions: async_sessionmaker[AsyncSession],
     *,
     clock: Clock,
-    email: EmailSender | None = None,
+    email: EmailSender,
 ) -> OrganizationServices:
-    """Build the organization services over Postgres.
-
-    `email` replaces the sender built from settings for invitation emails.
-    """
+    """Build the organization services over Postgres; `email` sends invitations."""
     accounts = PostgresAccountRepository(sessions)
     organizations = PostgresOrganizationRepository(sessions)
     audit = PostgresAuditLog(sessions)
@@ -75,7 +71,7 @@ def build_organization_services(
             accounts=accounts,
             audit=audit,
             tx=tx,
-            email=email if email is not None else build_email_sender(settings.email),
+            email=email,
             limiter=PostgresRateLimiter(sessions, clock),
             clock=clock,
             policy=InvitationPolicy(frontend_url=settings.auth.frontend_url),

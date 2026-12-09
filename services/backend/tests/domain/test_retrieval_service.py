@@ -27,12 +27,19 @@ class FakeRetriever:
         self.results = results
         self.calls: list[tuple[list[Query], int]] = []
         self.scopes: list[ReleaseScope | None] = []
+        self.max_candidates: list[int | None] = []
 
     async def search_many(
-        self, queries: Sequence[Query], top_k: int, scope: ReleaseScope | None = None
+        self,
+        queries: Sequence[Query],
+        top_k: int,
+        scope: ReleaseScope | None = None,
+        *,
+        max_candidates: int | None = None,
     ) -> list[list[Hit]]:
         self.calls.append((list(queries), top_k))
         self.scopes.append(scope)
+        self.max_candidates.append(max_candidates)
         if isinstance(self.results, Exception):
             raise self.results
         return [
@@ -209,10 +216,17 @@ async def test_without_a_scope_the_retriever_uses_its_default() -> None:
 class SlowRetriever(FakeRetriever):
     @override
     async def search_many(
-        self, queries: Sequence[Query], top_k: int, scope: ReleaseScope | None = None
+        self,
+        queries: Sequence[Query],
+        top_k: int,
+        scope: ReleaseScope | None = None,
+        *,
+        max_candidates: int | None = None,
     ) -> list[list[Hit]]:
         await asyncio.sleep(0.02)
-        return await super().search_many(queries, top_k, scope)
+        return await super().search_many(
+            queries, top_k, scope, max_candidates=max_candidates
+        )
 
 
 class SlowReranker(FakeReranker):
@@ -247,3 +261,14 @@ async def test_rerank_seconds_are_zero_when_every_score_is_known() -> None:
     )
 
     assert result.rerank_seconds == 0.0
+
+
+async def test_the_retriever_is_asked_only_for_the_rerank_pool() -> None:
+    retriever = FakeRetriever([[hit("a", 0.9)]])
+    service = RetrievalService(
+        retriever,
+        FakeReranker(),
+        RetrievalConfig(candidate_k=20, rerank_top_n=2, rerank_candidates=7),
+    )
+    await service.search(queries("q"), rerank_query="q")
+    assert retriever.max_candidates == [7]

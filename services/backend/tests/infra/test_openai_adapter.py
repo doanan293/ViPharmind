@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from types import SimpleNamespace
 from typing import Any
 
@@ -41,6 +41,7 @@ class FakeCompletions:
         self.raise_on_parse: Exception | None = None
         self.usage_details: object | None = None
         self.no_choices = False
+        self.stream = FakeStream()
 
     async def parse(self, **kwargs: object) -> SimpleNamespace:
         self.parse_kwargs = kwargs
@@ -56,29 +57,46 @@ class FakeCompletions:
             ),
         )
 
-    async def create(self, **kwargs: object) -> AsyncIterator[SimpleNamespace]:
+    async def create(self, **kwargs: object) -> "FakeStream":
         self.create_kwargs = kwargs
+        self.stream = FakeStream()
+        return self.stream
 
-        async def chunks() -> AsyncIterator[SimpleNamespace]:
-            yield SimpleNamespace(
-                choices=[SimpleNamespace(delta=SimpleNamespace(content="Xin "))],
-                usage=None,
-            )
-            yield SimpleNamespace(
-                choices=[SimpleNamespace(delta=SimpleNamespace(content="chào"))],
-                usage=None,
-            )
-            yield SimpleNamespace(
-                choices=[], usage=SimpleNamespace(prompt_tokens=5, completion_tokens=2)
-            )
 
-        return chunks()
+class FakeStream:
+    """An OpenAI chat stream: two text chunks, then the usage; records `close`."""
+
+    def __init__(self) -> None:
+        self.closed = False
+
+    def __aiter__(self) -> AsyncIterator[SimpleNamespace]:
+        return self._chunks()
+
+    async def _chunks(self) -> AsyncIterator[SimpleNamespace]:
+        yield SimpleNamespace(
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="Xin "))],
+            usage=None,
+        )
+        yield SimpleNamespace(
+            choices=[SimpleNamespace(delta=SimpleNamespace(content="chào"))],
+            usage=None,
+        )
+        yield SimpleNamespace(
+            choices=[], usage=SimpleNamespace(prompt_tokens=5, completion_tokens=2)
+        )
+
+    async def close(self) -> None:
+        self.closed = True
 
 
 class FakeClient:
     def __init__(self) -> None:
         self.completions = FakeCompletions()
         self.chat = SimpleNamespace(completions=self.completions)
+        self.closed = False
+
+    async def close(self) -> None:
+        self.closed = True
 
 
 def recording_factory(created: dict[EndpointKey, FakeClient]) -> ClientFactory:
@@ -398,3 +416,27 @@ async def test_structured_reads_reasoning_tokens() -> None:
     _, usage = await adapter.structured(LlmRole.GUARDRAIL, [user("q")], Verdict)
     assert usage.reasoning_tokens == 7
     assert usage.completion_tokens == 3
+
+
+async def test_a_cancelled_answer_stream_closes_the_openai_stream() -> None:
+    adapter, created = make_adapter()
+    deltas = adapter.stream(LlmRole.ANSWER, [user("hi")])
+    first = await anext(deltas)
+    assert first.text == "Xin "
+
+    # The client went away: the consumer closes the generator mid-stream.
+    assert isinstance(deltas, AsyncGenerator)
+    await deltas.aclose()
+
+    assert created[("http://local/v1", "local")].completions.stream.closed
+
+
+async def test_closing_the_adapter_closes_every_client_it_built() -> None:
+    adapter, created = make_adapter()
+    await adapter.structured(LlmRole.GUARDRAIL, [user("a")], Verdict)
+    _ = [d async for d in adapter.stream(LlmRole.ANSWER, [user("hi")])]
+
+    await adapter.aclose()
+
+    assert len(created) == 2
+    assert all(client.closed for client in created.values())

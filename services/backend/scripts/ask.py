@@ -4,6 +4,7 @@ import asyncio
 import json
 import sys
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from typing import Any
 
 from _env import build_parser, load_settings, say
@@ -14,11 +15,9 @@ from pharma_agent.shared.settings import Settings
 
 
 async def _ask(settings: Settings, question: str, *, json_output: bool) -> None:
-    application = build_application(settings)
-    try:
+    async with AsyncExitStack() as stack:
+        application = build_application(settings, stack)
         await _run_turn(application, question, json_output=json_output)
-    finally:
-        await application.aclose()
 
 
 async def _run_turn(

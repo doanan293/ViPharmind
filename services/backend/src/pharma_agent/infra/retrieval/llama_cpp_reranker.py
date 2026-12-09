@@ -33,19 +33,19 @@ class NativeReranker:
     def __init__(
         self, http: httpx.AsyncClient, *, model: str, max_concurrent: int = 2
     ) -> None:
-        """Post to `http`'s base URL, at most `max_concurrent` requests at a time."""
+        """Post to `http`'s base URL, at most `max_concurrent` requests at a time.
+
+        The caller owns `http` and closes it.
+        """
         self._http = http
         self._model = model
         self._semaphore = asyncio.Semaphore(max_concurrent)
 
-    async def aclose(self) -> None:
-        """Close the HTTP client."""
-        await self._http.aclose()
-
     async def rerank(self, query: str, hits: Sequence[Hit], top_n: int) -> list[Hit]:
         """Score every hit against `query` and return the best `top_n`.
 
-        A hit the response leaves out keeps no rerank score.
+        A hit the response leaves out, or that only a malformed result names, keeps no
+        rerank score.
 
         Raises:
             RetrievalError: When the request fails or the response has no results.
@@ -70,6 +70,8 @@ class NativeReranker:
             raise RetrievalError("rerank response has no results")
         scores: list[float | None] = [None] * len(hits)
         for item in results:
+            if not isinstance(item, dict):
+                continue
             index, score = item.get("index"), item.get("relevance_score")
             if (
                 isinstance(index, int)

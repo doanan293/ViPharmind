@@ -126,21 +126,14 @@ async def test_service_errors_have_stable_codes() -> None:
         assert_problem(await client.get("/api/v1/health"), 503, "SERVICE_STARTING")
 
     harness = build_harness(agent=False)
-    harness.container.feedback = None
     async with harness.client() as client:
         chat = await client.post("/api/v1/chat", json={"message": "hi"})
-        feedback = await client.post(
-            f"/api/v1/messages/{'f' * 32}/feedback", json={"rating": "up"}
+        # The harness builds no account service, so account flows are off.
+        forgot = await client.post(
+            "/api/v1/auth/password/forgot", json={"email": "an@example.com"}
         )
     assert_problem(chat, 503, "AGENT_UNAVAILABLE")
-    assert_problem(feedback, 503, "SERVICE_NOT_CONFIGURED")
-
-    anonymous = build_harness(authenticated=False)
-    async with anonymous.client() as client:
-        # Resolving the current user needs the database, which this harness lacks.
-        response = await client.get("/api/v1/conversations")
-    body = assert_problem(response, 503, "SERVICE_NOT_CONFIGURED")
-    assert body["detail"] == "the database is not configured"
+    assert_problem(forgot, 503, "SERVICE_NOT_CONFIGURED")
 
 
 async def test_unhandled_error_is_an_internal_error_problem() -> None:

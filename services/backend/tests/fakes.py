@@ -85,7 +85,12 @@ class FakeRetriever(Retriever):
 
     @override
     async def search_many(
-        self, queries: Sequence[Query], top_k: int, scope: ReleaseScope | None = None
+        self,
+        queries: Sequence[Query],
+        top_k: int,
+        scope: ReleaseScope | None = None,
+        *,
+        max_candidates: int | None = None,
     ) -> list[list[Hit]]:
         self.calls.append(list(queries))
         self.scopes.append(scope)

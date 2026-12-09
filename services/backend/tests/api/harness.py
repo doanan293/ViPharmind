@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.api.app import create_app
 from pharma_agent.api.composition.container import Container
@@ -20,9 +21,11 @@ from pharma_agent.application.feedback.service import FeedbackService
 from pharma_agent.application.memory.summarize import SummarizeConversation
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.shared.clock import SystemClock
+from pharma_agent.infra.notifications.email import LogEmailSender
 from pharma_agent.infra.persistence.postgres.tables import UserTable
 from pharma_agent.shared.settings import Settings
 from tests.api.asgi import running
+from tests.api.database_services import build_database_services
 from tests.domain.factories import make_hit
 from tests.fakes import FakeLlm, FakeRetriever, build_deps
 from tests.memory_repository import (
@@ -58,10 +61,15 @@ class Harness:
             yield client
 
 
+# Nothing listens on port 1: a request that reaches Postgres fails at once.
+UNREACHABLE_DSN = "postgresql+psycopg://user:pw@127.0.0.1:1/none"
+
+
 def settings() -> Settings:
     return Settings(
         _env_file=None,
         auth={"jwt_secret": "s" * 40, "csrf_secret": "c" * 40, "otp_secret": "o" * 40},
+        postgres={"dsn": UNREACHABLE_DSN},
     )
 
 
@@ -90,11 +98,21 @@ def build_harness(
     feedback_repo = InMemoryFeedbackRepository()
     citation_reader = InMemoryCitationReader()
     sink = RecordingScoreSink()
+    resolved = settings()
+    # No database: the services exist over an unbound session factory, so only a
+    # request that reaches Postgres fails.
+    sessions: async_sessionmaker[AsyncSession] = async_sessionmaker()
+    services = build_database_services(resolved, sessions, email=LogEmailSender())
     container = Container(
-        sessions=None,
+        sessions=sessions,
         conversations=ConversationService(
             repo, clock, feedback=feedback_repo, citations=citation_reader
         ),
+        organizations=services.organizations,
+        collections=services.collections,
+        content=services.content,
+        publishing=services.publishing,
+        maintenance=services.maintenance,
         chat=ChatService(runner, repo, clock, MemoryPolicy()) if agent else None,
         summarizer=SummarizeConversation(llm, repo, clock, every=2, max_chars=500)
         if agent
@@ -108,7 +126,7 @@ def build_harness(
     async def factory(_: Settings) -> AsyncGenerator[Container]:
         yield container
 
-    app = create_app(settings(), container_factory=factory)
+    app = create_app(resolved, container_factory=factory)
     if authenticated:
         auth = app.state.auth
         app.dependency_overrides[auth.current_active_user] = lambda: UserTable(

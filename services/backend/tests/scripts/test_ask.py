@@ -1,4 +1,5 @@
 import json
+from contextlib import AsyncExitStack
 from types import SimpleNamespace
 
 import pytest
@@ -23,14 +24,15 @@ from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.shared.settings import Settings
 
 
-def fake_application(settings: Settings) -> SimpleNamespace:
+def fake_application(settings: Settings, _stack: AsyncExitStack) -> SimpleNamespace:
     """Stand-in for `ask.build_application`: a turn runner over scripted fakes.
 
     Args:
         settings: What the script loaded; the tests set the LLM key, so it is configured.
+        _stack: Where real clients would register their close; the fakes have none.
 
     Returns:
-        An object with the `runner` and `aclose` the script uses.
+        An object with the `runner` the script uses.
     """
     assert settings.llm.configured
     llm = FakeLlm()
@@ -55,11 +57,7 @@ def fake_application(settings: Settings) -> SimpleNamespace:
     )
     deps = build_deps(llm, FakeRetriever([make_hit("c1", fusion=0.9)]))
     runner = ChatTurnRunner(build_chat_graph(), deps, BudgetLimits())
-
-    async def aclose() -> None:
-        return None
-
-    return SimpleNamespace(runner=runner, aclose=aclose)
+    return SimpleNamespace(runner=runner)
 
 
 def test_ask_streams_answer_and_citations(

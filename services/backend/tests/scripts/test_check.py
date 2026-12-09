@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from types import SimpleNamespace
 
 import pytest
@@ -26,20 +27,16 @@ def test_check_reports_corpus_embedding_and_rerank(
         async def embed(self, texts: Sequence[str]) -> list[list[float]]:
             return [[0.0] * self.dimension for _ in texts]
 
-    closed: list[bool] = []
-
-    async def aclose() -> None:
-        closed.append(True)
-
+    closed: list[str] = []
     embedders: list[Embedder] = []
 
-    def build_stack(settings: Settings) -> SimpleNamespace:
+    def build_stack(settings: Settings, stack: AsyncExitStack) -> SimpleNamespace:
         embedders.append(Embedder(settings.retrieval.embedding.dimension))
+        stack.callback(closed.append, "closed")
         return SimpleNamespace(
             retriever=Retriever(),
             embedder=embedders[-1],
             reranker=NoopReranker(),
-            aclose=aclose,
         )
 
     monkeypatch.setattr(check, "build_retrieval_service", build_stack)
@@ -50,7 +47,7 @@ def test_check_reports_corpus_embedding_and_rerank(
     assert "OK  embedding:" in out
     assert f"-> {embedders[0].dimension} dims" in out
     assert "OK  rerank:" in out
-    assert closed == [True]
+    assert closed == ["closed"]
 
 
 def test_check_reports_unexpected_failures_and_keeps_going(
@@ -74,15 +71,11 @@ def test_check_reports_unexpected_failures_and_keeps_going(
                 f"reranker returned garbage for {query!r} ({hits}, {top_n})"
             )
 
-    async def aclose() -> None:
-        return None
-
-    def build_stack(_settings: Settings) -> SimpleNamespace:
+    def build_stack(_settings: Settings, _stack: AsyncExitStack) -> SimpleNamespace:
         return SimpleNamespace(
             retriever=Retriever(),
             embedder=Embedder(),
             reranker=Reranker(),
-            aclose=aclose,
         )
 
     monkeypatch.setattr(check, "build_retrieval_service", build_stack)
