@@ -57,6 +57,7 @@ interface gọi model.
   kernel: `--llm codex --with-proxy-credentials`. Preset lab chỉ còn `qwen` và `codex`. Chủ dự án chấp nhận
   rủi ro điều khoản OpenAI; giữ dataset private xoá sau lượt chạy, proxy chỉ nghe `127.0.0.1`, giới hạn
   request đồng thời (`max_in_flight=2`). `reasoning_effort="low"` chưa kiểm.
+- **Chỉ `codex` (chủ dự án, 2026-12-09):** thực nghiệm chỉ gọi model qua credential `codex` (GPT Luna, GPT Sol làm trần); Anthropic và Google siết dùng token thuê bao ở công cụ bên thứ ba. Judge chính dùng model GPT qua backend `openai-compatible`; backend `claude-code` vẫn có trong mã nhưng không dùng cho bài.
 - **Judge v2:** giao diện `JudgeBackend` (`openai-compatible` | `claude-code`); mỗi lượt ghi token, chi phí,
   giây (`judge-usage.jsonl`). `claude-code` chạy `claude -p` trong thư mục trống, tắt công cụ, bỏ cài đặt
   user và MCP, token lấy từ `CLAUDE_CODE_OAUTH_TOKEN` / `.env` / token mặc định của alias `claude-token`
