@@ -242,3 +242,18 @@ async def test_gc_lists_the_releases_once() -> None:
 
     assert len(report.retired) == 2
     assert s.adapters.repository.list_releases_calls - calls == 1
+
+
+async def test_gc_keeps_the_points_of_a_release_published_while_it_runs() -> None:
+    s = services()
+    for bundle in (small_bundle(), v2()):
+        await s.publish_bundle(bundle)
+
+    async def publish_v3() -> None:
+        s.adapters.repository.before_purge = None
+        await s.publish_bundle(v3())
+
+    s.adapters.repository.before_purge = publish_v3
+    await s.releases.gc("formulary", keep=1)
+
+    assert chunk_ids(v3()) <= set(s.adapters.index.points)

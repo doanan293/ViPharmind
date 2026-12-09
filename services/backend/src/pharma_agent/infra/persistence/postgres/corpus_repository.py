@@ -244,6 +244,15 @@ class PostgresCorpusRepository:
             for release, key, current_release_id, chunks in rows
         ]
 
+    async def live_release_ids(self, collection_id: uuid.UUID) -> list[uuid.UUID]:
+        """Ids of the collection's releases that are not retired, in one ids-only query."""
+        query = select(ReleaseTable.id).where(
+            ReleaseTable.collection_id == collection_id,
+            ReleaseTable.status != ReleaseStatus.RETIRED.value,
+        )
+        async with self._sessions() as session:
+            return list((await session.scalars(query)).all())
+
     async def stage_release(
         self,
         snapshot: CorpusSnapshot,

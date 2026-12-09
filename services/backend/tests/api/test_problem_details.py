@@ -4,9 +4,11 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi_users.router.common import ErrorCode
 
+from pharma_agent.api.errors import application_error_handler
+from pharma_agent.application.corpus.errors import DocumentKeyTaken
 from tests.api.harness import build_harness
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -159,3 +161,11 @@ async def test_unhandled_error_is_an_internal_error_problem() -> None:
 
     body = assert_problem(response, 500, "INTERNAL_ERROR")
     assert "detail" not in body
+
+
+async def test_a_taken_document_key_is_a_409_conflict() -> None:
+    response = await application_error_handler(
+        Request({"type": "http"}), DocumentKeyTaken("paracetamol")
+    )
+    assert response.status_code == 409
+    assert b'"code":"DOCUMENT_KEY_CONFLICT"' in response.body

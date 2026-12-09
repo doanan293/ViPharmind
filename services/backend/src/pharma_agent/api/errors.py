@@ -23,6 +23,7 @@ from pharma_agent.application.account.errors import (
 )
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
+    DocumentKeyTaken,
     PublishInProgress,
     SystemCollectionReadOnly,
 )
@@ -61,6 +62,7 @@ STATUS_BY_ERROR: dict[type[ApplicationError], int] = {
     CollectionNotFoundForActor: 404,
     SystemCollectionReadOnly: 403,
     PublishInProgress: 409,
+    DocumentKeyTaken: 409,
     ForbiddenRole: 403,
     OrganizationNotFound: 404,
     MemberNotFound: 404,

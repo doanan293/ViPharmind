@@ -52,6 +52,10 @@ class CorpusRepository(Protocol):
         """Ordered by collection key, then release number descending."""
         ...
 
+    async def live_release_ids(self, collection_id: uuid.UUID) -> list[uuid.UUID]:
+        """Ids of the collection's releases that are not retired, read now."""
+        ...
+
     async def stage_release(
         self,
         snapshot: CorpusSnapshot,
@@ -189,12 +193,6 @@ class CollectionRepository(Protocol):
         Quota checks of one owner run one at a time: count, check and write inside the
         transaction that holds the lock.
         """
-        ...
-
-    async def organization_names(
-        self, organization_ids: Sequence[uuid.UUID]
-    ) -> dict[uuid.UUID, str]:
-        """Names of the organizations among `organization_ids` that exist, read at once."""
         ...
 
     async def create(

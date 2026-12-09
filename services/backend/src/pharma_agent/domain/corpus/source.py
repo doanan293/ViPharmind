@@ -134,8 +134,10 @@ class SourceRepository(Protocol):
         """The document with `document_id`, or None."""
         ...
 
-    async def document_keys(self, collection_id: uuid.UUID) -> set[str]:
-        """Keys of every document in the collection."""
+    async def document_keys(
+        self, collection_id: uuid.UUID, tx: Transaction | None = None
+    ) -> set[str]:
+        """Keys of every document in the collection, read inside `tx` when given."""
         ...
 
     async def create_document(self, document: SourceDocument, tx: Transaction) -> None:

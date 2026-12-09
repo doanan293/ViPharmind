@@ -57,15 +57,9 @@ def _tx(tx: Transaction) -> InMemoryTx:
 
 
 class InMemoryCollections(CollectionRepository):
-    def __init__(
-        self,
-        corpus: InMemoryCorpusRepository,
-        organizations: InMemoryOrganizations | None = None,
-    ) -> None:
+    def __init__(self, corpus: InMemoryCorpusRepository) -> None:
         self.corpus = corpus
-        self.organizations = organizations
         self.deleted: set[uuid.UUID] = set()
-        self.name_reads = 0
 
     def _by_id(self, collection_id: uuid.UUID) -> Collection | None:
         return next(
@@ -94,14 +88,6 @@ class InMemoryCollections(CollectionRepository):
     async def lock_owner(self, owner: CollectionOwner, tx: Transaction) -> None:
         # One event loop and writes applied at commit: nothing to serialize here.
         _tx(tx)
-
-    @override
-    async def organization_names(
-        self, organization_ids: Sequence[uuid.UUID]
-    ) -> dict[uuid.UUID, str]:
-        self.name_reads += 1
-        known = {} if self.organizations is None else self.organizations.organizations
-        return {i: known[i].name for i in organization_ids if i in known}
 
     @override
     async def count_owned(
@@ -220,7 +206,11 @@ class InMemorySources:
     async def get_document(self, document_id: uuid.UUID) -> SourceDocument | None:
         return self.documents.get(document_id)
 
-    async def document_keys(self, collection_id: uuid.UUID) -> set[str]:
+    async def document_keys(
+        self, collection_id: uuid.UUID, tx: Transaction | None = None
+    ) -> set[str]:
+        if tx is not None:
+            _tx(tx)
         return {d.key for d in await self.list_documents(collection_id)}
 
     async def create_document(self, document: SourceDocument, tx: Transaction) -> None:

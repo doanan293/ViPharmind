@@ -30,13 +30,11 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
     ReleaseTable,
     SourceDocumentTable,
 )
-from pharma_agent.infra.persistence.postgres.tables import OrganizationTable
 from pharma_agent.infra.persistence.postgres.transaction import session_of
 
 _c = CollectionTable.__table__.c
 _r = ReleaseTable.__table__.c
 _doc = SourceDocumentTable.__table__.c
-_org = OrganizationTable.__table__.c
 
 # Namespaces the advisory lock key, so it cannot collide with another lock's key.
 OWNER_LOCK_PREFIX = "collection-owner"
@@ -135,16 +133,6 @@ class PostgresCollectionRepository:
         await session_of(tx).execute(
             select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
         )
-
-    async def organization_names(
-        self, organization_ids: Sequence[uuid.UUID]
-    ) -> dict[uuid.UUID, str]:
-        """Names of the organizations among `organization_ids`, in one query."""
-        if not organization_ids:
-            return {}
-        query = select(_org.id, _org.name).where(_org.id.in_(list(organization_ids)))
-        async with self._sessions() as session:
-            return dict((await session.execute(query)).tuples().all())
 
     async def create(
         self, collection: Collection, now: datetime, tx: Transaction

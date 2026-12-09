@@ -104,6 +104,12 @@ class OrganizationRepository(Protocol):
         """Number of members per organization id, 0 for an id with none, in one query."""
         ...
 
+    async def names(
+        self, organization_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        """Name per organization id, for the ids that exist, in one query."""
+        ...
+
     async def owner_count(self, organization_id: uuid.UUID, tx: Transaction) -> int:
         """Number of owners, locking their rows until `tx` ends.
 

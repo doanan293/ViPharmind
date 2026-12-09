@@ -44,9 +44,7 @@ class World:
         self.accounts = InMemoryAccounts()
         self.organizations = InMemoryOrganizations(self.accounts)
         self.adapters = CorpusAdapters()
-        self.collections = InMemoryCollections(
-            self.adapters.repository, self.organizations
-        )
+        self.collections = InMemoryCollections(self.adapters.repository)
         self.audit = InMemoryAuditLog()
         self.sources = InMemorySources(self.collections)
         self.me = self.accounts.add(email="me@example.com").id
@@ -295,7 +293,7 @@ async def test_the_visible_list_reads_releases_and_organizations_once() -> None:
             publish=True,
         )
     releases = w.adapters.repository.release_reads
-    names = w.collections.name_reads
+    names = w.organizations.names_calls
 
     groups = await w.service.visible(w.owner())
 
@@ -304,7 +302,7 @@ async def test_the_visible_list_reads_releases_and_organizations_once() -> None:
     assert [view.owner_name for view in group.items] == ["Khoa Dược"] * 2
     assert [view.current_release_number for view in group.items] == [1, 1]
     assert w.adapters.repository.release_reads - releases == 1
-    assert w.collections.name_reads - names == 1
+    assert w.organizations.names_calls - names == 1
 
 
 async def test_the_overview_counts_documents_in_one_call() -> None:

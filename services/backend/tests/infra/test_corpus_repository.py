@@ -367,3 +367,10 @@ async def test_get_releases_reads_several_releases_at_once(database: Database) -
     found = await repository.get_releases([r1, r2, uuid.uuid4()])
     assert {release.id: release.number for release in found.values()} == {r1: 1, r2: 2}
     assert await repository.get_releases([]) == {}
+
+
+async def test_live_release_ids_leave_out_retired_releases(database: Database) -> None:
+    repository = PostgresCorpusRepository(database.sessions)
+    r1, r2, snapshot = await stage_two(repository, "live")
+    await repository.retire([r1], NOW)
+    assert await repository.live_release_ids(snapshot.collection.id) == [r2]

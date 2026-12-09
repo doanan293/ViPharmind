@@ -347,3 +347,17 @@ async def test_concurrent_quota_changes_to_different_quotas_both_stick(
     cleared = await repo.get(org.id)
     assert cleared is not None
     assert (cleared.text_quota_bytes, cleared.collection_quota) == (None, 7)
+
+
+async def test_names_read_a_page_of_organizations_at_once(database: Database) -> None:
+    repo = PostgresOrganizationRepository(database.sessions)
+    owner = await add_user(database, "An")
+    first, second = organization("Một"), organization("Hai")
+    async with PostgresTransactionFactory(database.sessions).begin() as t:
+        await repo.create(first, owner, t)
+        await repo.create(second, owner, t)
+    assert await repo.names([first.id, second.id, uuid.uuid4()]) == {
+        first.id: "Một",
+        second.id: "Hai",
+    }
+    assert await repo.names([]) == {}

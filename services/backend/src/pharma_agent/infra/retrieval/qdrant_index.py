@@ -25,6 +25,10 @@ IDS_PER_REQUEST = 500
 POINTS_PER_UPSERT = 256
 OPERATIONS_PER_BATCH = 100
 TENANT_FIELD = "collection_id"
+# Points still carry `document_id` in their payload, but no query filters on it, so it
+# has no index. Ops note: a collection created before this change keeps its old
+# `document_id` payload index; it is harmless (a little RAM) and can be dropped with
+# `delete_payload_index(collection_name, "document_id")` if wanted.
 KEYWORD_PAYLOAD_FIELDS = ("release_ids",)
 
 

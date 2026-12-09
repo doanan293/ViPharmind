@@ -48,14 +48,16 @@ class BrokenEmbedder(FakeEmbedder):
 
 
 class World:
-    def __init__(self, embedder: FakeEmbedder | None = None) -> None:
+    def __init__(
+        self, embedder: FakeEmbedder | None = None, jobs: InMemoryJobs | None = None
+    ) -> None:
         self.clock = MutableClock()
         self.accounts = InMemoryAccounts()
         self.organizations = InMemoryOrganizations(self.accounts)
         self.adapters = CorpusAdapters()
         self.collections = InMemoryCollections(self.adapters.repository)
         self.sources = InMemorySources(self.collections)
-        self.jobs = InMemoryJobs()
+        self.jobs = jobs or InMemoryJobs()
         self.audit = InMemoryAuditLog()
         self.dispatcher = RecordingDispatcher()
         self.embedder = embedder or FakeEmbedder()
@@ -361,9 +363,8 @@ class VanishingCollectionJobs(InMemoryJobs):
 
 
 async def test_a_job_for_a_collection_deleted_meanwhile_is_not_found() -> None:
-    w = World()
+    w = World(jobs=VanishingCollectionJobs())
     collection = await w.collection_with_a_document()
-    w.service._jobs = VanishingCollectionJobs()
     with pytest.raises(CollectionNotFoundForActor):
         await w.service.publish(w.editor(), collection)
 

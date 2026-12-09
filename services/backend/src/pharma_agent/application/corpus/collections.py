@@ -163,7 +163,7 @@ class CollectionService:
         releases = await self._corpus.get_releases(
             [c.current_release_id for c in collections if c.current_release_id]
         )
-        names = await self._collections.organization_names(
+        names = await self._organizations.names(
             sorted(
                 {
                     c.owner_organization_id

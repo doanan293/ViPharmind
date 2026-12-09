@@ -50,6 +50,7 @@
   "COLLECTION_NOT_FOUND": "Không tìm thấy bộ tài liệu.",
   "SYSTEM_COLLECTION_READ_ONLY": "Bộ tài liệu hệ thống không sửa được ở đây.",
   "QUOTA_EXCEEDED": "Bạn đã dùng hết hạn mức.",
+  "DOCUMENT_KEY_CONFLICT": "Một tài liệu cùng tên vừa được lưu cùng lúc. Vui lòng thử lại.",
   "PUBLISH_IN_PROGRESS": "Bộ tài liệu đang được xuất bản.",
   "PHONE_SIGN_IN_DISABLED": "Đăng nhập bằng số điện thoại đang tắt.",
   "BACKEND_UNAVAILABLE": "Máy chủ đang tạm ngừng. Vui lòng thử lại sau."

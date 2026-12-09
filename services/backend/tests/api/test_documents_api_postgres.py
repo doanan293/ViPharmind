@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 
 import httpx
@@ -195,3 +196,21 @@ async def test_an_oversized_upload_gets_413_before_the_body_is_read(
         assert response.status_code == 413, response.text
         assert response.json()["code"] == "PAYLOAD_TOO_LARGE"
         assert sent < chunks
+
+
+async def test_concurrent_documents_with_one_title_get_distinct_keys(
+    migrated_dsn: str,
+) -> None:
+    async with postgres_app(migrated_dsn) as (client, _, outbox):
+        await verified_register(client, outbox, new_email())
+        cid = await collection(client)
+        url = f"/api/v1/collections/{cid}/documents"
+        body = {"title": "Paracetamol", "markdown": MARKDOWN}
+        responses = await asyncio.gather(
+            client.post(url, json=body, headers=csrf_header(client)),
+            client.post(url, json=body, headers=csrf_header(client)),
+        )
+        assert [r.status_code for r in responses] == [201, 201], [
+            r.text for r in responses
+        ]
+        assert {r.json()["key"] for r in responses} == {"paracetamol", "paracetamol-2"}

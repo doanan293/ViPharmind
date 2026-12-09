@@ -3,7 +3,6 @@ import uuid
 
 import pytest
 
-from pharma_agent.api.composition import container as container_module
 from pharma_agent.api.composition.container import CORPUS_NOT_READY, open_container
 from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.shared.settings import Settings
@@ -47,8 +46,9 @@ async def test_closing_the_container_stops_the_jobs_still_running(
 ) -> None:
     monkeypatch.setenv("PHARMA_POSTGRES__DSN", migrated_dsn)
     monkeypatch.delenv("PHARMA_LLM__DEFAULT__API_KEY", raising=False)
-    monkeypatch.setattr(container_module, "JOB_DRAIN_TIMEOUT_SECONDS", 0.05)
-    async with open_container(Settings(_env_file=None)) as container:
+    async with open_container(
+        Settings(_env_file=None), job_drain_timeout_seconds=0.05
+    ) as container:
         assert container.publishing is not None
         dispatcher = container.publishing.dispatcher
         assert isinstance(dispatcher, InProcessDispatcher)

@@ -70,6 +70,7 @@ class InMemoryOrganizations:
         self.accounts = accounts
         self.fail_next = False
         self.member_counts_calls = 0
+        self.names_calls = 0
         self.removal_finds_nobody = False
 
     @staticmethod
@@ -210,6 +211,16 @@ class InMemoryOrganizations:
             org_id: members[user_id].role
             for org_id, members in self.memberships.items()
             if user_id in members
+        }
+
+    async def names(
+        self, organization_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        self.names_calls += 1
+        return {
+            i: self.organizations[i].name
+            for i in organization_ids
+            if i in self.organizations
         }
 
     async def member_counts(

@@ -1,7 +1,7 @@
 """In-memory corpus adapters that behave like the Postgres and Qdrant ones."""
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -45,6 +45,8 @@ class InMemoryCorpusRepository:
         # Calls that read releases by id, and calls of list_releases.
         self.release_reads = 0
         self.list_releases_calls = 0
+        # Runs as purge_retired starts: a publish landing while gc is under way.
+        self.before_purge: Callable[[], Awaitable[object]] | None = None
 
     async def get_collection(self, key: str) -> Collection | None:
         return self.collections.get(key)
@@ -101,6 +103,14 @@ class InMemoryCorpusRepository:
             summaries,
             key=lambda summary: (summary.collection_key, -summary.release.number),
         )
+
+    async def live_release_ids(self, collection_id: uuid.UUID) -> list[uuid.UUID]:
+        return [
+            release.id
+            for release in self.releases.values()
+            if release.collection_id == collection_id
+            and release.status is not ReleaseStatus.RETIRED
+        ]
 
     async def stage_release(
         self,
@@ -184,6 +194,8 @@ class InMemoryCorpusRepository:
                 )
 
     async def purge_retired(self, collection_id: uuid.UUID) -> PurgeResult:
+        if self.before_purge is not None:
+            await self.before_purge()
         retired = [
             release.id
             for release in self.releases.values()

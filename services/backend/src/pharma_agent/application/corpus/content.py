@@ -9,6 +9,7 @@ from pharma_agent.application.corpus.access import CollectionAccess
 from pharma_agent.application.corpus.collections import QuotaPolicy, owner_limits
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
+    DocumentKeyTaken,
     QuotaExceeded,
 )
 from pharma_agent.application.errors import (
@@ -32,6 +33,7 @@ from pharma_agent.domain.corpus.models import (
 )
 from pharma_agent.domain.corpus.ports import CollectionRepository
 from pharma_agent.domain.corpus.source import (
+    DocumentKeyConflict,
     DocumentSummary,
     SourceDocument,
     SourceRepository,
@@ -263,16 +265,65 @@ class ContentService:
     async def create_document(
         self, actor: Actor, collection_id: uuid.UUID, data: DocumentInput
     ) -> DocumentDetail:
+        """Store a new document; its key is the title's slug, made unique.
+
+        Raises:
+            CollectionNotFoundForActor: If the collection is missing or hidden.
+            ForbiddenRole: If the actor's role cannot write to it.
+            InvalidInput: If the title or text cannot be saved.
+            QuotaExceeded: If the documents or characters quota is used up.
+            DocumentKeyTaken: If another writer took the key at the same moment.
+        """
         collection = await self._writable(actor, collection_id)
         self._validate(data)
-        taken = await self._sources.document_keys(collection_id)
+        async with self._tx.begin() as tx:
+            # Checked and keyed under the owner's lock, so concurrent creates count
+            # each other and pick different keys.
+            await self._collections.lock_owner(self._owner(collection), tx)
+            await self._check_document_count(collection_id, tx)
+            await self._check_text(collection, len(data.markdown), tx)
+            taken = await self._sources.document_keys(collection_id, tx)
+            document = self._new_document(actor, collection_id, data, taken)
+            try:
+                await self._sources.create_document(document, tx)
+            except CollectionNotFound as exc:
+                raise CollectionNotFoundForActor(str(collection_id)) from exc
+            except DocumentKeyConflict as exc:
+                raise DocumentKeyTaken(document.key) from exc
+            await self._record(
+                tx,
+                actor,
+                AuditAction.DOCUMENT_CREATED,
+                collection,
+                document=document.title,
+            )
+        return _detail(document)
+
+    async def _check_document_count(
+        self, collection_id: uuid.UUID, tx: Transaction
+    ) -> None:
+        count = await self._sources.count_documents(collection_id, tx)
+        if count >= self._quotas.documents_per_collection:
+            raise QuotaExceeded(
+                unit="documents",
+                used=count,
+                limit=self._quotas.documents_per_collection,
+            )
+
+    def _new_document(
+        self,
+        actor: Actor,
+        collection_id: uuid.UUID,
+        data: DocumentInput,
+        taken: set[str],
+    ) -> SourceDocument:
         base = slugify(data.title) or "tai-lieu"
         key, n = base, 1
         while key in taken:
             n += 1
             key = f"{base}-{n}"
         now = self._clock.now()
-        document = SourceDocument(
+        return SourceDocument(
             id=uuid.uuid4(),
             collection_id=collection_id,
             key=key,
@@ -287,29 +338,6 @@ class ContentService:
             updated_by=actor.user_id,
             updated_at=now,
         )
-        async with self._tx.begin() as tx:
-            # Counted under the owner's lock, so concurrent creates cannot both pass.
-            await self._collections.lock_owner(self._owner(collection), tx)
-            count = await self._sources.count_documents(collection_id, tx)
-            if count >= self._quotas.documents_per_collection:
-                raise QuotaExceeded(
-                    unit="documents",
-                    used=count,
-                    limit=self._quotas.documents_per_collection,
-                )
-            await self._check_text(collection, len(data.markdown), tx)
-            try:
-                await self._sources.create_document(document, tx)
-            except CollectionNotFound as exc:
-                raise CollectionNotFoundForActor(str(collection_id)) from exc
-            await self._record(
-                tx,
-                actor,
-                AuditAction.DOCUMENT_CREATED,
-                collection,
-                document=document.title,
-            )
-        return _detail(document)
 
     async def update_document(
         self,

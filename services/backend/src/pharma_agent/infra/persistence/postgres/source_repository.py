@@ -134,9 +134,13 @@ class PostgresSourceRepository:
             row = await session.get(SourceDocumentTable, document_id)
         return None if row is None else _document(row)
 
-    async def document_keys(self, collection_id: uuid.UUID) -> set[str]:
-        """Keys of the collection's documents."""
+    async def document_keys(
+        self, collection_id: uuid.UUID, tx: Transaction | None = None
+    ) -> set[str]:
+        """Keys of the collection's documents, read inside `tx` when given."""
         query = select(_doc.key).where(_doc.collection_id == collection_id)
+        if tx is not None:
+            return set((await session_of(tx).scalars(query)).all())
         async with self._sessions() as session:
             return set((await session.scalars(query)).all())
 

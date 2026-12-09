@@ -32,3 +32,9 @@ class PublishInProgress(ApplicationError):
     """The collection is already being published."""
 
     code = "PUBLISH_IN_PROGRESS"
+
+
+class DocumentKeyTaken(ApplicationError):
+    """Another document of the collection took this key at the same moment."""
+
+    code = "DOCUMENT_KEY_CONFLICT"

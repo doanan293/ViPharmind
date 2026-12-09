@@ -121,6 +121,16 @@ class PostgresOrganizationRepository:
         async with self._sessions() as session:
             return (await session.execute(query)).scalar_one()
 
+    async def names(
+        self, organization_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        """Name per organization id, for the ids that exist, in one query."""
+        if not organization_ids:
+            return {}
+        query = select(_org.id, _org.name).where(_org.id.in_(organization_ids))
+        async with self._sessions() as session:
+            return dict((await session.execute(query)).tuples().all())
+
     async def member_counts(
         self, organization_ids: Collection[uuid.UUID]
     ) -> dict[uuid.UUID, int]:

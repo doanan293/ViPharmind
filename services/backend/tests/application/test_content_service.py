@@ -1,4 +1,5 @@
 import uuid
+from typing import override
 
 import pytest
 
@@ -6,6 +7,7 @@ from pharma_agent.application.corpus.collections import CollectionService, Quota
 from pharma_agent.application.corpus.content import ContentService, DocumentInput
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
+    DocumentKeyTaken,
     QuotaExceeded,
     SystemCollectionReadOnly,
 )
@@ -14,7 +16,9 @@ from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.audit.models import AuditAction
 from pharma_agent.domain.corpus.bundle import ColloquialMappingRecord, GlossaryEntry
 from pharma_agent.domain.corpus.models import Collection, Visibility, collection_id_for
+from pharma_agent.domain.corpus.source import DocumentKeyConflict, SourceDocument
 from pharma_agent.domain.organizations.models import Organization
+from pharma_agent.domain.shared.transaction import Transaction
 from tests.account_fakes import START, InMemoryAccounts, MutableClock
 from tests.collection_fakes import InMemoryCollections, InMemorySources
 from tests.corpus_memory import CorpusAdapters
@@ -242,3 +246,28 @@ async def test_a_member_who_can_only_read_cannot_upload() -> None:
         await w.service.upload(member, collection, "a.md", b"# A\n\nB")
     uploaded = await w.service.upload(w.editor(), collection, "a.md", b"# A\n\nB")
     assert uploaded.title == "A"
+
+
+class TakenKeySources(InMemorySources):
+    """Another writer stored the same key first: the insert hits the unique key."""
+
+    @override
+    async def create_document(self, document: SourceDocument, tx: Transaction) -> None:
+        raise DocumentKeyConflict(document.key)
+
+
+async def test_a_document_key_taken_meanwhile_is_a_conflict() -> None:
+    w = World()
+    collection = await w.org_collection()
+    w.service = ContentService(
+        collections=w.collections,
+        sources=TakenKeySources(w.collections),
+        organizations=w.organizations,
+        accounts=w.accounts,
+        audit=w.audit,
+        tx=InMemoryTransactions(),
+        clock=w.clock,
+        quotas=QuotaPolicy(),
+    )
+    with pytest.raises(DocumentKeyTaken):
+        await w.service.create_document(w.editor(), collection, doc())

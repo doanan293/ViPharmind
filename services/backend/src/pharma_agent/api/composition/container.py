@@ -132,11 +132,6 @@ def _corpus_embedder(settings: Settings, stack: AsyncExitStack) -> Embedder:
     )
 
 
-async def _drain(dispatcher: InProcessDispatcher) -> None:
-    # Read at shutdown, so the timeout is whatever the module holds then.
-    await dispatcher.drain(cancel_after=JOB_DRAIN_TIMEOUT_SECONDS)
-
-
 @asynccontextmanager
 async def open_container(
     settings: Settings,
@@ -145,8 +140,13 @@ async def open_container(
     embedder: Embedder | None = None,
     email_sender: EmailSender | None = None,
     sms_sender: SmsSender | None = None,
+    job_drain_timeout_seconds: float = JOB_DRAIN_TIMEOUT_SECONDS,
 ) -> AsyncGenerator[Container]:
-    """Open every long-lived resource; `llm` and `embedder` replace the settings-built adapters."""
+    """Open every long-lived resource; `llm` and `embedder` replace the settings-built adapters.
+
+    On close, in-process publish jobs get `job_drain_timeout_seconds` to finish before
+    they are cancelled.
+    """
     database = Database(
         settings.postgres.dsn,
         pool_size=settings.postgres.pool_size,
@@ -228,7 +228,9 @@ async def open_container(
             if isinstance(dispatcher, InProcessDispatcher):
                 # Pushed after the Qdrant and embedding clients, so it runs before they
                 # close: jobs finish (or are cancelled) while their clients still work.
-                stack.push_async_callback(_drain, dispatcher)
+                stack.push_async_callback(
+                    dispatcher.drain, cancel_after=job_drain_timeout_seconds
+                )
             if settings.llm.configured or llm is not None:
                 agent = build_application(
                     settings,

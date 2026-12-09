@@ -108,7 +108,12 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
     ) -> list[DocumentView]:
         return await require_content(container).list_documents(actor, collection_id)
 
-    @router.post("/documents", status_code=201, name="documents:create")
+    @router.post(
+        "/documents",
+        status_code=201,
+        name="documents:create",
+        responses=problem_responses(409),
+    )
     async def create_document(
         collection_id: uuid.UUID,
         body: DocumentInput,

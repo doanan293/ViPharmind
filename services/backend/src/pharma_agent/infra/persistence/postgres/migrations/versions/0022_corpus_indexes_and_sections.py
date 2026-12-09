@@ -1,5 +1,11 @@
 """Indexes for list and lookup paths; drop the unread sections table and indexes.
 
+The indexes are built with plain CREATE INDEX, which blocks writes to each table while
+it builds. That is acceptable here: the tables are small (users, sessions, feedback,
+organizations, invitations, release chunks of a young corpus) and production starts
+from an empty database, so each build takes moments. A large table would need
+CREATE INDEX CONCURRENTLY outside the migration transaction instead.
+
 Revision ID: 0022
 Revises: 0021
 Create Date: 2026-12-09 12:00:00
