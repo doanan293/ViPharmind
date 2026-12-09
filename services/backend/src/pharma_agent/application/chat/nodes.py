@@ -32,9 +32,8 @@ from pharma_agent.domain.agent.schemas import (
     RefineResult,
     RephraseResult,
 )
-from pharma_agent.domain.conversation.context import query_with_history
 from pharma_agent.domain.conversation.models import Citation
-from pharma_agent.domain.guardrail.models import Verdict, VerdictSource
+from pharma_agent.domain.guardrail.models import VerdictSource
 from pharma_agent.domain.llm.models import LlmRole, LlmUsage
 from pharma_agent.domain.llm.port import LlmError
 from pharma_agent.domain.retrieval.evidence import Evidence
@@ -134,17 +133,6 @@ async def guard_node(
     """Check the question with the guardrail and record the verdict."""
     run, deps = state.run, runtime.context.deps
     emit(ProgressEvent.phase(Phase.GUARDING))
-    if not runtime.context.pipeline.guard:
-        run.record_guard(
-            Verdict(
-                passed=True,
-                in_scope=True,
-                source=VerdictSource.SKIPPED,
-                reason="guard disabled",
-            ),
-            now=deps.clock.now(),
-        )
-        return {"run": run}
     outcome = await deps.guardrail.check(run.original_query)
     if outcome.verdict.source is VerdictSource.LLM:
         with suppress(BudgetExhausted):
@@ -165,7 +153,7 @@ async def rephrase_node(
     run, deps = state.run, runtime.context.deps
     emit(ProgressEvent.phase(Phase.UNDERSTANDING))
     now = deps.clock.now()
-    if not runtime.context.pipeline.rephrase or not run.can_afford_rephrase():
+    if not run.can_afford_rephrase():
         run.record_rephrase(None, now=now, skipped=True)
         return {"run": run}
     try:
@@ -188,11 +176,7 @@ async def search_node(
 ) -> NodeUpdate:
     """Search for the pending queries (or the initial query) and record the results."""
     run, deps = state.run, runtime.context.deps
-    search_query = (
-        query_with_history(run.original_query, runtime.context.conversation)
-        if runtime.context.pipeline.history_query
-        else run.standalone_query
-    )
+    search_query = run.standalone_query
     queries = state.pending_queries or [
         Query(text=search_query, origin=QueryOrigin.INITIAL)
     ]
@@ -219,30 +203,13 @@ async def judge_node(
     """
     run, deps = state.run, runtime.context.deps
     now = deps.clock.now()
-    if not runtime.context.pipeline.judge_refine:
-        run.skip_judge(now=now)
-        return {"run": run, "last_gaps": []}
     gaps: list[str] = []
-    tau = runtime.context.pipeline.refine_threshold
     try:
         decision, usage = await deps.llm.structured(
             LlmRole.JUDGE,
             judge_messages(run, run.evidence.summary_view()),
             JudgeDecision,
         )
-        if tau is not None:
-            decision = decision.model_copy(
-                update={
-                    "decision": JudgeOutcome.ANSWER
-                    if decision.confidence >= tau
-                    else JudgeOutcome.SEARCH_MORE
-                }
-            )
-        if tau is not None and tau >= 1:
-            # tau = 1 means refine until the round limit, whatever the confidence.
-            decision = decision.model_copy(
-                update={"decision": JudgeOutcome.SEARCH_MORE}
-            )
         run.charge(usage)
         run.record_judge(
             decision.decision,

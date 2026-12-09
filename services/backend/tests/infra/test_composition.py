@@ -9,7 +9,6 @@ from pharma_agent.api.composition.agent import (
     build_application,
     build_retrieval_service,
 )
-from pharma_agent.application.chat.context import PipelineOptions
 from pharma_agent.application.chat.runner import ChatTurnRunner
 from pharma_agent.infra.llm.openai_adapter import OpenAiLlmAdapter
 from pharma_agent.infra.observability.langfuse_retrieval import (
@@ -35,7 +34,6 @@ async def test_build_application_wires_real_adapters(
     monkeypatch.setenv("PHARMA_QDRANT__CHECK_COMPATIBILITY", "false")
     app = build_application(Settings(_env_file=None))
     assert isinstance(app.runner, ChatTurnRunner)
-    assert app.runner.pipeline == PipelineOptions()
     assert isinstance(app.deps.llm, OpenAiLlmAdapter)
     assert isinstance(app.retrieval.retriever, QdrantHybridRetriever)
     assert isinstance(app.retrieval.reranker, NativeReranker)

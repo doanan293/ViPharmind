@@ -14,11 +14,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.types import StreamMode
 from pydantic import BaseModel, Field
 
-from pharma_agent.application.chat.context import (
-    PipelineOptions,
-    TurnContext,
-    TurnDeps,
-)
+from pharma_agent.application.chat.context import TurnContext, TurnDeps
 from pharma_agent.application.chat.graph import ChatGraph
 from pharma_agent.application.chat.state import ChatTurnState
 from pharma_agent.application.progress import EventType, ProgressEvent
@@ -37,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 # A safety net under the domain budget (search rounds, tool rounds, LLM calls): a
 # routing bug that loops ends as an internal failure in a few steps, not at the turn
-# deadline. Both graphs stay far below it.
+# deadline. The graph stays far below it.
 RECURSION_LIMIT = 64
 
 
@@ -64,12 +60,10 @@ class ChatTurnExecution:
         message: str,
         conversation: ConversationContext,
         conversation_id: str | None,
-        pipeline: PipelineOptions,
         scope: ReleaseScope | None = None,
     ) -> None:
         """Start the run record; the graph runs only when `events()` is iterated."""
         self._graph = graph
-        self._pipeline = pipeline
         self._scope = scope
         self._deps = deps
         self._limits = limits
@@ -127,7 +121,6 @@ class ChatTurnExecution:
         context = TurnContext(
             deps=self._deps,
             conversation=self._conversation,
-            pipeline=self._pipeline,
             scope=self._scope,
         )
         try:
@@ -224,14 +217,12 @@ class ChatTurnRunner:
         deps: TurnDeps,
         limits: BudgetLimits,
         tracer: TurnTracer | None = None,
-        pipeline: PipelineOptions | None = None,
     ) -> None:
         """Configure the runner; without a tracer turns are not traced."""
         self._graph = graph
         self._deps = deps
         self._limits = limits
         self._tracer: TurnTracer = tracer if tracer is not None else NullTracing()
-        self.pipeline = pipeline if pipeline is not None else PipelineOptions()
 
     def start(
         self,
@@ -252,6 +243,5 @@ class ChatTurnRunner:
             message=message,
             conversation=conversation or ConversationContext(),
             conversation_id=conversation_id,
-            pipeline=self.pipeline,
             scope=scope,
         )
