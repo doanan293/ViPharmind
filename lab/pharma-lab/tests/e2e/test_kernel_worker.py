@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 from tests.integrations.kaggle.factories import job_identity
 
+from pharma_lab.e2e import kernel_worker
 from pharma_lab.e2e.configs import E2EConfig, config_label
 from pharma_lab.e2e.kernel_worker import (
     OUTPUT_FILE,
+    PHASES,
     PhaseLog,
     completed_answers,
     llama_server_fingerprint,
@@ -277,11 +279,11 @@ def test_phase_log_reports_the_seconds_of_every_phase():
     lines: list[str] = []
     phases = PhaseLog(clock=clock, emit=lines.append)
 
-    for name, seconds in (("install_venv", 90.0), ("postgres", 12.5)):
+    for name, seconds in (("install_venv", 90.0), ("qdrant", 12.5)):
         with phases.phase(name):
             clock.sleep(seconds)
 
-    assert lines == ["phase=install_venv seconds=90.0", "phase=postgres seconds=12.5"]
+    assert lines == ["phase=install_venv seconds=90.0", "phase=qdrant seconds=12.5"]
 
 
 def test_phase_log_reports_a_phase_that_failed():
@@ -449,3 +451,13 @@ def test_running_proxy_fails_loudly_when_no_credential_is_mounted(tmp_path):
         ),
     ):
         pass
+
+
+def test_worker_phases_have_no_postgres():
+    source = Path(kernel_worker.__file__).read_text(encoding="utf-8")
+
+    assert PHASES == ("qdrant", "models", "index", "run")
+    for name in PHASES:
+        assert f'phases.phase("{name}")' in source
+    assert "postgres" not in source.lower()
+    assert "pharma_agent" not in source

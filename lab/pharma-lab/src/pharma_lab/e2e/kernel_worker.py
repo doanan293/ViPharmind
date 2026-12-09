@@ -1,9 +1,9 @@
 """Kernel side of the e2e-run stage: the whole agent runs here and nothing is served out.
 
 The kernel's own Python only orchestrates. It installs the workspace's locked
-dependencies into a venv, starts Postgres, Qdrant and one llama-server per model on
-localhost, imports the corpus, and runs the e2e harness in that venv. Internet is used
-for downloads only.
+dependencies into a venv, starts Qdrant and one llama-server per model on localhost,
+loads the corpus bundle into Qdrant, and runs the e2e harness in that venv. There is no
+database: the bundle is the only data source. Internet is used for downloads only.
 """
 
 from __future__ import annotations
@@ -46,12 +46,13 @@ from pharma_lab.runtime.catalog import require_model
 OUTPUT_FILE = "e2e_output.tar"
 WORK_ROOT = Path("/tmp/e2e")
 SOURCE_ZIP = Path("/tmp/source_bundle.zip")
-POSTGRES_DSN = "postgresql+psycopg://vipharmind:vipharmind@127.0.0.1:5432/vipharmind"
 QDRANT_URL = "http://127.0.0.1:6333"
 QDRANT_RELEASE = (
     "https://github.com/qdrant/qdrant/releases/download/{version}/"
     "qdrant-x86_64-unknown-linux-gnu.tar.gz"
 )
+# The setup phases, in order, that `PhaseLog` reports besides `install_venv` and `proxy`.
+PHASES = ("qdrant", "models", "index", "run")
 KEPT_FILES = ("answers.jsonl", "run.json")
 # Seconds between the snapshots of the answers so far (the job may change or switch off with 0).
 SNAPSHOT_SECONDS = 300.0
@@ -303,17 +304,6 @@ def install_venv(requirements: Path, venv: Path) -> Path:
     return python
 
 
-def start_postgres() -> None:
-    _run(["apt-get", "update", "-qq"])
-    _run(["apt-get", "install", "-y", "-qq", "postgresql"])
-    _run(["service", "postgresql", "start"])
-    for sql in (
-        "CREATE USER vipharmind WITH PASSWORD 'vipharmind';",
-        "CREATE DATABASE vipharmind OWNER vipharmind;",
-    ):
-        _run(["su", "postgres", "-c", f'psql -c "{sql}"'])
-
-
 def qdrant_environment(storage: Path) -> dict[str, str]:
     """Qdrant defaults to every interface; in a kernel it must answer on localhost only."""
     return {
@@ -335,11 +325,6 @@ def start_qdrant(version: str, work: Path) -> subprocess.Popen:
     )
     _wait_http(f"{QDRANT_URL}/readyz", 120)
     return process
-
-
-def _backend(python: Path, env: Mapping[str, str], script: Path, *args: str) -> None:
-    """Run one of the backend's operations scripts with the kernel's own interpreter."""
-    _run([str(python), str(script), *args], env=env)
 
 
 def _server_config(server: Mapping, config: Mapping) -> dict:
@@ -453,8 +438,6 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
         archive.extractall(source)
     with phases.phase("install_venv"):
         python = install_venv(job_dir / "backend_requirements.txt", work / "venv")
-    with phases.phase("postgres"):
-        start_postgres()
     with phases.phase("qdrant"):
         qdrant = start_qdrant(str(config["qdrant_version"]), work / "qdrant")
     workspace = work / "workspace"
@@ -476,6 +459,7 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
         | {"PYTHONPATH": str(source), "PHARMA_LAB_ROOT": str(workspace)}
     )
     run_root = work / "runs" / str(job["run"])
+    bundle = job_dir / "corpus"
     exit_code = 1
     artifact: CloudArtifact | None = None
     try:
@@ -483,27 +467,18 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
             if llm_preset_of(job).needs_proxy:
                 with phases.phase("proxy"):
                     stack.enter_context(running_proxy(config))
-            with phases.phase("servers"):
+            with phases.phase("models"):
                 for server in config["servers"]:
                     stack.enter_context(
                         managed_model_servers(_server_config(server, config))
                     )
             log("model servers are healthy")
-            with phases.phase("corpus_import"):
-                # The backend scripts read PHARMA_*; the harness reads LAB_* only.
-                backend_env = env | {"PHARMA_POSTGRES__DSN": POSTGRES_DSN}
-                _backend(python, backend_env, source / "scripts" / "migrate.py")
-                _backend(
-                    python,
-                    backend_env,
-                    source / "scripts" / "corpus.py",
-                    "import",
-                    str(job_dir / "corpus"),
-                    "--collection",
-                    "formulary",
-                    "--publish",
+            with phases.phase("index"):
+                _run(
+                    [str(python), "-m", "pharma_lab.e2e.kernel_index", str(bundle)],
+                    env=env,
                 )
-            with phases.phase("harness"):
+            with phases.phase("run"):
                 exit_code = run_with_snapshots(
                     [
                         str(python),
@@ -512,7 +487,7 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
                         str(job_path),
                         str(job_dir / "golden_e2e.jsonl"),
                         str(run_root),
-                        str(job_dir / "corpus"),
+                        str(bundle),
                     ],
                     env=env,
                     run_root=run_root,

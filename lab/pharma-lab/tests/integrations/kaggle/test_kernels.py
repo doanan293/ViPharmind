@@ -53,7 +53,7 @@ def test_prepare_bundle_serializes_mounted_input_descriptors(tmp_path):
     )
 
     bundle = PipelineKernelService(
-        service=UnusedKernelService(), owner="owner", source_root=Path("src")
+        service=UnusedKernelService(), owner="owner", lab_source_root=Path("src")
     ).prepare_bundle(
         job,
         root=tmp_path / "bundle",
@@ -103,7 +103,7 @@ def test_kernel_reference_uses_sixteen_identity_characters(tmp_path):
     )
 
     service = PipelineKernelService(
-        service=UnusedKernelService(), owner="owner", source_root=Path("src")
+        service=UnusedKernelService(), owner="owner", lab_source_root=Path("src")
     )
 
     assert service.reference(job) == f"owner/rerank-{job.identity.sha256[:16]}"
@@ -150,7 +150,7 @@ def test_discover_reports_absent_when_the_kernel_is_confirmed_missing(tmp_path):
             return True
 
     fake = FakeKernelService()
-    service = PipelineKernelService(fake, owner="owner", source_root=Path("src"))
+    service = PipelineKernelService(fake, owner="owner", lab_source_root=Path("src"))
 
     state = service.discover(job)
 
@@ -159,20 +159,12 @@ def test_discover_reports_absent_when_the_kernel_is_confirmed_missing(tmp_path):
     assert fake.checked == [service.reference(job)]
 
 
-def _bundle_names(tmp_path: Path, *, bundle_backend: bool) -> set[str]:
+def _bundle_names(tmp_path: Path) -> set[str]:
     lab = tmp_path / "lab"
     (lab / "pharma_lab").mkdir(parents=True)
     (lab / "pharma_lab/__init__.py").write_text("", encoding="utf-8")
-    backend = tmp_path / "backend"
-    migrations = backend / "pharma_agent/migrations"
-    migrations.mkdir(parents=True)
-    (backend / "pharma_agent/__init__.py").write_text("", encoding="utf-8")
-    (migrations / "script.py.mako").write_text("", encoding="utf-8")
-    scripts = tmp_path / "backend-scripts"
-    scripts.mkdir()
-    (scripts / "migrate.py").write_text("", encoding="utf-8")
-    (backend / "pharma_agent/__pycache__").mkdir()
-    (backend / "pharma_agent/__pycache__/x.pyc").write_bytes(b"")
+    (lab / "pharma_lab/__pycache__").mkdir()
+    (lab / "pharma_lab/__pycache__/x.pyc").write_bytes(b"")
     candidates = tmp_path / "candidates.jsonl"
     candidates.write_text(
         json.dumps(
@@ -194,15 +186,8 @@ def _bundle_names(tmp_path: Path, *, bundle_backend: bool) -> set[str]:
             runtime_profile=rerank_runtime_profile(),
         )
     )
-    job = replace(
-        job, worker_config=job.worker_config | {"bundle_backend": bundle_backend}
-    )
     bundle = PipelineKernelService(
-        service=UnusedKernelService(),
-        owner="owner",
-        source_root=lab,
-        backend_source_root=backend,
-        backend_scripts_root=scripts,
+        service=UnusedKernelService(), owner="owner", lab_source_root=lab
     ).prepare_bundle(
         job,
         root=tmp_path / "bundle",
@@ -214,18 +199,11 @@ def _bundle_names(tmp_path: Path, *, bundle_backend: bool) -> set[str]:
         return set(archive.namelist())
 
 
-def test_bundle_carries_the_backend_only_when_the_job_asks(tmp_path):
-    with_backend = _bundle_names(tmp_path / "a", bundle_backend=True)
-    without = _bundle_names(tmp_path / "b", bundle_backend=False)
+def test_kernel_bundle_contains_lab_source_not_backend(tmp_path):
+    names = _bundle_names(tmp_path)
 
-    assert {
-        "pharma_lab/__init__.py",
-        "pharma_agent/__init__.py",
-        "pharma_agent/migrations/script.py.mako",
-        "scripts/migrate.py",
-    } <= with_backend
-    assert not any("__pycache__" in name for name in with_backend)
-    assert without == {"pharma_lab/__init__.py"}
+    assert names == {"pharma_lab/__init__.py"}
+    assert not any(name.startswith(("pharma_agent", "scripts/")) for name in names)
 
 
 def test_local_only_settings_never_reach_the_kernel_config(tmp_path):
@@ -259,7 +237,7 @@ def test_local_only_settings_never_reach_the_kernel_config(tmp_path):
     )
 
     bundle = PipelineKernelService(
-        service=UnusedKernelService(), owner="owner", source_root=Path("src")
+        service=UnusedKernelService(), owner="owner", lab_source_root=Path("src")
     ).prepare_bundle(
         job,
         root=tmp_path / "bundle",

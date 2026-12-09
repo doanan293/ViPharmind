@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import os
 from pathlib import Path
 
@@ -33,16 +32,9 @@ def resolve_workspace_root(explicit: Path | None = None) -> Path:
 
 
 PROJECT_ROOT = resolve_workspace_root()
-# The importable source tree, which differs from PROJECT_ROOT/src when the data
-# workspace is another checkout (PHARMA_LAB_ROOT).
+# The importable source tree, bundled into Kaggle kernels. It differs from
+# PROJECT_ROOT/src when the data workspace is another checkout (PHARMA_LAB_ROOT).
 SOURCE_ROOT = Path(__file__).resolve().parents[2]
-# The directory that holds the installed backend package, bundled into e2e kernels.
-_BACKEND_SPEC = importlib.util.find_spec("pharma_agent")
-BACKEND_SOURCE_ROOT = (
-    Path(_BACKEND_SPEC.origin).resolve().parents[1]
-    if _BACKEND_SPEC is not None and _BACKEND_SPEC.origin is not None
-    else None
-)
 DATA_DIR = PROJECT_ROOT / "data"
 
 SOURCES_DIR = DATA_DIR / "sources"
@@ -87,8 +79,6 @@ EVALUATION_CHUNKS_PATH = WORK_DIR / "evaluation-chunks" / "chunks.jsonl"
 # files' relative paths and the root .env resolve there.
 REPO_ROOT = PROJECT_ROOT.parents[1]
 COMPOSE_DIR = REPO_ROOT / "devops" / "compose"
-# The backend's operations scripts, bundled with it into e2e kernels.
-BACKEND_SCRIPTS_ROOT = REPO_ROOT / "services" / "backend" / "scripts"
 COMPOSE_FILE = COMPOSE_DIR / "compose.yaml"
 # The llama.cpp embedding and reranker servers live in this override of compose.yaml.
 LOCAL_MODELS_COMPOSE_FILE = COMPOSE_DIR / "compose.local-models.yaml"

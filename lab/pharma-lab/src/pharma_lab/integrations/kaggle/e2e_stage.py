@@ -163,7 +163,6 @@ class E2ERunStage:
                 "job_sha256": identity.sha256,
                 "static_input_keys": static_keys,
                 **credentials,
-                "bundle_backend": True,
                 "enable_internet": True,
                 "qdrant_version": QDRANT_VERSION,
             },

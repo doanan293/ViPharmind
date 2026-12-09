@@ -17,7 +17,7 @@ def _source_bundle(tmp_path: Path) -> Path:
     service = PipelineKernelService(
         service=UnusedKernelService(),
         owner="test-owner",
-        source_root=SOURCE_ROOT,
+        lab_source_root=SOURCE_ROOT,
     )
     bundle = tmp_path / "source_bundle.zip"
     bundle.write_bytes(base64.b64decode(service._build_source_b64()))

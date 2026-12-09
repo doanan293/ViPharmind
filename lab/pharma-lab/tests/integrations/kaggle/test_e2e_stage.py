@@ -76,7 +76,6 @@ def test_e2e_job_carries_its_inputs_models_and_servers(tmp_path):
     assert job.expected_total == 3
     assert job.data_filename == OUTPUT_FILE
     assert config["models"] == [E2E_MODELS.llm, RERANKER, E2E_MODELS.embedding]
-    assert config["bundle_backend"] is True
     assert config["enable_internet"] is True
     assert config["qdrant_version"] == "v1.19.1"
     servers = {server["model"]: server for server in config["servers"]}
