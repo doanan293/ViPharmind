@@ -94,6 +94,8 @@ describe("new conversation", () => {
     await expect
       .element(page.getByTestId("location"))
       .toMatchTextContent(/^\/chat\/c-new$/)
+    // Let the opened conversation finish loading before the handlers reset.
+    await expect.element(page.getByText(STREAMED_ANSWER)).toBeVisible()
     await expect
       .element(page.getByText(QUESTION, { exact: true }))
       .toBeVisible()
@@ -233,6 +235,8 @@ describe("new conversation saving sources", () => {
     await expect
       .element(page.getByTestId("location"))
       .toMatchTextContent(/^\/chat\/c-new$/)
+    // Let the opened conversation finish loading before the handlers reset.
+    await expect.element(page.getByText(STREAMED_ANSWER)).toBeVisible()
     await expect
       .element(page.getByRole("combobox", { name: "Nguồn: 1" }))
       .toBeVisible()
@@ -322,6 +326,8 @@ describe("new conversation submitted twice", () => {
     await expect
       .element(page.getByTestId("location"))
       .toMatchTextContent(/^\/chat\/c-new$/)
+    // Let the opened conversation finish loading before the handlers reset.
+    await expect.element(page.getByText(STREAMED_ANSWER)).toBeVisible()
     expect(created).toBe(1)
   })
 
@@ -375,5 +381,7 @@ describe("new conversation submitted twice", () => {
       .toMatchTextContent(/^\/chat\/c-new$/)
     expect(created).toBe(1)
     expect(patches).toBe(2)
+    // Let the opened conversation finish loading and streaming before the handlers reset.
+    await expect.element(page.getByText(STREAMED_ANSWER)).toBeVisible()
   })
 })

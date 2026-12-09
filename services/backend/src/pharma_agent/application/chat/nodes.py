@@ -64,8 +64,8 @@ def emit(event: ProgressEvent) -> None:
 def emitter() -> Callable[[ProgressEvent], None]:
     """Return `emit` bound to this node's stream.
 
-    For code that runs inside a nested graph (the ReAct agent), whose own stream
-    does not reach the turn's events.
+    For code that runs inside a nested graph, whose own stream does not reach the
+    turn's events.
     """
     writer = get_stream_writer()
     return lambda event: writer(event.model_dump(mode="json"))
