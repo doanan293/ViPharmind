@@ -1,10 +1,9 @@
 """Knowledge bundle files on disk: reading, writing and locking a bundle directory.
 
-Public API: pharma-lab builds a ``KnowledgeBundle``, calls ``write_bundle`` and then adds
-each model's vectors with ``write_bundle_embeddings``; the backend import calls
-``read_bundle`` and loads the vectors of its model with ``read_bundle_embeddings``. The
-format and its checks live in ``pharma_agent.domain.corpus.bundle``; this module only moves
-bytes. Embedding files are streamed line by line, so memory holds at most one model's
+Public API: the backend import calls ``read_bundle`` and loads the vectors of its model
+with ``read_bundle_embeddings``; ``write_bundle`` and ``write_bundle_embeddings`` write a
+bundle the same way pharma-lab does (the test fixtures use them). The format and its checks
+live in ``pharma_agent.domain.corpus.bundle``; this module only moves bytes. Embedding files are streamed line by line, so memory holds at most one model's
 vectors however many models a bundle ships.
 """
 

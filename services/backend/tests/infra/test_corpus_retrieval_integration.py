@@ -26,8 +26,6 @@ from pharma_agent.domain.corpus.bundle import (
     KnowledgeBundle,
     SectionRecord,
 )
-from pharma_agent.domain.corpus.chunking import chunk_document
-from pharma_agent.domain.corpus.models import collection_id_for, document_id_for
 from pharma_agent.domain.retrieval.models import Hit, Query, QueryOrigin
 from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.infra.persistence.postgres.database import Database
@@ -37,6 +35,8 @@ from tests.corpus_fixtures import (
     DOSAGE_SECTION,
     small_bundle,
     small_bundle_embeddings,
+    small_sections,
+    with_sections,
 )
 from tests.corpus_rows import long_paragraph, reset_corpus
 from tests.fakes import FAKE_EMBEDDING_DIMENSION, FAKE_EMBEDDING_MODEL, FakeEmbedder
@@ -108,13 +108,13 @@ async def platform(
             await retrieval.aclose()
 
 
-def long_section(bundle: KnowledgeBundle, markers: Sequence[str]) -> SectionRecord:
+def long_section(
+    bundle: KnowledgeBundle, sections: Sequence[SectionRecord], markers: Sequence[str]
+) -> SectionRecord:
     document = next(
         d for d in bundle.documents if d.kind is DocumentKind.DRUG_MONOGRAPH
     )
-    ordinal = 1 + max(
-        s.ordinal for s in bundle.sections if s.document_key == document.key
-    )
+    ordinal = 1 + max(s.ordinal for s in sections if s.document_key == document.key)
     return SectionRecord(
         key=f"{document.key}{LONG_SECTION_SUFFIX}",
         document_key=document.key,
@@ -129,12 +129,10 @@ def long_section(bundle: KnowledgeBundle, markers: Sequence[str]) -> SectionReco
 
 
 def bundle_with_long_section(markers: Sequence[str]) -> KnowledgeBundle:
-    """The fixture bundle plus one long section, edited in memory like P2's
-    `with_section_text`. Its chunks have no bundled vectors, so the import embeds them."""
-    base = small_bundle()
-    return base.model_copy(
-        update={"sections": [*base.sections, long_section(base, markers)]}
-    )
+    """The fixture bundle plus one long section, chunked again in memory. Its chunks
+    have no bundled vectors, so the import embeds them."""
+    base, sections = small_bundle(), small_sections()
+    return with_sections(base, [*sections, long_section(base, sections, markers)])
 
 
 async def search(stack: RetrievalStack, text: str) -> list[Hit]:
@@ -172,16 +170,7 @@ async def test_imported_bundle_is_searchable_and_chunks_are_read_as_stored(
     assert releases[top.collection_id] == top.release_id
     assert [k for k in top.section_keys if k.endswith(LONG_SECTION_SUFFIX)]
 
-    document = next(d for d in bundle.documents if d.key == top.document_key)
-    sections = [s for s in bundle.sections if s.document_key == document.key]
-    drafts = chunk_document(
-        document_id_for(collection_id_for(COLLECTION_KEY), document.key),
-        document,
-        sections,
-        bundle.glossary,
-        bundle.colloquial_mappings,
-    )
-    draft = next(d for d in drafts if d.chunk_version_id == top.chunk_version_id)
+    draft = next(c for c in bundle.chunks if c.chunk_version_id == top.chunk_version_id)
     assert (top.context_header, top.embedding_text, top.chunk_text) == (
         draft.context_header,
         draft.embedding_text,
@@ -189,7 +178,7 @@ async def test_imported_bundle_is_searchable_and_chunks_are_read_as_stored(
     )
     assert top.headings == draft.headings and top.ordinal == draft.ordinal
 
-    dosage = next(s for s in bundle.sections if s.key == DOSAGE_SECTION)
+    dosage = next(s for s in small_sections() if s.key == DOSAGE_SECTION)
     dosage_hits = await search(retrieval, dosage.blocks[0].markdown[:200])
     assert DOSAGE_SECTION in {key for hit in dosage_hits for key in hit.section_keys}
 

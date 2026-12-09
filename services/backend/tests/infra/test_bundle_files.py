@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from pharma_agent.domain.corpus.authoring import chunk_sections
 from pharma_agent.domain.corpus.bundle import (
     BUNDLE_SCHEMA_VERSION,
     BlockKind,
     BlockRecord,
-    BundleChunking,
     BundleCollection,
     BundleEmbeddingFile,
     BundleFile,
@@ -27,6 +27,7 @@ from pharma_agent.domain.corpus.bundle import (
     SourceInfo,
     encode_vector,
 )
+from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
 from pharma_agent.infra.corpus.bundle_files import (
     read_bundle,
     read_bundle_embeddings,
@@ -56,6 +57,73 @@ def make_bundle() -> KnowledgeBundle:
         source=SourceInfo(title="Tờ hướng dẫn sử dụng", url=None),
         attributes={"category": "thuoc-giam-dau-ha-sot"},
     )
+    documents = [paracetamol, leaflet]
+    sections = [
+        SectionRecord(
+            key="drug:paracetamol:lieu-luong-va-cach-dung",
+            document_key=paracetamol.key,
+            heading="Liều lượng và cách dùng",
+            context_path=["Liều lượng và cách dùng"],
+            ordinal=1,
+            start_page=1203,
+            end_page=1204,
+            blocks=[
+                BlockRecord(
+                    kind=BlockKind.PROSE,
+                    markdown="Người lớn: uống 500 mg - 1 g mỗi 4 - 6 giờ khi cần.",
+                )
+            ],
+        ),
+        SectionRecord(
+            key="drug:paracetamol:tuong-tac-thuoc",
+            document_key=paracetamol.key,
+            heading="Tương tác thuốc",
+            context_path=["Tương tác thuốc"],
+            ordinal=2,
+            blocks=[
+                BlockRecord(
+                    kind=BlockKind.TABLE,
+                    markdown="| Thuốc | Hậu quả |\n| --- | --- |\n| Warfarin | Tăng INR |",
+                    start_page=1205,
+                    end_page=1205,
+                    table_key="tbl-0042",
+                )
+            ],
+        ),
+        SectionRecord(
+            key=LEAFLET_SECTION,
+            document_key=leaflet.key,
+            heading="Thông tin chi tiết",
+            context_path=["Thông tin chi tiết"],
+            ordinal=1,
+            blocks=[
+                BlockRecord(
+                    kind=BlockKind.PROSE,
+                    markdown="Panadol đỏ chứa paracetamol 500 mg và cafein 65 mg.",
+                )
+            ],
+        ),
+    ]
+    glossary = [
+        GlossaryEntry(
+            term="INR",
+            case_sensitive=True,
+            vietnamese_expansions=["tỷ số chuẩn hóa quốc tế"],
+            english_expansions=["International Normalized Ratio"],
+            category="laboratory",
+            confidence="high",
+            source="curated",
+        )
+    ]
+    mappings = [
+        ColloquialMappingRecord(
+            key="panadol-extra-gsk-150-vien-11440",
+            aliases=["Panadol đỏ", "Panadol hộp đỏ"],
+            visual_sign="Hộp màu đỏ, vỉ thuốc màu đỏ",
+            product_names=["Panadol Extra GSK"],
+            section_keys=[LEAFLET_SECTION],
+        )
+    ]
     return KnowledgeBundle(
         manifest=BundleManifest(
             schema_version=BUNDLE_SCHEMA_VERSION,
@@ -65,76 +133,14 @@ def make_bundle() -> KnowledgeBundle:
             ),
             source_digests={"source_pdf_sha256": "0" * 64},
             document_count=0,
-            section_count=0,
+            chunk_count=0,
+            chunker_version=CHUNKER_VERSION,
             files={},
         ),
-        documents=[paracetamol, leaflet],
-        sections=[
-            SectionRecord(
-                key="drug:paracetamol:lieu-luong-va-cach-dung",
-                document_key=paracetamol.key,
-                heading="Liều lượng và cách dùng",
-                context_path=["Liều lượng và cách dùng"],
-                ordinal=1,
-                start_page=1203,
-                end_page=1204,
-                blocks=[
-                    BlockRecord(
-                        kind=BlockKind.PROSE,
-                        markdown="Người lớn: uống 500 mg - 1 g mỗi 4 - 6 giờ khi cần.",
-                    )
-                ],
-            ),
-            SectionRecord(
-                key="drug:paracetamol:tuong-tac-thuoc",
-                document_key=paracetamol.key,
-                heading="Tương tác thuốc",
-                context_path=["Tương tác thuốc"],
-                ordinal=2,
-                blocks=[
-                    BlockRecord(
-                        kind=BlockKind.TABLE,
-                        markdown="| Thuốc | Hậu quả |\n| --- | --- |\n| Warfarin | Tăng INR |",
-                        start_page=1205,
-                        end_page=1205,
-                        table_key="tbl-0042",
-                    )
-                ],
-            ),
-            SectionRecord(
-                key=LEAFLET_SECTION,
-                document_key=leaflet.key,
-                heading="Thông tin chi tiết",
-                context_path=["Thông tin chi tiết"],
-                ordinal=1,
-                blocks=[
-                    BlockRecord(
-                        kind=BlockKind.PROSE,
-                        markdown="Panadol đỏ chứa paracetamol 500 mg và cafein 65 mg.",
-                    )
-                ],
-            ),
-        ],
-        glossary=[
-            GlossaryEntry(
-                term="INR",
-                case_sensitive=True,
-                vietnamese_expansions=["tỷ số chuẩn hóa quốc tế"],
-                english_expansions=["International Normalized Ratio"],
-                category="laboratory",
-                confidence="high",
-                source="curated",
-            )
-        ],
-        colloquial_mappings=[
-            ColloquialMappingRecord(
-                key="panadol-extra-gsk-150-vien-11440",
-                aliases=["Panadol đỏ", "Panadol hộp đỏ"],
-                visual_sign="Hộp màu đỏ, vỉ thuốc màu đỏ",
-                product_names=["Panadol Extra GSK"],
-                section_keys=[LEAFLET_SECTION],
-            )
-        ],
+        documents=documents,
+        chunks=chunk_sections("formulary", documents, sections, glossary, mappings),
+        glossary=glossary,
+        colloquial_mappings=mappings,
     )
 
 
@@ -184,20 +190,22 @@ def test_write_then_read_round_trips_with_computed_manifest(tmp_path: Path) -> N
     manifest = write_full_bundle(tmp_path)
 
     assert manifest.document_count == 2
-    assert manifest.section_count == 3
+    assert manifest.chunk_count == 2
+    assert manifest.chunker_version == CHUNKER_VERSION
     assert sorted(manifest.files) == [
+        "chunks.jsonl",
         "colloquial_mappings.json",
         "documents.jsonl",
         EMBEDDINGS_FILE,
         "glossary.json",
-        "sections.jsonl",
     ]
     assert manifest.embeddings == [
         BundleEmbeddingFile(model=MODEL, dims=4, file=EMBEDDINGS_FILE)
     ]
-    sections_text = (tmp_path / "sections.jsonl").read_text(encoding="utf-8")
-    assert len(sections_text.splitlines()) == 3
-    assert "Liều lượng và cách dùng" in sections_text
+    chunks_text = (tmp_path / "chunks.jsonl").read_text(encoding="utf-8")
+    assert len(chunks_text.splitlines()) == 2
+    assert "Liều lượng và cách dùng" in chunks_text
+    assert not (tmp_path / "sections.jsonl").exists()
     assert read_bundle(tmp_path) == bundle.model_copy(update={"manifest": manifest})
     assert read_bundle_embeddings(tmp_path, manifest, MODEL, 4) == VECTORS
 
@@ -209,7 +217,7 @@ def test_write_bundle_writes_content_and_replaces_placeholder_manifest_fields(
     placeholder = bundle.manifest.model_copy(
         update={
             "document_count": 99,
-            "section_count": 99,
+            "chunk_count": 99,
             "files": {"documents.jsonl": BundleFile(sha256="0" * 64, bytes=0)},
             "embeddings": [
                 BundleEmbeddingFile(
@@ -225,15 +233,15 @@ def test_write_bundle_writes_content_and_replaces_placeholder_manifest_fields(
 
     documents = (tmp_path / "documents.jsonl").read_bytes()
     assert manifest.document_count == 2
-    assert manifest.section_count == 3
+    assert manifest.chunk_count == 2
     assert manifest.files["documents.jsonl"] == BundleFile(
         sha256=hashlib.sha256(documents).hexdigest(), bytes=len(documents)
     )
     assert sorted(manifest.files) == [
+        "chunks.jsonl",
         "colloquial_mappings.json",
         "documents.jsonl",
         "glossary.json",
-        "sections.jsonl",
     ]
     assert manifest.embeddings == []
     assert not (tmp_path / "embeddings").exists()
@@ -266,7 +274,7 @@ def test_bundle_files_do_not_depend_on_the_order_models_are_embedded(
     assert first == second
     assert list(first.files) == [
         "documents.jsonl",
-        "sections.jsonl",
+        "chunks.jsonl",
         "glossary.json",
         "colloquial_mappings.json",
         EMBEDDINGS_FILE,
@@ -382,10 +390,10 @@ def test_missing_manifest(tmp_path: Path) -> None:
 
 def test_schema_version_must_match(tmp_path: Path) -> None:
     write_bundle(make_bundle(), tmp_path)
-    edit_manifest(tmp_path, schema_version="knowledge-bundle/v2")
+    edit_manifest(tmp_path, schema_version="knowledge-bundle/v3")
 
     assert problems_of(tmp_path) == [
-        "manifest.json: schema_version: Input should be 'knowledge-bundle/v1'"
+        "manifest.json: schema_version: Input should be 'knowledge-bundle/v2'"
     ]
 
 
@@ -412,7 +420,7 @@ def test_file_digests_sizes_and_listing_must_match(tmp_path: Path) -> None:
         f"{EMBEDDINGS_FILE}: size {embedding_bytes + 1} bytes does not match manifest "
         f"({embedding_bytes})",
         f"{EMBEDDINGS_FILE}: sha256 does not match manifest",
-        "manifest.json: files.notes.txt: not part of knowledge-bundle/v1",
+        "manifest.json: files.notes.txt: not part of knowledge-bundle/v2",
         "manifest.json: document_count: 5 does not match documents.jsonl (2 records)",
     ]
 
@@ -437,40 +445,51 @@ def test_record_fields_are_reported_with_line_and_path(tmp_path: Path) -> None:
     assert problems_of(tmp_path) == [
         "documents.jsonl:2: kind: Input should be 'drug_monograph', "
         "'general_monograph' or 'leaflet'",
-        "sections.jsonl:3: document_key: unknown document "
+        "chunks.jsonl:2: document_key: unknown document "
         "'leaflet:thuoc-giam-dau-ha-sot:panadol-extra-gsk-150-vien-11440'",
     ]
 
 
-def test_section_keys_ordinals_blocks_and_pages_are_validated(tmp_path: Path) -> None:
+def test_chunk_ids_ordinals_sections_and_pages_are_validated(tmp_path: Path) -> None:
     bundle = make_bundle()
     write_bundle(bundle, tmp_path)
-    first = bundle.sections[0].model_dump(mode="json")
-    duplicate = {
-        **first,
-        "start_page": 1206,
-        "end_page": 1205,
-        "blocks": [{"kind": "prose", "markdown": "   ", "start_page": 0}],
-    }
+    first = bundle.chunks[0].model_dump(mode="json")
+    duplicate = {**first, "start_page": 1206, "end_page": 1205}
     orphan: dict[str, object] = {
         **first,
-        "key": "drug:ibuprofen:chi-dinh",
+        "chunk_version_id": "00000000-0000-0000-0000-000000000001",
         "document_key": "drug:ibuprofen",
-        "blocks": [],
+        "section_keys": [],
+        "start_page": 0,
     }
-    rewrite(tmp_path, "sections.jsonl", jsonl(first, duplicate, orphan))
+    rewrite(tmp_path, "chunks.jsonl", jsonl(first, duplicate, orphan))
+    edit_manifest(tmp_path, chunk_count=3)
 
     assert problems_of(tmp_path) == [
-        "sections.jsonl:2: key: duplicate section key "
-        "'drug:paracetamol:lieu-luong-va-cach-dung' (first on line 1)",
-        "sections.jsonl:2: ordinal: duplicate ordinal 1 in document "
+        "chunks.jsonl:2: chunk_version_id: duplicate of line 1",
+        "chunks.jsonl:2: ordinal: duplicate ordinal 1 in document "
         "'drug:paracetamol' (first on line 1)",
-        "sections.jsonl:2: start_page: 1206 is after end_page 1205",
-        "sections.jsonl:2: blocks[0].markdown: must not be empty",
-        "sections.jsonl:2: blocks[0].start_page: must be >= 1, got 0",
-        "sections.jsonl:3: document_key: unknown document 'drug:ibuprofen'",
-        "sections.jsonl:3: blocks: must contain at least one block",
+        "chunks.jsonl:2: start_page: 1206 is after end_page 1205",
+        "chunks.jsonl:3: document_key: unknown document 'drug:ibuprofen'",
+        "chunks.jsonl:3: section_keys: must name at least one section",
+        "chunks.jsonl:3: start_page: must be >= 1, got 0",
         f"colloquial_mappings.json: [0].section_keys[0]: unknown section "
+        f"'{LEAFLET_SECTION}'",
+    ]
+
+
+def test_chunk_lines_reject_unknown_and_missing_fields(tmp_path: Path) -> None:
+    bundle = make_bundle()
+    write_bundle(bundle, tmp_path)
+    first = bundle.chunks[0].model_dump(mode="json")
+    extra = {**bundle.chunks[1].model_dump(mode="json"), "blocks": "x"}
+    missing = {key: value for key, value in first.items() if key != "embedding_text"}
+    rewrite(tmp_path, "chunks.jsonl", jsonl(extra, missing))
+
+    assert problems_of(tmp_path) == [
+        "chunks.jsonl:1: blocks: Extra inputs are not permitted",
+        "chunks.jsonl:2: embedding_text: Field required",
+        "colloquial_mappings.json: [0].section_keys[0]: unknown section "
         f"'{LEAFLET_SECTION}'",
     ]
 
@@ -625,15 +644,31 @@ def test_manifest_embedding_entries_must_name_their_file(tmp_path: Path) -> None
     ]
 
 
-def test_write_bundle_keeps_the_manifest_chunking(tmp_path: Path) -> None:
+def test_write_bundle_keeps_the_chunker_and_its_settings(tmp_path: Path) -> None:
     bundle = make_bundle()
-    chunking = BundleChunking(target_chars=1)
-    rechunked = bundle.model_copy(
-        update={"manifest": bundle.manifest.model_copy(update={"chunking": chunking})}
+    manifest = bundle.manifest.model_copy(
+        update={
+            "chunker_version": f"{CHUNKER_VERSION}+t1",
+            "chunking": {"target_chars": 1, "max_chars": 5600},
+        }
     )
 
-    assert write_bundle(rechunked, tmp_path).chunking == chunking
-    assert read_bundle(tmp_path).manifest.chunking == chunking
+    written = write_bundle(bundle.model_copy(update={"manifest": manifest}), tmp_path)
+
+    assert (written.chunker_version, written.chunking) == (
+        f"{CHUNKER_VERSION}+t1",
+        {"target_chars": 1, "max_chars": 5600},
+    )
+    assert read_bundle(tmp_path).manifest == written
+
+
+def test_manifest_needs_a_chunker_version(tmp_path: Path) -> None:
+    write_bundle(make_bundle(), tmp_path)
+    edit_manifest(tmp_path, chunker_version="")
+
+    assert problems_of(tmp_path) == [
+        "manifest.json: chunker_version: String should have at least 1 character"
+    ]
 
 
 def test_concurrent_embedding_writes_keep_every_model(tmp_path: Path) -> None:
@@ -663,3 +698,13 @@ def test_concurrent_embedding_writes_keep_every_model(tmp_path: Path) -> None:
         MODEL,
         "other-2d",
     ]
+
+
+def test_reader_rejects_v1_bundle_with_upgrade_hint(tmp_path: Path) -> None:
+    write_bundle(make_bundle(), tmp_path)
+    edit_manifest(tmp_path, schema_version="knowledge-bundle/v1", section_count=3)
+
+    (problem,) = problems_of(tmp_path)
+
+    assert problem.startswith("manifest.json: schema_version: knowledge-bundle/v1")
+    assert "pharma-lab bundle export" in problem

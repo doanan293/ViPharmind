@@ -5,6 +5,7 @@ import pytest
 
 from pharma_agent.domain.corpus.bundle import BlockKind, DocumentKind
 from pharma_agent.domain.corpus.chunking import MAX_CHUNK_CHARS, section_text
+from pharma_agent.domain.corpus.models import build_snapshot
 from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.infra.corpus.bundle_files import read_bundle
 from tests.corpus_fixtures import (
@@ -17,6 +18,8 @@ from tests.corpus_fixtures import (
     PHARMACOLOGY_SECTION,
     small_bundle,
     small_bundle_embeddings,
+    small_sections,
+    with_renamed_documents,
     with_section_text,
     write_small_bundle,
 )
@@ -48,7 +51,13 @@ def test_committed_fixture_matches_the_generator(tmp_path: Path) -> None:
 
 def test_fixture_covers_every_case_the_corpus_tests_need() -> None:
     bundle = small_bundle()
-    sections = {section.key: section for section in bundle.sections}
+    sections = {section.key: section for section in small_sections()}
+    assert bundle.manifest.schema_version == "knowledge-bundle/v2"
+    assert bundle.manifest.chunk_count == len(bundle.chunks)
+    assert {key for chunk in bundle.chunks for key in chunk.section_keys} == set(
+        sections
+    )
+    assert sum(PHARMACOLOGY_SECTION in c.section_keys for c in bundle.chunks) > 1
     assert bundle.manifest.collection.key == COLLECTION_KEY
     assert [document.kind for document in bundle.documents] == [
         DocumentKind.DRUG_MONOGRAPH,
@@ -71,18 +80,36 @@ def test_fixture_covers_every_case_the_corpus_tests_need() -> None:
     )
     assert embedding_file.file == "embeddings/fake_embedding_4d.jsonl"
     vectors = small_bundle_embeddings(FAKE_EMBEDDING_MODEL, FAKE_EMBEDDING_DIMENSION)
-    assert len(vectors) >= len(bundle.sections)
+    assert set(vectors) == {chunk.embedding_text_sha256 for chunk in bundle.chunks}
 
 
-def test_with_section_text_changes_only_that_section() -> None:
+def test_with_section_text_changes_only_that_chunk() -> None:
     bundle = small_bundle()
     edited = with_section_text(bundle, DOSAGE_SECTION, "Ghi chú mới.")
-    before = {section.key: section for section in bundle.sections}
-    after = {section.key: section for section in edited.sections}
-    assert after[DOSAGE_SECTION].blocks[0].markdown.endswith("\n\nGhi chú mới.")
-    assert all(after[key] == before[key] for key in before if key != DOSAGE_SECTION)
+    changed = [
+        (before, after)
+        for before, after in zip(bundle.chunks, edited.chunks, strict=True)
+        if before != after
+    ]
+    ((before, after),) = changed
+    assert DOSAGE_SECTION in before.section_keys
+    assert after.chunk_text.endswith("\n\nGhi chú mới.")
+    assert after.chunk_version_id != before.chunk_version_id
+    assert build_snapshot(edited).chunks
     with pytest.raises(KeyError):
         with_section_text(bundle, "drug:missing:section", "x")
+
+
+def test_with_renamed_documents_keeps_the_chunks_valid() -> None:
+    bundle = small_bundle()
+    renamed = with_renamed_documents(bundle, "-v2")
+    assert {chunk.document_key for chunk in renamed.chunks} == {
+        f"{document.key}-v2" for document in bundle.documents
+    }
+    snapshot = build_snapshot(renamed)
+    assert not {c.id for c in snapshot.chunks} & {
+        c.id for c in build_snapshot(bundle).chunks
+    }
 
 
 async def test_fake_embedder_is_deterministic_and_float32_exact() -> None:

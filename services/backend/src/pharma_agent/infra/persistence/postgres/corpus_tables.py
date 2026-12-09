@@ -149,7 +149,7 @@ class ChunkVersionTable(Base):
     section_keys: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     headings: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     chunk_text: Mapped[str] = mapped_column(Text, nullable=False)
-    # From ChunkDraft.context_header, so readers (P3) never rebuild it.
+    # From ChunkRecord.context_header, so readers (P3) never rebuild it.
     context_header: Mapped[str] = mapped_column(Text, nullable=False)
     embedding_text_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     start_page: Mapped[int | None] = mapped_column(Integer, nullable=True)

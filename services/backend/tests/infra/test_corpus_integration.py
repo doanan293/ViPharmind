@@ -266,7 +266,7 @@ async def test_reindex_rebuilds_a_deleted_qdrant_collection(stack: Stack) -> Non
     assert info.config.metadata == {"embedding_model": "fake-embedding-4d", "dims": 4}
 
 
-async def test_gc_deletes_documents_and_sections_of_retired_keys(stack: Stack) -> None:
+async def test_gc_deletes_documents_of_retired_keys(stack: Stack) -> None:
     await stack.importer(
         small_bundle(), embeddings=small_bundle_embeddings, publish=True
     )
@@ -281,6 +281,7 @@ async def test_gc_deletes_documents_and_sections_of_retired_keys(stack: Stack) -
         sections = await connection.execute(text("SELECT key FROM corpus.sections"))
         section_keys = set(sections.scalars())
     assert document_keys == {document.key for document in renamed.documents}
-    assert section_keys == {section.key for section in renamed.sections}
+    # A v2 import writes no section rows; the table goes in a later migration.
+    assert section_keys == set()
     assert report.purge.documents_deleted == len(small_bundle().documents)
-    assert report.purge.sections_deleted == len(small_bundle().sections)
+    assert report.purge.sections_deleted == 0

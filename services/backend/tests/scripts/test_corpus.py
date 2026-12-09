@@ -1,4 +1,5 @@
 import asyncio
+import json
 import shutil
 import uuid
 from collections.abc import AsyncGenerator, Callable
@@ -107,6 +108,24 @@ def test_import_rejects_wrong_collection_and_invalid_bundle(
     invalid = invoke("import", str(broken), "--collection", "formulary")
     assert invalid.exit_code == 2
     assert "BUNDLE_INVALID" in invalid.output
+    assert corpus.opened == []
+
+
+def test_import_refuses_a_v1_bundle_with_the_upgrade_hint(
+    corpus: FakeCorpus, invoke: Callable[..., Result], tmp_path: Path
+) -> None:
+    legacy = tmp_path / "bundle"
+    shutil.copytree(FIXTURE_DIR, legacy)
+    manifest = json.loads((legacy / "manifest.json").read_text(encoding="utf-8"))
+    manifest["schema_version"] = "knowledge-bundle/v1"
+    (legacy / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = invoke("import", str(legacy), "--collection", "formulary")
+
+    assert result.exit_code == 2
+    assert "BUNDLE_INVALID" in result.output
+    assert "knowledge-bundle/v1" in result.output
+    assert "pharma-lab bundle export" in result.output
     assert corpus.opened == []
 
 

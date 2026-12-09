@@ -1,13 +1,19 @@
-"""Knowledge bundle ``knowledge-bundle/v1`` (spec C §5): models, encoding and validation.
+"""Knowledge bundle ``knowledge-bundle/v2``: models, encoding and validation.
+
+A v2 bundle carries its chunks (``chunks.jsonl``), so the backend imports them as they
+are and never chunks a bundle; pharma-lab writes the format with its own copy of this
+contract. A ``knowledge-bundle/v1`` bundle (``sections.jsonl``) is refused with a hint to
+export it again.
 
 Public API: the models, ``BUNDLE_SCHEMA_VERSION``, ``model_slug``, ``encode_vector`` and
 ``decode_vector``, and the checks that work on content already read. The bundle files are
-read and written by ``pharma_agent.infra.corpus.bundle_files``: pharma-lab builds a
-``KnowledgeBundle``, calls ``write_bundle`` and then adds each model's vectors with
-``write_bundle_embeddings``; the backend import calls ``read_bundle`` and loads the vectors
-of its model with ``read_bundle_embeddings``. Both sides run the same checks, defined here.
+read and written by ``pharma_agent.infra.corpus.bundle_files``: the backend import calls
+``read_bundle`` and loads the vectors of its model with ``read_bundle_embeddings``.
 Embedding files are checked line by line (``EmbeddingFileCheck``), so memory holds at most
 one model's vectors however many models a bundle ships.
+
+``SectionRecord`` and ``BlockRecord`` are no bundle file: they are the input of the
+backend chunker, which chunks the documents authored in the app.
 """
 
 import base64
@@ -16,7 +22,8 @@ import hashlib
 import json
 import re
 import struct
-from collections.abc import Callable, Mapping, Sequence
+import uuid
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, Literal
@@ -27,23 +34,29 @@ from pydantic import (
     Field,
     TypeAdapter,
     ValidationError,
-    model_validator,
 )
 
+from pharma_agent.domain.retrieval.models import ColloquialMapping, TermAnnotation
 from pharma_agent.domain.shared.errors import DomainError
 
-BUNDLE_SCHEMA_VERSION: Final = "knowledge-bundle/v1"
+BUNDLE_SCHEMA_VERSION: Final = "knowledge-bundle/v2"
+LEGACY_SCHEMA_VERSION: Final = "knowledge-bundle/v1"
 MANIFEST_FILE: Final = "manifest.json"
 DOCUMENTS_FILE: Final = "documents.jsonl"
-SECTIONS_FILE: Final = "sections.jsonl"
+CHUNKS_FILE: Final = "chunks.jsonl"
 GLOSSARY_FILE: Final = "glossary.json"
 COLLOQUIAL_MAPPINGS_FILE: Final = "colloquial_mappings.json"
 EMBEDDINGS_DIR: Final = "embeddings"
 REQUIRED_FILES: Final = (
     DOCUMENTS_FILE,
-    SECTIONS_FILE,
+    CHUNKS_FILE,
     GLOSSARY_FILE,
     COLLOQUIAL_MAPPINGS_FILE,
+)
+LEGACY_SCHEMA_PROBLEM: Final = (
+    f"{MANIFEST_FILE}: schema_version: {LEGACY_SCHEMA_VERSION} is no longer read; "
+    f"export the bundle again as {BUNDLE_SCHEMA_VERSION} with "
+    "`pharma-lab bundle export`"
 )
 
 _STRICT = ConfigDict(extra="forbid", strict=True)
@@ -102,9 +115,9 @@ class BlockRecord(BaseModel):
 
 
 class SectionRecord(BaseModel):
-    """One line of ``sections.jsonl``.
+    """A section the backend chunker packs into chunks.
 
-    `key` is unique within the bundle, `document_key` names a document and `ordinal`
+    `key` is unique within a collection, `document_key` names a document and `ordinal`
     is unique within that document; `blocks` must not be empty.
     """
 
@@ -136,7 +149,7 @@ class GlossaryEntry(BaseModel):
 
 
 class ColloquialMappingRecord(BaseModel):
-    """Colloquial names attached to sections.
+    """Colloquial names attached to the sections the chunks hold.
 
     ``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``
     or, for a leaflet that only has title-derived product names, the leaflet slug; it
@@ -200,43 +213,51 @@ TARGET_CHUNK_CHARS = 4200
 MAX_CHUNK_CHARS = 5600
 
 
-class BundleChunking(BaseModel):
-    """How the chunker packs this bundle's sections.
+class ChunkRecord(BaseModel):
+    """One line of ``chunks.jsonl``: a chunk as the backend stores it.
 
-    The default is the packed reading unit; target_chars=1 gives every section its own
-    chunk (spec v2 §4.D, D7), and enrichment=False indexes the chunk text without
-    header, colloquial names or term expansions (D2).
+    `chunk_version_id` is the uuid5 of the chunk's content (``identity.chunk_version_id``),
+    `embedding_text_sha256` the sha256 of `embedding_text`, and `ordinal` is unique within
+    the document. The backend chunker produces the same records for authored documents.
     """
 
-    model_config = _STRICT
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-    target_chars: int = Field(default=TARGET_CHUNK_CHARS, gt=0)
-    max_chars: int = Field(default=MAX_CHUNK_CHARS, gt=0)
-    # Left out of the manifest and the content digest while on, so bundles written
-    # before the switch existed keep their files and their release identity.
-    enrichment: bool = Field(default=True, exclude_if=lambda enabled: enabled)
-
-    @model_validator(mode="after")
-    def _target_within_max(self) -> "BundleChunking":
-        if self.target_chars > self.max_chars:
-            raise ValueError("target_chars must not exceed max_chars")
-        return self
+    chunk_version_id: uuid.UUID
+    document_key: str
+    ordinal: int
+    section_keys: list[str]
+    headings: list[str]
+    chunk_text: str
+    context_header: str
+    embedding_text: str
+    embedding_text_sha256: str
+    start_page: int | None
+    end_page: int | None
+    term_annotations: list[TermAnnotation]
+    colloquial: ColloquialMapping | None
 
 
 class BundleManifest(BaseModel):
-    """Contents of ``manifest.json``: identity, counts, file digests and chunking."""
+    """Contents of ``manifest.json``: identity, counts, file digests and chunker."""
 
     model_config = _STRICT
 
-    schema_version: Literal["knowledge-bundle/v1"]
+    schema_version: Literal["knowledge-bundle/v2"]
     collection: BundleCollection
     generator: BundleGenerator
     source_digests: dict[str, str]
     document_count: int
-    section_count: int
+    chunk_count: int
+    # The chunker and its switches, for example "chunker-v2" or "chunker-v2+t1+plain".
+    chunker_version: str = Field(min_length=1)
     files: dict[str, BundleFile]
     embeddings: list[BundleEmbeddingFile] = Field(default_factory=list)
-    chunking: BundleChunking = Field(default_factory=BundleChunking)
+    # The settings the chunker ran with, as pharma-lab records them; informative only,
+    # since chunker_version names them and the backend never chunks a bundle.
+    chunking: dict[str, int | bool] = Field(
+        default_factory=dict, exclude_if=lambda chunking: not chunking
+    )
 
 
 class KnowledgeBundle(BaseModel):
@@ -246,7 +267,7 @@ class KnowledgeBundle(BaseModel):
 
     manifest: BundleManifest
     documents: list[DocumentRecord]
-    sections: list[SectionRecord]
+    chunks: list[ChunkRecord]
     glossary: list[GlossaryEntry]
     colloquial_mappings: list[ColloquialMappingRecord]
 
@@ -308,14 +329,26 @@ def parse_manifest(data: bytes) -> BundleManifest:
     """Validate the content of ``manifest.json``.
 
     Raises:
-        BundleValidationError: `data` is not a valid manifest.
+        BundleValidationError: `data` is not a valid manifest, or is the manifest of a
+            ``knowledge-bundle/v1`` bundle, which must be exported again.
     """
+    if _schema_version(data) == LEGACY_SCHEMA_VERSION:
+        raise BundleValidationError([LEGACY_SCHEMA_PROBLEM])
     try:
         return BundleManifest.model_validate_json(data)
     except ValidationError as error:
         raise BundleValidationError(
             _validation_problems(MANIFEST_FILE, error)
         ) from error
+
+
+def _schema_version(data: bytes) -> object:
+    """The manifest's ``schema_version``, or None when `data` is no JSON object."""
+    try:
+        value = json.loads(data)
+    except ValueError:
+        return None
+    return value.get("schema_version") if isinstance(value, dict) else None
 
 
 def manifest_json(manifest: BundleManifest) -> str:
@@ -398,8 +431,8 @@ def assemble_bundle(
     documents = _parse_jsonl(
         DOCUMENTS_FILE, texts.get(DOCUMENTS_FILE, ""), DocumentRecord, problems
     )
-    sections = _parse_jsonl(
-        SECTIONS_FILE, texts.get(SECTIONS_FILE, ""), SectionRecord, problems
+    chunks = _parse_jsonl(
+        CHUNKS_FILE, texts.get(CHUNKS_FILE, ""), ChunkRecord, problems
     )
     glossary = _parse_json_list(
         GLOSSARY_FILE, texts.get(GLOSSARY_FILE), _GLOSSARY_ADAPTER, problems
@@ -412,14 +445,14 @@ def assemble_bundle(
     )
     for name, field, expected in (
         (DOCUMENTS_FILE, "document_count", manifest.document_count),
-        (SECTIONS_FILE, "section_count", manifest.section_count),
+        (CHUNKS_FILE, "chunk_count", manifest.chunk_count),
     ):
         if name in texts and expected != _record_count(texts[name]):
             problems.append(
                 f"{MANIFEST_FILE}: {field}: {expected} does not match "
                 f"{name} ({_record_count(texts[name])} records)"
             )
-    problems.extend(_content_problems(documents, sections, glossary, mappings))
+    problems.extend(_content_problems(documents, chunks, glossary, mappings))
     problems.extend(line_problems)
 
     if problems:
@@ -427,7 +460,7 @@ def assemble_bundle(
     return KnowledgeBundle(
         manifest=manifest,
         documents=[record for _, record in documents],
-        sections=[record for _, record in sections],
+        chunks=[record for _, record in chunks],
         glossary=glossary,
         colloquial_mappings=mappings,
     )
@@ -538,7 +571,7 @@ def encode_bundle(bundle: KnowledgeBundle) -> tuple[BundleManifest, dict[str, by
     """
     problems = _content_problems(
         list(enumerate(bundle.documents, start=1)),
-        list(enumerate(bundle.sections, start=1)),
+        list(enumerate(bundle.chunks, start=1)),
         bundle.glossary,
         bundle.colloquial_mappings,
     )
@@ -546,7 +579,7 @@ def encode_bundle(bundle: KnowledgeBundle) -> tuple[BundleManifest, dict[str, by
         raise BundleValidationError(problems)
     payloads: dict[str, bytes] = {
         DOCUMENTS_FILE: _jsonl_bytes(bundle.documents),
-        SECTIONS_FILE: _jsonl_bytes(bundle.sections),
+        CHUNKS_FILE: _jsonl_bytes(bundle.chunks),
         GLOSSARY_FILE: _json_list_bytes(bundle.glossary),
         COLLOQUIAL_MAPPINGS_FILE: _json_list_bytes(bundle.colloquial_mappings),
     }
@@ -556,12 +589,13 @@ def encode_bundle(bundle: KnowledgeBundle) -> tuple[BundleManifest, dict[str, by
         generator=bundle.manifest.generator,
         source_digests=dict(bundle.manifest.source_digests),
         document_count=len(bundle.documents),
-        section_count=len(bundle.sections),
+        chunk_count=len(bundle.chunks),
+        chunker_version=bundle.manifest.chunker_version,
         files={
             name: BundleFile(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
             for name, data in payloads.items()
         },
-        chunking=bundle.manifest.chunking,
+        chunking=dict(bundle.manifest.chunking),
     )
     return manifest, payloads
 
@@ -794,19 +828,22 @@ def _page_problems(
 
 def _content_problems(
     documents: Sequence[tuple[int, DocumentRecord]],
-    sections: Sequence[tuple[int, SectionRecord]],
+    chunks: Sequence[tuple[int, ChunkRecord]],
     glossary: Sequence[GlossaryEntry],
     mappings: Sequence[ColloquialMappingRecord],
 ) -> list[str]:
     """Cross-record problems: duplicate or empty keys, unknown references, bad pages.
 
     Records are paired with their line number (or 1-based position) for messages.
+    Whether a chunk's hash and id match its content is checked by the import
+    (``build_snapshot``), which names the offending chunks.
     """
     problems: list[str] = []
     document_lines = _document_lines(documents, problems)
-    section_lines = _section_lines(sections, document_lines, problems)
+    _chunk_problems(chunks, document_lines, problems)
+    known_sections = {key for _, chunk in chunks for key in chunk.section_keys}
     _glossary_problems(glossary, problems)
-    _mapping_problems(mappings, section_lines, problems)
+    _mapping_problems(mappings, known_sections, problems)
     return problems
 
 
@@ -829,53 +866,38 @@ def _document_lines(
     return document_lines
 
 
-def _section_lines(
-    sections: Sequence[tuple[int, SectionRecord]],
+def _chunk_problems(
+    chunks: Sequence[tuple[int, ChunkRecord]],
     document_lines: dict[str, int],
     problems: list[str],
-) -> dict[str, int]:
-    """Check sections and return the first line of each valid section key."""
-    section_lines: dict[str, int] = {}
+) -> None:
+    """Report unknown documents, duplicate ids or ordinals, missing sections, bad pages."""
+    id_lines: dict[uuid.UUID, int] = {}
     ordinal_lines: dict[tuple[str, int], int] = {}
-    for line, section in sections:
-        where = f"{SECTIONS_FILE}:{line}"
-        if not section.key.strip():
-            problems.append(f"{where}: key: must not be empty")
-        elif section.key in section_lines:
+    for line, chunk in chunks:
+        where = f"{CHUNKS_FILE}:{line}"
+        if chunk.document_key not in document_lines:
             problems.append(
-                f"{where}: key: duplicate section key {section.key!r} "
-                f"(first on line {section_lines[section.key]})"
+                f"{where}: document_key: unknown document {chunk.document_key!r}"
+            )
+        if chunk.chunk_version_id in id_lines:
+            problems.append(
+                f"{where}: chunk_version_id: duplicate of line "
+                f"{id_lines[chunk.chunk_version_id]}"
             )
         else:
-            section_lines[section.key] = line
-        if section.document_key not in document_lines:
-            problems.append(
-                f"{where}: document_key: unknown document {section.document_key!r}"
-            )
-        ordinal_key = (section.document_key, section.ordinal)
+            id_lines[chunk.chunk_version_id] = line
+        ordinal_key = (chunk.document_key, chunk.ordinal)
         if ordinal_key in ordinal_lines:
             problems.append(
-                f"{where}: ordinal: duplicate ordinal {section.ordinal} in document "
-                f"{section.document_key!r} (first on line {ordinal_lines[ordinal_key]})"
+                f"{where}: ordinal: duplicate ordinal {chunk.ordinal} in document "
+                f"{chunk.document_key!r} (first on line {ordinal_lines[ordinal_key]})"
             )
         else:
             ordinal_lines[ordinal_key] = line
-        problems.extend(_page_problems(where, "", section.start_page, section.end_page))
-        problems.extend(_block_problems(where, section.blocks))
-    return section_lines
-
-
-def _block_problems(where: str, blocks: Sequence[BlockRecord]) -> list[str]:
-    """Problems of one section's blocks: none at all, empty markdown, bad pages."""
-    problems: list[str] = []
-    if not blocks:
-        problems.append(f"{where}: blocks: must contain at least one block")
-    for index, block in enumerate(blocks):
-        prefix = f"blocks[{index}]."
-        if not block.markdown.strip():
-            problems.append(f"{where}: {prefix}markdown: must not be empty")
-        problems.extend(_page_problems(where, prefix, block.start_page, block.end_page))
-    return problems
+        if not chunk.section_keys:
+            problems.append(f"{where}: section_keys: must name at least one section")
+        problems.extend(_page_problems(where, "", chunk.start_page, chunk.end_page))
 
 
 def _glossary_problems(glossary: Sequence[GlossaryEntry], problems: list[str]) -> None:
@@ -897,7 +919,7 @@ def _glossary_problems(glossary: Sequence[GlossaryEntry], problems: list[str]) -
 
 def _mapping_problems(
     mappings: Sequence[ColloquialMappingRecord],
-    section_lines: dict[str, int],
+    known_sections: Collection[str],
     problems: list[str],
 ) -> None:
     """Report mapped sections that are unknown or already mapped by another record."""
@@ -905,7 +927,7 @@ def _mapping_problems(
     for index, record in enumerate(mappings):
         for key_index, section_key in enumerate(record.section_keys):
             where = f"{COLLOQUIAL_MAPPINGS_FILE}: [{index}].section_keys[{key_index}]"
-            if section_key not in section_lines:
+            if section_key not in known_sections:
                 problems.append(f"{where}: unknown section {section_key!r}")
             elif section_key in mapped_by:
                 problems.append(

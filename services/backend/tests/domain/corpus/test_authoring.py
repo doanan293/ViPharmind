@@ -14,6 +14,7 @@ from pharma_agent.domain.corpus.bundle import (
     DocumentKind,
     GlossaryEntry,
 )
+from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
 from pharma_agent.domain.corpus.models import (
     Collection,
     Visibility,
@@ -106,7 +107,10 @@ def test_build_bundle_is_stable_and_imports() -> None:
     assert bundle_digest(bundle) == bundle_digest(again)
     assert bundle.manifest.collection.key == COLLECTION.key
     assert bundle.manifest.document_count == 1
-    assert bundle.manifest.section_count == len(bundle.sections) == 3
+    assert bundle.manifest.schema_version == "knowledge-bundle/v2"
+    assert bundle.manifest.chunker_version == CHUNKER_VERSION
+    assert bundle.manifest.chunk_count == len(bundle.chunks) >= 1
+    assert {key for chunk in bundle.chunks for key in chunk.section_keys} == set(keys)
     assert [d.key for d in bundle.documents] == ["u-1a2b3c4d:paracetamol"]
     assert bundle.colloquial_mappings[0].section_keys == [keys[1]]
     snapshot = build_snapshot(bundle)

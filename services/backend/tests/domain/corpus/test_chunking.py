@@ -39,6 +39,7 @@ PUBLIC_API: dict[ModuleType, list[str]] = {
     bundle: [
         "BUNDLE_SCHEMA_VERSION",
         "KnowledgeBundle",
+        "ChunkRecord",
         "BundleValidationError",
         "model_slug",
         "encode_vector",
@@ -55,7 +56,6 @@ PUBLIC_API: dict[ModuleType, list[str]] = {
         "CHUNKER_VERSION",
         "TARGET_CHUNK_CHARS",
         "MAX_CHUNK_CHARS",
-        "ChunkDraft",
         "chunk_document",
         "section_text",
     ],

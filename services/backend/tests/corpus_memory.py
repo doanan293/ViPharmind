@@ -25,7 +25,6 @@ from pharma_agent.domain.corpus.models import (
     ReleaseStats,
     ReleaseStatus,
     ReleaseSummary,
-    Section,
 )
 from pharma_agent.domain.corpus.ports import Embedder
 from pharma_agent.domain.shared.clock import Clock, FixedClock
@@ -36,7 +35,6 @@ class InMemoryCorpusRepository:
     def __init__(self) -> None:
         self.collections: dict[str, Collection] = {}
         self.documents: dict[uuid.UUID, Document] = {}
-        self.sections: dict[uuid.UUID, Section] = {}
         self.chunks: dict[uuid.UUID, ChunkVersion] = {}
         self.releases: dict[uuid.UUID, Release] = {}
         self.placements: dict[uuid.UUID, list[ReleaseChunk]] = {}
@@ -112,7 +110,6 @@ class InMemoryCorpusRepository:
         self.documents.update(
             {document.id: document for document in snapshot.documents}
         )
-        self.sections.update({section.id: section for section in snapshot.sections})
         for chunk in snapshot.chunks:
             self.chunks.setdefault(chunk.id, chunk)
         if release_id not in self.releases:
@@ -211,14 +208,6 @@ class InMemoryCorpusRepository:
             for placements in self.placements.values()
             for placement in placements
         }
-        orphan_sections = [
-            section_id
-            for section_id, section in self.sections.items()
-            if self.documents[section.document_id].collection_id == collection_id
-            and section.document_id not in live_documents
-        ]
-        for section_id in orphan_sections:
-            del self.sections[section_id]
         orphan_documents = [
             document_id
             for document_id, document in self.documents.items()
@@ -231,7 +220,6 @@ class InMemoryCorpusRepository:
             release_chunks_deleted=placements_deleted,
             chunk_versions_deleted=len(orphans) - len(kept),
             chunk_versions_kept=len(kept),
-            sections_deleted=len(orphan_sections),
             documents_deleted=len(orphan_documents),
         )
 

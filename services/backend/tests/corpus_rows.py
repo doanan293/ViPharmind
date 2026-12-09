@@ -14,6 +14,7 @@ from pharma_agent.domain.conversation.models import Citation
 from pharma_agent.domain.corpus.bundle import (
     BlockKind,
     BlockRecord,
+    ChunkRecord,
     ColloquialMappingRecord,
     DocumentKind,
     DocumentRecord,
@@ -23,7 +24,6 @@ from pharma_agent.domain.corpus.bundle import (
 )
 from pharma_agent.domain.corpus.chunking import (
     CHUNKER_VERSION,
-    ChunkDraft,
     chunk_document,
 )
 from pharma_agent.domain.retrieval.models import Hit
@@ -58,7 +58,7 @@ class SeededRelease:
     collection_id: uuid.UUID
     document_id: uuid.UUID
     release_id: uuid.UUID
-    drafts: dict[str, list[ChunkDraft]]
+    drafts: dict[str, list[ChunkRecord]]
 
 
 async def reset_corpus(database: Database) -> None:
@@ -167,7 +167,7 @@ async def seed_release(
     publish: bool = True,
 ) -> SeededRelease:
     collection_id, document_id, release_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    drafts: dict[str, list[ChunkDraft]] = {}
+    drafts: dict[str, list[ChunkRecord]] = {}
     async with sessions.begin() as session:
         session.add(
             CollectionTable(
@@ -292,7 +292,7 @@ async def seed_cited_release(
     )
 
 
-def dosage_drafts(seeded: SeededRelease) -> list[ChunkDraft]:
+def dosage_drafts(seeded: SeededRelease) -> list[ChunkRecord]:
     return seeded.drafts[DOSAGE_KEY]
 
 

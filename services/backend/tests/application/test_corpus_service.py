@@ -189,7 +189,7 @@ async def test_reindex_rebuilds_every_point_with_fresh_embeddings() -> None:
     )
 
 
-async def test_gc_deletes_documents_and_sections_no_release_uses() -> None:
+async def test_gc_deletes_documents_no_release_uses() -> None:
     s = services()
     old = await s.publish_bundle(small_bundle())
     renamed = with_renamed_documents(small_bundle(), "-v2")
@@ -202,11 +202,7 @@ async def test_gc_deletes_documents_and_sections_no_release_uses() -> None:
     assert {document.key for document in repository.documents.values()} == {
         document.key for document in renamed.documents
     }
-    assert {section.key for section in repository.sections.values()} == {
-        section.key for section in renamed.sections
-    }
     assert report.purge.documents_deleted == len(small_bundle().documents)
-    assert report.purge.sections_deleted == len(small_bundle().sections)
 
 
 async def test_gc_deletes_points_that_no_live_release_names() -> None:

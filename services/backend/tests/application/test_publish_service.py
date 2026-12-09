@@ -289,3 +289,22 @@ async def test_a_publish_requested_by_a_deleted_account_has_no_audit_actor() -> 
     done = await w.service.run(job.id)
     assert done.status is JobStatus.READY
     assert w.audit.events[-1].actor_user_id is None
+
+
+async def test_authored_collection_publish_embeds_without_bundle_vectors() -> None:
+    w = World()
+    collection = await w.collection_with_a_document()
+    job = await w.service.publish(w.editor(), collection)
+
+    done = await w.service.run(job.id)
+
+    assert done.status is JobStatus.READY
+    embedded = [text for batch in w.embedder.batches for text in batch]
+    assert embedded and all("Người lớn 500 mg." in text for text in embedded)
+    assert len(w.adapters.index.points) == len(embedded)
+    (summary,) = await w.adapters.repository.list_releases(
+        next(iter(w.adapters.repository.collections))
+    )
+    assert summary.release.stats is not None
+    assert summary.release.stats.embeddings_from_bundle == 0
+    assert summary.release.stats.embeddings_computed == len(embedded)

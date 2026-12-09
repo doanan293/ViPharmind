@@ -38,6 +38,7 @@ from pharma_agent.infra.persistence.postgres.transaction import (
     PostgresTransactionFactory,
 )
 from tests.corpus_fixtures import (
+    in_collection,
     small_bundle,
     small_bundle_embeddings,
     with_renamed_documents,
@@ -66,9 +67,7 @@ class World:
 
 
 def keyed(bundle: KnowledgeBundle, key: str) -> KnowledgeBundle:
-    copy = bundle.model_copy(deep=True)
-    copy.manifest.collection.key = key
-    return copy
+    return in_collection(bundle, key)
 
 
 async def add_user(database: Database) -> uuid.UUID:

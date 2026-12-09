@@ -1,15 +1,14 @@
 import uuid
 
 import pytest
-from pydantic import ValidationError
 
-from pharma_agent.domain.corpus.bundle import BundleChunking, KnowledgeBundle
-from pharma_agent.domain.corpus.chunking import (
-    CHUNKER_VERSION,
-    MAX_CHUNK_CHARS,
-    TARGET_CHUNK_CHARS,
+from pharma_agent.domain.corpus.bundle import ChunkRecord, KnowledgeBundle
+from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
+from pharma_agent.domain.corpus.identity import (
+    CORPUS_NAMESPACE,
+    chunk_version_id,
+    sha256_hex,
 )
-from pharma_agent.domain.corpus.identity import CORPUS_NAMESPACE
 from pharma_agent.domain.corpus.models import (
     CorpusImportError,
     Release,
@@ -19,8 +18,8 @@ from pharma_agent.domain.corpus.models import (
     bundle_digest,
     collection_id_for,
     document_id_for,
+    identity_chunker_version,
     releases_to_retire,
-    section_id_for,
 )
 from pharma_agent.domain.corpus.ports import Embedder
 from tests.corpus_fixtures import (
@@ -32,7 +31,9 @@ from tests.corpus_fixtures import (
     embedding_texts,
     small_bundle,
     small_bundle_embeddings,
+    small_sections,
     with_section_text,
+    with_sections,
 )
 from tests.fakes import (
     FAKE_EMBEDDING_DIMENSION,
@@ -52,8 +53,7 @@ def test_snapshot_maps_the_fixture_to_rows() -> None:
     assert snapshot.collection.is_system
     assert snapshot.collection.current_release_id is None
     assert [document.key for document in snapshot.documents] == [PARACETAMOL, LEAFLET]
-    assert len(snapshot.sections) == 5
-    assert not hasattr(snapshot, "revisions")
+    assert not hasattr(snapshot, "sections")
     assert len(snapshot.chunks) == len(snapshot.release_chunks) >= 2
     assert {chunk.chunker_version for chunk in snapshot.chunks} == {CHUNKER_VERSION}
     assert snapshot.chunker_version == CHUNKER_VERSION
@@ -67,7 +67,7 @@ def test_snapshot_maps_the_fixture_to_rows() -> None:
     # Every section of the bundle lands in a chunk of its document; a section longer
     # than MAX_CHUNK_CHARS spans several chunks that each name it.
     placed = {key for chunk in snapshot.chunks for key in chunk.section_keys}
-    assert placed == {section.key for section in snapshot.sections}
+    assert placed == {section.key for section in small_sections()}
     assert sum(PHARMACOLOGY_SECTION in c.section_keys for c in snapshot.chunks) > 1
     placements = {(p.document_id, p.ordinal) for p in snapshot.release_chunks}
     assert len(placements) == len(snapshot.release_chunks)
@@ -87,7 +87,7 @@ def test_snapshot_maps_the_fixture_to_rows() -> None:
         small_bundle_embeddings(FAKE_EMBEDDING_MODEL, FAKE_EMBEDDING_DIMENSION)
     )
     stats = snapshot.stats()
-    assert (stats.documents, stats.sections) == (2, 5)
+    assert (stats.documents, stats.sections) == (2, 0)
     assert not hasattr(stats, "section_revisions")
     assert (stats.glossary_entries, stats.colloquial_mappings) == (2, 1)
     assert stats.chunks == len(snapshot.release_chunks)
@@ -101,7 +101,6 @@ def test_snapshot_ids_are_deterministic_and_follow_content() -> None:
     edited = build_snapshot(
         with_section_text(small_bundle(), DOSAGE_SECTION, "Ghi chú mới.")
     )
-    assert {s.id for s in edited.sections} == {s.id for s in first.sections}
     chunks_before = {c.id: c for c in first.chunks}
     chunks_after = {c.id: c for c in edited.chunks}
     untouched_before = {
@@ -131,8 +130,8 @@ def test_snapshot_rejects_unknown_document_reference() -> None:
     bundle = small_bundle()
     broken = bundle.model_copy(
         update={
-            "sections": [
-                bundle.sections[0].model_copy(update={"document_key": "drug:missing"})
+            "chunks": [
+                bundle.chunks[0].model_copy(update={"document_key": "drug:missing"})
             ]
         }
     )
@@ -146,9 +145,6 @@ def test_identity_helpers_are_uuid5_in_the_corpus_namespace() -> None:
     assert collection_id == uuid.uuid5(CORPUS_NAMESPACE, "collection\x1fformulary")
     assert document_id == uuid.uuid5(
         CORPUS_NAMESPACE, f"document\x1f{collection_id}\x1f{PARACETAMOL}"
-    )
-    assert section_id_for(document_id, DOSAGE_SECTION) == uuid.uuid5(
-        CORPUS_NAMESPACE, f"section\x1f{document_id}\x1f{DOSAGE_SECTION}"
     )
 
 
@@ -191,7 +187,12 @@ def test_the_same_document_in_two_collections_gets_its_own_chunk_versions() -> N
             )
         }
     )
-    other = build_snapshot(bundle.model_copy(update={"manifest": manifest}))
+    relabelled = bundle.model_copy(update={"manifest": manifest})
+    # Chunk ids are scoped to the collection: the same chunks under another key are
+    # refused, and chunking again for that collection gives other ids.
+    with pytest.raises(CorpusImportError, match="chunk_version_id"):
+        build_snapshot(relabelled)
+    other = build_snapshot(with_sections(relabelled, small_sections()))
     first = build_snapshot(bundle)
 
     assert not {c.id for c in first.chunks} & {c.id for c in other.chunks}
@@ -200,8 +201,8 @@ def test_the_same_document_in_two_collections_gets_its_own_chunk_versions() -> N
 
 
 def test_identical_text_in_two_sections_keeps_both_chunks() -> None:
-    bundle = small_bundle()
-    dosage = next(s for s in bundle.sections if s.key == DOSAGE_SECTION)
+    sections = small_sections()
+    dosage = next(s for s in sections if s.key == DOSAGE_SECTION)
     long_block = dosage.blocks[0].model_copy(
         update={"markdown": "Liều nhắc lại. " * 300}
     )
@@ -215,9 +216,7 @@ def test_identical_text_in_two_sections_keeps_both_chunks() -> None:
         )
         for n in (1, 2)
     ]
-    snapshot = build_snapshot(
-        bundle.model_copy(update={"sections": [*bundle.sections, *copies]})
-    )
+    snapshot = build_snapshot(with_sections(small_bundle(), [*sections, *copies]))
 
     holders = [c for c in snapshot.chunks if c.section_keys[0].endswith(("-1", "-2"))]
     assert holders[0].chunk_text == holders[1].chunk_text
@@ -225,59 +224,125 @@ def test_identical_text_in_two_sections_keeps_both_chunks() -> None:
     assert len(snapshot.chunks) == len(snapshot.release_chunks)
 
 
-def _with_chunking(bundle: KnowledgeBundle, target_chars: int) -> KnowledgeBundle:
+def test_bundle_digest_tracks_the_chunker_version() -> None:
+    bundle = small_bundle()
     manifest = bundle.manifest.model_copy(
-        update={"chunking": BundleChunking(target_chars=target_chars)}
-    )
-    return bundle.model_copy(update={"manifest": manifest})
-
-
-def test_snapshot_chunks_as_the_manifest_says() -> None:
-    """A bundle whose manifest asks for target_chars=1 gives every section its own
-    chunk (the D7 reading-unit ablation); a section past max_chars still splits."""
-    bundle = small_bundle()
-    packed = build_snapshot(bundle)
-    per_section = build_snapshot(_with_chunking(bundle, 1))
-
-    assert len(per_section.chunks) > len(packed.chunks)
-    assert all(len(chunk.section_keys) == 1 for chunk in per_section.chunks)
-    placed = {key for chunk in per_section.chunks for key in chunk.section_keys}
-    assert placed == {section.key for section in per_section.sections}
-
-
-def test_bundle_digest_tracks_the_chunking() -> None:
-    bundle = small_bundle()
-
-    assert bundle_digest(_with_chunking(bundle, 1)) != bundle_digest(bundle)
-
-
-def test_enrichment_off_is_another_release_and_on_keeps_old_digests() -> None:
-    bundle = small_bundle()
-    plain = bundle.model_copy(
-        update={
-            "manifest": bundle.manifest.model_copy(
-                update={"chunking": BundleChunking(enrichment=False)}
-            )
-        }
+        update={"chunker_version": f"{CHUNKER_VERSION}+t1"}
     )
 
-    assert bundle_digest(plain) != bundle_digest(bundle)
-    # The default leaves the field out, so manifests and digests written before the
-    # switch existed stay byte-identical.
-    assert BundleChunking().model_dump() == {
-        "target_chars": TARGET_CHUNK_CHARS,
-        "max_chars": MAX_CHUNK_CHARS,
+    assert bundle_digest(bundle.model_copy(update={"manifest": manifest})) != (
+        bundle_digest(bundle)
+    )
+
+
+def test_chunk_ids_use_the_chunker_name_without_research_switches() -> None:
+    bundle = small_bundle()
+    manifest = bundle.manifest.model_copy(
+        update={"chunker_version": f"{CHUNKER_VERSION}+t1+plain"}
+    )
+
+    snapshot = build_snapshot(bundle.model_copy(update={"manifest": manifest}))
+
+    assert identity_chunker_version("chunker-v2+t1+plain") == "chunker-v2"
+    assert snapshot.chunker_version == "chunker-v2+t1+plain"
+    assert {chunk.chunker_version for chunk in snapshot.chunks} == {
+        "chunker-v2+t1+plain"
     }
-    assert BundleChunking(enrichment=False).model_dump()["enrichment"] is False
-    snapshot = build_snapshot(plain)
-    assert all(not chunk.term_annotations for chunk in snapshot.chunks)
 
 
-def test_bundle_chunking_defaults_to_the_packed_reading_unit() -> None:
-    assert small_bundle().manifest.chunking == BundleChunking(
-        target_chars=TARGET_CHUNK_CHARS, max_chars=MAX_CHUNK_CHARS
+def _hand_made_chunk(ordinal: int) -> ChunkRecord:
+    """A chunk no chunker would make, with a valid sha and id."""
+    section_keys = [f"{PARACETAMOL}:viet-tay"]
+    chunk_text = "## Viết tay\n\nĐoạn này do người soạn, không qua bộ chia."
+    embedding_text = f"Paracetamol > Viết tay\n\n{chunk_text}"
+    document_id = document_id_for(collection_id_for("formulary"), PARACETAMOL)
+    return ChunkRecord(
+        chunk_version_id=chunk_version_id(
+            document_id, section_keys, chunk_text, embedding_text, CHUNKER_VERSION
+        ),
+        document_key=PARACETAMOL,
+        ordinal=ordinal,
+        section_keys=section_keys,
+        headings=["Viết tay"],
+        chunk_text=chunk_text,
+        context_header="Paracetamol > Viết tay",
+        embedding_text=embedding_text,
+        embedding_text_sha256=sha256_hex(embedding_text),
+        start_page=7,
+        end_page=8,
+        term_annotations=[],
+        colloquial=None,
     )
-    with pytest.raises(ValidationError):
-        BundleChunking.model_validate({"target_chars": 0})
-    with pytest.raises(ValidationError):
-        BundleChunking(target_chars=MAX_CHUNK_CHARS + 1)
+
+
+def test_snapshot_takes_chunks_without_chunking() -> None:
+    bundle = small_bundle()
+    hand_made = _hand_made_chunk(ordinal=99)
+    with_hand_made = bundle.model_copy(update={"chunks": [*bundle.chunks, hand_made]})
+
+    snapshot = build_snapshot(with_hand_made)
+
+    rows = {chunk.id: chunk for chunk in snapshot.chunks}
+    assert list(rows) == [record.chunk_version_id for record in with_hand_made.chunks]
+    for record in with_hand_made.chunks:
+        row = rows[record.chunk_version_id]
+        assert row.model_dump(exclude={"id", "document_id", "chunker_version"}) == (
+            record.model_dump(exclude={"chunk_version_id", "document_key"})
+        )
+        assert row.document_id == document_id_for(
+            snapshot.collection.id, record.document_key
+        )
+    assert rows[hand_made.chunk_version_id].chunk_text == hand_made.chunk_text
+    assert snapshot.chunker_version == bundle.manifest.chunker_version
+
+
+def _replace_chunk(
+    bundle: KnowledgeBundle, index: int, **changes: object
+) -> KnowledgeBundle:
+    chunks = list(bundle.chunks)
+    chunks[index] = chunks[index].model_copy(update=changes)
+    return bundle.model_copy(update={"chunks": chunks})
+
+
+def test_snapshot_rejects_edited_embedding_text() -> None:
+    bundle = small_bundle()
+    chunk = bundle.chunks[0]
+    edited = _replace_chunk(bundle, 0, embedding_text=chunk.embedding_text + " sửa tay")
+
+    with pytest.raises(CorpusImportError) as caught:
+        build_snapshot(edited)
+
+    message = str(caught.value)
+    assert "embedding_text_sha256" in message
+    assert f"{chunk.document_key}#{chunk.ordinal}" in message
+    assert str(chunk.chunk_version_id) in message
+
+
+def test_snapshot_rejects_wrong_chunk_id() -> None:
+    bundle = small_bundle()
+    chunk = bundle.chunks[1]
+    wrong = _replace_chunk(bundle, 1, chunk_version_id=uuid.uuid4())
+
+    with pytest.raises(CorpusImportError) as caught:
+        build_snapshot(wrong)
+
+    message = str(caught.value)
+    assert "chunk_version_id" in message
+    assert f"{chunk.document_key}#{chunk.ordinal}" in message
+
+
+def test_snapshot_lists_at_most_ten_offending_chunks() -> None:
+    bundle = small_bundle()
+    many = [
+        _hand_made_chunk(ordinal).model_copy(update={"chunk_version_id": uuid.uuid4()})
+        for ordinal in range(100, 112)
+    ]
+    broken = bundle.model_copy(update={"chunks": [*bundle.chunks, *many]})
+
+    with pytest.raises(CorpusImportError) as caught:
+        build_snapshot(broken)
+
+    message = str(caught.value)
+    assert "12 chunks" in message
+    assert f"{PARACETAMOL}#109" in message
+    assert f"{PARACETAMOL}#110" not in message

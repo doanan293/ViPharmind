@@ -1,6 +1,7 @@
 """The single corpus chunker (spec v2 §3.0c).
 
-Public API. A chunk is the unit the model reads: consecutive sections of one document
+Public API. It chunks the documents authored in the app; a knowledge bundle carries its
+chunks already. A chunk is the unit the model reads: consecutive sections of one document
 packed to about ``TARGET_CHUNK_CHARS``, or one part of a section longer than
 ``MAX_CHUNK_CHARS``. Splitting of long text is ported from pharma-lab
 ``split_lines_without_breaking_entries`` and ``split_long_text``; tables follow the
@@ -11,12 +12,11 @@ import re
 import uuid
 from collections.abc import Sequence
 
-from pydantic import BaseModel, ConfigDict
-
 from pharma_agent.domain.corpus.bundle import (
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
     BlockKind,
+    ChunkRecord,
     ColloquialMappingRecord,
     DocumentRecord,
     GlossaryEntry,
@@ -28,7 +28,7 @@ from pharma_agent.domain.corpus.enrichment import (
     mapping_for_section,
 )
 from pharma_agent.domain.corpus.identity import chunk_version_id, sha256_hex
-from pharma_agent.domain.retrieval.models import ColloquialMapping, TermAnnotation
+from pharma_agent.domain.retrieval.models import TermAnnotation
 
 CHUNKER_VERSION = "chunker-v2"
 # The default chunking, TARGET_CHUNK_CHARS and MAX_CHUNK_CHARS, lives with the bundle
@@ -39,26 +39,6 @@ _SENTENCE_END_RE = re.compile(r"[.!?;:…]\s+")
 _LAST_WORD_RE = re.compile(r"\s+\S*$")
 # Leaflet tables often spread their header over several rows: the first two count.
 _TABLE_HEADER_ROWS = 2
-
-
-class ChunkDraft(BaseModel):
-    """One chunk of a document: whole consecutive sections, or one part of a long section."""
-
-    model_config = ConfigDict(frozen=True)
-
-    chunk_version_id: uuid.UUID
-    document_key: str
-    ordinal: int
-    section_keys: list[str]
-    headings: list[str]
-    chunk_text: str
-    context_header: str
-    embedding_text: str
-    embedding_text_sha256: str
-    start_page: int | None
-    end_page: int | None
-    term_annotations: list[TermAnnotation]
-    colloquial: ColloquialMapping | None
 
 
 def split_oversized_paragraph(paragraph: str, max_chars: int) -> list[str]:
@@ -238,7 +218,7 @@ def chunk_document(
     target_chars: int = TARGET_CHUNK_CHARS,
     max_chars: int = MAX_CHUNK_CHARS,
     enrichment: bool = True,
-) -> list[ChunkDraft]:
+) -> list[ChunkRecord]:
     """Pack a document's sections, in order, into chunks of about target_chars.
 
     With `enrichment` off the indexed text is the chunk text alone, without the
@@ -272,7 +252,7 @@ def chunk_document(
         current.append(section)
     flush()
 
-    drafts: list[ChunkDraft] = []
+    drafts: list[ChunkRecord] = []
     for ordinal, (members, chunk_text) in enumerate(groups, start=1):
         headings = [member.heading for member in members]
         context_header = _context_header(document.title, headings)
@@ -301,7 +281,7 @@ def chunk_document(
             embedding_text = chunk_text
         start_page, end_page = _pages(members)
         drafts.append(
-            ChunkDraft(
+            ChunkRecord(
                 chunk_version_id=chunk_version_id(
                     document_id,
                     [member.key for member in members],

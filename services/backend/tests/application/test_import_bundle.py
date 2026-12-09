@@ -330,3 +330,26 @@ async def test_a_reused_release_restores_points_lost_from_the_index() -> None:
 
     assert second.outcome is ImportOutcome.REUSED
     assert await adapters.index.count_release(first.release.id) == expected
+
+
+async def test_a_hand_edited_chunk_is_refused_and_nothing_is_stored() -> None:
+    adapters = CorpusAdapters()
+    bundle = small_bundle()
+    chunk = bundle.chunks[0]
+    edited = bundle.model_copy(
+        update={
+            "chunks": [
+                chunk.model_copy(update={"embedding_text": "sửa tay"}),
+                *bundle.chunks[1:],
+            ]
+        }
+    )
+
+    with pytest.raises(CorpusImportError, match=f"{chunk.document_key}#1"):
+        await build_importer(adapters, FakeEmbedder())(
+            edited, embeddings=small_bundle_embeddings, publish=True
+        )
+
+    assert adapters.repository.stage_calls == 0
+    assert adapters.repository.chunks == {}
+    assert adapters.index.ensure_calls == 0

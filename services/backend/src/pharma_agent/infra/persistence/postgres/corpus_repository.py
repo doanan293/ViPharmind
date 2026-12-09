@@ -25,7 +25,6 @@ from pharma_agent.domain.corpus.models import (
     ReleaseStats,
     ReleaseStatus,
     ReleaseSummary,
-    Section,
     Visibility,
 )
 from pharma_agent.domain.retrieval.models import ColloquialMapping, TermAnnotation
@@ -77,15 +76,6 @@ def _document_row(document: Document) -> dict[str, Any]:
         "key": document.key,
         "title": document.title,
         "source_title": document.source_title,
-    }
-
-
-def _section_row(section: Section) -> dict[str, Any]:
-    return {
-        "id": section.id,
-        "document_id": section.document_id,
-        "key": section.key,
-        "heading": section.heading,
     }
 
 
@@ -281,7 +271,7 @@ class PostgresCorpusRepository:
     ) -> Release:
         """Store a snapshot and its `building` release in one transaction, idempotently.
 
-        Upserts the collection title, documents and sections, inserts missing chunk versions,
+        Upserts the collection title and documents, inserts missing chunk versions,
         and creates the release (next number) with its `release_chunks` unless `release_id`
         already exists.
 
@@ -309,13 +299,6 @@ class PostgresCorpusRepository:
                 [_document_row(document) for document in snapshot.documents],
                 conflict=["collection_id", "key"],
                 update_columns=["title", "source_title"],
-            )
-            await _insert(
-                session,
-                SectionTable,
-                [_section_row(section) for section in snapshot.sections],
-                conflict=["document_id", "key"],
-                update_columns=["heading"],
             )
             await _insert(
                 session,

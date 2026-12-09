@@ -1,8 +1,8 @@
 """Turn authored Markdown documents into a KnowledgeBundle (spec §5.2).
 
-The bundle feeds the same import as the CLI, so chunking, enrichment and identity rules stay
-in one place. Document keys are prefixed with the collection key: chunk ids derive from
-section keys, and two collections must never share a point in Qdrant.
+The backend chunker splits the documents into chunks here, and the in-memory v2 bundle feeds
+the same import as the CLI. Document keys are prefixed with the collection key: chunk ids
+derive from section keys, and two collections must never share a point in Qdrant.
 """
 
 import re
@@ -17,6 +17,7 @@ from pharma_agent.domain.corpus.bundle import (
     BundleCollection,
     BundleGenerator,
     BundleManifest,
+    ChunkRecord,
     ColloquialMappingRecord,
     DocumentRecord,
     GlossaryEntry,
@@ -24,7 +25,12 @@ from pharma_agent.domain.corpus.bundle import (
     SectionRecord,
     SourceInfo,
 )
-from pharma_agent.domain.corpus.models import Collection
+from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION, chunk_document
+from pharma_agent.domain.corpus.models import (
+    Collection,
+    collection_id_for,
+    document_id_for,
+)
 from pharma_agent.domain.corpus.source import SourceDocument
 
 AUTHORING_GENERATOR = BundleGenerator(
@@ -147,6 +153,34 @@ def section_choices(
     return choices
 
 
+def chunk_sections(
+    collection_key: str,
+    documents: Sequence[DocumentRecord],
+    sections: Sequence[SectionRecord],
+    glossary: Sequence[GlossaryEntry],
+    mappings: Sequence[ColloquialMappingRecord],
+) -> list[ChunkRecord]:
+    """The chunks of `documents`, in document order, made by the backend chunker.
+
+    Sections of a document not in `documents` are ignored.
+    """
+    collection_id = collection_id_for(collection_key)
+    by_document: dict[str, list[SectionRecord]] = {}
+    for section in sections:
+        by_document.setdefault(section.document_key, []).append(section)
+    return [
+        chunk
+        for document in documents
+        for chunk in chunk_document(
+            document_id_for(collection_id, document.key),
+            document,
+            by_document.get(document.key, []),
+            glossary,
+            mappings,
+        )
+    ]
+
+
 def build_bundle(
     collection: Collection,
     documents: Sequence[SourceDocument],
@@ -193,6 +227,9 @@ def build_bundle(
         )
         for mapping in colloquial
     ]
+    chunks = chunk_sections(
+        collection.key, document_records, section_records, glossary, mappings
+    )
     return KnowledgeBundle(
         manifest=BundleManifest(
             schema_version=BUNDLE_SCHEMA_VERSION,
@@ -200,11 +237,12 @@ def build_bundle(
             generator=AUTHORING_GENERATOR,
             source_digests={},
             document_count=len(document_records),
-            section_count=len(section_records),
+            chunk_count=len(chunks),
+            chunker_version=CHUNKER_VERSION,
             files={},
         ),
         documents=document_records,
-        sections=section_records,
+        chunks=chunks,
         glossary=list(glossary),
         colloquial_mappings=mappings,
     )

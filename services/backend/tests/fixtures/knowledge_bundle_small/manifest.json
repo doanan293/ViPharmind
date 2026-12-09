@@ -1,5 +1,5 @@
 {
-  "schema_version": "knowledge-bundle/v1",
+  "schema_version": "knowledge-bundle/v2",
   "collection": {
     "key": "formulary",
     "title": "Dược thư Quốc gia Việt Nam (fixture)"
@@ -14,15 +14,16 @@
     "leaflet_source_manifest_sha256": "61383b355a44a5393fcf4a44a18bf127f0d5f2e079e3f056d7b5c51a2b582a3d"
   },
   "document_count": 2,
-  "section_count": 5,
+  "chunk_count": 7,
+  "chunker_version": "chunker-v2",
   "files": {
     "documents.jsonl": {
       "sha256": "dfae1ad8565cd2e2e228409b678e8c9410743316347b8f2f3c5c663c5ef1664e",
       "bytes": 371
     },
-    "sections.jsonl": {
-      "sha256": "96c7adad27e12270dbc87fddd16cb793a5625d80e5109ebf35fedc4895614e7f",
-      "bytes": 25712
+    "chunks.jsonl": {
+      "sha256": "164a16879dbac002e2b5885dc460475c0127b6e5118e7849d9cc053b085ce48f",
+      "bytes": 52768
     },
     "glossary.json": {
       "sha256": "518b98adb69ae082668bc29c23444e998bbb221e9aab6e5ecf7f85ba7f212b95",

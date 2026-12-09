@@ -1,8 +1,8 @@
 """Corpus collections, releases and the row-shaped snapshot of a knowledge bundle.
 
-Framework-free. `build_snapshot` turns a `KnowledgeBundle` into the rows of spec C §6.2 using
-the chunker, enrichment and identity functions of this package, so the repository only
-stores what the domain computed.
+Framework-free. `build_snapshot` turns a `KnowledgeBundle` into the rows of spec C §6.2. It
+takes the bundle's chunks as they are, after checking each one's hash and id against its
+content, so the repository only stores what the domain checked.
 """
 
 import uuid
@@ -14,15 +14,15 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 
 from pharma_agent.domain.corpus.bundle import (
+    ChunkRecord,
     ColloquialMappingRecord,
     GlossaryEntry,
     KnowledgeBundle,
-    SectionRecord,
 )
-from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION, chunk_document
 from pharma_agent.domain.corpus.identity import (
     CORPUS_NAMESPACE,
     canonical_json,
+    chunk_version_id,
     sha256_hex,
 )
 from pharma_agent.domain.retrieval.models import ColloquialMapping, TermAnnotation
@@ -180,15 +180,6 @@ class Document(_Frozen):
     source_title: str
 
 
-class Section(_Frozen):
-    """A section row of a document; its id is derived from the document and key."""
-
-    id: uuid.UUID
-    document_id: uuid.UUID
-    key: str
-    heading: str
-
-
 class ChunkVersion(_Frozen):
     """An immutable chunk with its text, embedding text and enrichment.
 
@@ -226,7 +217,6 @@ class CorpusSnapshot(_Frozen):
     bundle_digest: str
     chunker_version: str
     documents: list[Document]
-    sections: list[Section]
     chunks: list[ChunkVersion]
     release_chunks: list[ReleaseChunk]
     glossary: list[GlossaryEntry]
@@ -236,7 +226,6 @@ class CorpusSnapshot(_Frozen):
         """Row counts of this snapshot; the embedding and index counts stay zero."""
         return ReleaseStats(
             documents=len(self.documents),
-            sections=len(self.sections),
             chunks=len(self.release_chunks),
             glossary_entries=len(self.glossary),
             colloquial_mappings=len(self.colloquial_mappings),
@@ -274,49 +263,125 @@ def document_id_for(collection_id: uuid.UUID, key: str) -> uuid.UUID:
     return uuid.uuid5(CORPUS_NAMESPACE, f"document\x1f{collection_id}\x1f{key}")
 
 
-def section_id_for(document_id: uuid.UUID, key: str) -> uuid.UUID:
-    """Stable id of the section with `key` in a document."""
-    return uuid.uuid5(CORPUS_NAMESPACE, f"section\x1f{document_id}\x1f{key}")
+# A refused import names this many offending chunks, then counts the rest.
+MAX_CHUNKS_NAMED = 10
 
 
 def bundle_digest(bundle: KnowledgeBundle) -> str:
-    """Sha256 of the knowledge content and its chunking.
+    """Sha256 of the knowledge content and the chunker that made its chunks.
 
     The rest of the manifest and precomputed vectors are excluded.
     """
     content = {
         "documents": [record.model_dump(mode="json") for record in bundle.documents],
-        "sections": [record.model_dump(mode="json") for record in bundle.sections],
+        "chunks": [record.model_dump(mode="json") for record in bundle.chunks],
         "glossary": [entry.model_dump(mode="json") for entry in bundle.glossary],
         "colloquial_mappings": [
             mapping.model_dump(mode="json") for mapping in bundle.colloquial_mappings
         ],
-        # Chunking decides the chunks, so a bundle rechunked is another release.
-        "chunking": bundle.manifest.chunking.model_dump(mode="json"),
+        "chunker_version": bundle.manifest.chunker_version,
     }
     return sha256_hex(canonical_json(content))
 
 
-def build_snapshot(bundle: KnowledgeBundle) -> CorpusSnapshot:
-    """Rows for one release of `bundle`. Raises CorpusImportError on broken references."""
-    records = {record.key: record for record in bundle.documents}
-    problems = [
-        f"sections.jsonl: section {section.key} references unknown document "
-        f"{section.document_key}"
-        for section in bundle.sections
-        if section.document_key not in records
-    ]
-    if problems:
-        raise CorpusImportError("; ".join(problems))
+def identity_chunker_version(chunker_version: str) -> str:
+    """The chunker name a chunk id is computed with: `chunker_version` before any ``+``.
 
-    manifest_collection = bundle.manifest.collection
+    pharma-lab labels research switches as suffixes ("chunker-v2+t1+plain"); the chunk
+    ids of every variant use the bare chunker name.
+    """
+    return chunker_version.split("+", 1)[0]
+
+
+def _chunk_problems(
+    chunk: ChunkRecord, document_id: uuid.UUID, chunker: str
+) -> list[str]:
+    """What is wrong with `chunk`'s hash or id, recomputed from its content."""
+    problems: list[str] = []
+    if sha256_hex(chunk.embedding_text) != chunk.embedding_text_sha256:
+        problems.append("embedding_text_sha256 does not match embedding_text")
+    expected = chunk_version_id(
+        document_id,
+        chunk.section_keys,
+        chunk.chunk_text,
+        chunk.embedding_text,
+        chunker,
+    )
+    if chunk.chunk_version_id != expected:
+        problems.append(f"chunk_version_id is not {expected}")
+    return problems
+
+
+def _check_chunks(
+    chunks: Sequence[ChunkRecord], document_ids: dict[str, uuid.UUID], chunker: str
+) -> None:
+    """Refuse chunks of unknown documents, edited content or a wrong id.
+
+    Raises:
+        CorpusImportError: naming up to ``MAX_CHUNKS_NAMED`` chunks as
+            ``document_key#ordinal`` with their id and problems.
+    """
+    offending: list[str] = []
+    for chunk in chunks:
+        document_id = document_ids.get(chunk.document_key)
+        problems = (
+            [f"unknown document {chunk.document_key}"]
+            if document_id is None
+            else _chunk_problems(chunk, document_id, chunker)
+        )
+        if problems:
+            offending.append(
+                f"{chunk.document_key}#{chunk.ordinal} ({chunk.chunk_version_id}): "
+                + ", ".join(problems)
+            )
+    if offending:
+        named = "; ".join(offending[:MAX_CHUNKS_NAMED])
+        rest = len(offending) - MAX_CHUNKS_NAMED
+        more = f"; and {rest} more" if rest > 0 else ""
+        raise CorpusImportError(
+            f"chunks.jsonl: {len(offending)} chunks do not match their content: "
+            f"{named}{more}"
+        )
+
+
+def _chunk_version(
+    chunk: ChunkRecord, document_id: uuid.UUID, chunker_version: str
+) -> ChunkVersion:
+    return ChunkVersion(
+        id=chunk.chunk_version_id,
+        document_id=document_id,
+        ordinal=chunk.ordinal,
+        section_keys=list(chunk.section_keys),
+        headings=list(chunk.headings),
+        chunk_text=chunk.chunk_text,
+        context_header=chunk.context_header,
+        embedding_text=chunk.embedding_text,
+        embedding_text_sha256=chunk.embedding_text_sha256,
+        start_page=chunk.start_page,
+        end_page=chunk.end_page,
+        term_annotations=list(chunk.term_annotations),
+        colloquial=chunk.colloquial,
+        chunker_version=chunker_version,
+    )
+
+
+def build_snapshot(bundle: KnowledgeBundle) -> CorpusSnapshot:
+    """Rows for one release of `bundle`, its chunks taken as they are.
+
+    Raises:
+        CorpusImportError: a chunk names an unknown document, its
+            ``embedding_text_sha256`` is not the sha256 of its ``embedding_text``, its
+            ``chunk_version_id`` is not the one its content gives, or two chunks share
+            an id. Nothing is stored for a refused bundle.
+    """
+    manifest = bundle.manifest
     # Without an owner the collection is the public system corpus. A collection a user
     # or organization created keeps its owner and visibility: the repository upserts
     # on the key and never overwrites them.
     collection = Collection(
-        id=collection_id_for(manifest_collection.key),
-        key=manifest_collection.key,
-        title=manifest_collection.title,
+        id=collection_id_for(manifest.collection.key),
+        key=manifest.collection.key,
+        title=manifest.collection.title,
         visibility=Visibility.PUBLIC,
     )
     documents = [
@@ -330,72 +395,35 @@ def build_snapshot(bundle: KnowledgeBundle) -> CorpusSnapshot:
         for record in bundle.documents
     ]
     document_ids = {document.key: document.id for document in documents}
+    _check_chunks(
+        bundle.chunks, document_ids, identity_chunker_version(manifest.chunker_version)
+    )
 
-    sections: list[Section] = []
     chunks: dict[uuid.UUID, ChunkVersion] = {}
-    release_chunks: list[ReleaseChunk] = []
-    sections_by_document: dict[str, list[SectionRecord]] = {}
-    for record in bundle.sections:
-        document_id = document_ids[record.document_key]
-        sections.append(
-            Section(
-                id=section_id_for(document_id, record.key),
-                document_id=document_id,
-                key=record.key,
-                heading=record.heading,
+    for record in bundle.chunks:
+        if record.chunk_version_id in chunks:
+            raise CorpusImportError(
+                f"{record.document_key}#{record.ordinal}: chunk repeats the identity "
+                "of another chunk"
             )
+        chunks[record.chunk_version_id] = _chunk_version(
+            record, document_ids[record.document_key], manifest.chunker_version
         )
-        sections_by_document.setdefault(record.document_key, []).append(record)
-    for document_key, members in sections_by_document.items():
-        document_id = document_ids[document_key]
-        drafts = chunk_document(
-            document_id,
-            records[document_key],
-            members,
-            bundle.glossary,
-            bundle.colloquial_mappings,
-            target_chars=bundle.manifest.chunking.target_chars,
-            max_chars=bundle.manifest.chunking.max_chars,
-            enrichment=bundle.manifest.chunking.enrichment,
-        )
-        for draft in drafts:
-            if draft.chunk_version_id in chunks:
-                raise CorpusImportError(
-                    f"{document_key}: chunk {draft.ordinal} repeats the identity of "
-                    "another chunk"
-                )
-            chunks[draft.chunk_version_id] = ChunkVersion(
-                id=draft.chunk_version_id,
-                document_id=document_id,
-                ordinal=draft.ordinal,
-                section_keys=list(draft.section_keys),
-                headings=list(draft.headings),
-                chunk_text=draft.chunk_text,
-                context_header=draft.context_header,
-                embedding_text=draft.embedding_text,
-                embedding_text_sha256=draft.embedding_text_sha256,
-                start_page=draft.start_page,
-                end_page=draft.end_page,
-                term_annotations=list(draft.term_annotations),
-                colloquial=draft.colloquial,
-                chunker_version=CHUNKER_VERSION,
-            )
-            release_chunks.append(
-                ReleaseChunk(
-                    chunk_version_id=draft.chunk_version_id,
-                    document_id=document_id,
-                    ordinal=draft.ordinal,
-                )
-            )
 
     return CorpusSnapshot(
         collection=collection,
         bundle_digest=bundle_digest(bundle),
-        chunker_version=CHUNKER_VERSION,
+        chunker_version=manifest.chunker_version,
         documents=documents,
-        sections=sections,
         chunks=list(chunks.values()),
-        release_chunks=release_chunks,
+        release_chunks=[
+            ReleaseChunk(
+                chunk_version_id=chunk.id,
+                document_id=chunk.document_id,
+                ordinal=chunk.ordinal,
+            )
+            for chunk in chunks.values()
+        ],
         glossary=list(bundle.glossary),
         colloquial_mappings=list(bundle.colloquial_mappings),
     )

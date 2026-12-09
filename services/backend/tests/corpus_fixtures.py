@@ -1,20 +1,23 @@
-"""The small knowledge bundle shared by the backend tests and pharma-lab's contract test.
+"""The small knowledge bundle (``knowledge-bundle/v2``) shared by the backend tests.
 
-`build_small_bundle()` and `build_small_embeddings()` are the source of truth. After changing
-them, or after P1's chunker or enrichment changes, regenerate the committed copy with
-`uv run python -m tests.corpus_fixtures`; `tests/test_corpus_fixtures.py` fails while the
-committed copy is stale.
+`small_sections()`, `build_small_bundle()` and `build_small_embeddings()` are the source of
+truth: the sections are chunked by the backend chunker, as pharma-lab chunks the real
+corpus. After changing them, or after the chunker or enrichment changes, regenerate the
+committed copy with `uv run python -m tests.corpus_fixtures`;
+`tests/test_corpus_fixtures.py` fails while the committed copy is stale.
 """
 
 import shutil
 from pathlib import Path
 
+from pharma_agent.domain.corpus.authoring import chunk_sections
 from pharma_agent.domain.corpus.bundle import (
     BlockKind,
     BlockRecord,
     BundleCollection,
     BundleGenerator,
     BundleManifest,
+    ChunkRecord,
     ColloquialMappingRecord,
     DocumentKind,
     DocumentRecord,
@@ -23,8 +26,8 @@ from pharma_agent.domain.corpus.bundle import (
     SectionRecord,
     SourceInfo,
 )
-from pharma_agent.domain.corpus.chunking import chunk_document
-from pharma_agent.domain.corpus.identity import sha256_hex
+from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
+from pharma_agent.domain.corpus.identity import chunk_version_id, sha256_hex
 from pharma_agent.domain.corpus.models import (
     CorpusSnapshot,
     collection_id_for,
@@ -95,7 +98,8 @@ def _documents() -> list[DocumentRecord]:
     ]
 
 
-def _sections() -> list[SectionRecord]:
+def small_sections() -> list[SectionRecord]:
+    """The sections the fixture's chunks are made from."""
     return [
         SectionRecord(
             key=DOSAGE_SECTION,
@@ -249,9 +253,8 @@ def _colloquial_mappings() -> list[ColloquialMappingRecord]:
 
 def build_small_bundle() -> KnowledgeBundle:
     documents = _documents()
-    sections = _sections()
     manifest = BundleManifest(
-        schema_version="knowledge-bundle/v1",
+        schema_version="knowledge-bundle/v2",
         collection=BundleCollection(key=COLLECTION_KEY, title=COLLECTION_TITLE),
         generator=BundleGenerator(
             name="pharma-agent-tests", version="1", build_id="knowledge-bundle-small"
@@ -261,35 +264,60 @@ def build_small_bundle() -> KnowledgeBundle:
             "leaflet_source_manifest_sha256": sha256_hex("fixture leaflet source"),
         },
         document_count=len(documents),
-        section_count=len(sections),
+        chunk_count=0,
+        chunker_version=CHUNKER_VERSION,
         files={},
     )
-    return KnowledgeBundle(
+    bundle = KnowledgeBundle(
         manifest=manifest,
         documents=documents,
-        sections=sections,
+        chunks=[],
         glossary=_glossary(),
         colloquial_mappings=_colloquial_mappings(),
     )
+    return with_sections(bundle, small_sections())
+
+
+def with_sections(
+    bundle: KnowledgeBundle, sections: list[SectionRecord]
+) -> KnowledgeBundle:
+    """Copy of `bundle` whose chunks are `sections` chunked by the backend chunker."""
+    chunks = chunk_sections(
+        bundle.manifest.collection.key,
+        bundle.documents,
+        sections,
+        bundle.glossary,
+        bundle.colloquial_mappings,
+    )
+    manifest = bundle.manifest.model_copy(update={"chunk_count": len(chunks)})
+    return bundle.model_copy(update={"manifest": manifest, "chunks": chunks})
 
 
 def build_small_embeddings(bundle: KnowledgeBundle) -> dict[str, list[float]]:
     """Fake vectors for every chunk of `bundle`, keyed by embedding_text_sha256."""
-    documents = {document.key: document for document in bundle.documents}
-    by_document: dict[str, list[SectionRecord]] = {}
-    for section in bundle.sections:
-        by_document.setdefault(section.document_key, []).append(section)
     return {
-        draft.embedding_text_sha256: fake_vector(draft.embedding_text)
-        for key, sections in by_document.items()
-        for draft in chunk_document(
-            document_id_for(collection_id_for(bundle.manifest.collection.key), key),
-            documents[key],
-            sections,
-            bundle.glossary,
-            bundle.colloquial_mappings,
-        )
+        chunk.embedding_text_sha256: fake_vector(chunk.embedding_text)
+        for chunk in bundle.chunks
     }
+
+
+def reidentified(
+    chunk: ChunkRecord, collection_key: str, **changes: object
+) -> ChunkRecord:
+    """`chunk` with `changes`, its embedding hash and id recomputed from the content."""
+    edited = chunk.model_copy(update=changes)
+    return edited.model_copy(
+        update={
+            "embedding_text_sha256": sha256_hex(edited.embedding_text),
+            "chunk_version_id": chunk_version_id(
+                document_id_for(collection_id_for(collection_key), edited.document_key),
+                edited.section_keys,
+                edited.chunk_text,
+                edited.embedding_text,
+                CHUNKER_VERSION,
+            ),
+        }
+    )
 
 
 def write_small_bundle(directory: Path) -> None:
@@ -322,22 +350,43 @@ def embedding_texts(snapshot: CorpusSnapshot) -> dict[str, str]:
     }
 
 
+def in_collection(bundle: KnowledgeBundle, collection_key: str) -> KnowledgeBundle:
+    """Copy of `bundle` for another collection; chunk ids are scoped to the collection."""
+    collection = bundle.manifest.collection.model_copy(update={"key": collection_key})
+    return bundle.model_copy(
+        update={
+            "manifest": bundle.manifest.model_copy(update={"collection": collection}),
+            "chunks": [reidentified(chunk, collection_key) for chunk in bundle.chunks],
+        }
+    )
+
+
 def with_section_text(
     bundle: KnowledgeBundle, section_key: str, extra: str
 ) -> KnowledgeBundle:
-    """Copy of `bundle` whose section's first block ends with `extra` (a content change)."""
-    if all(section.key != section_key for section in bundle.sections):
+    """Copy of `bundle` whose first chunk holding the section ends with `extra`.
+
+    A content change: the chunk's texts, hash and id change, the other chunks stay.
+    """
+    index = next(
+        (
+            i
+            for i, chunk in enumerate(bundle.chunks)
+            if section_key in chunk.section_keys
+        ),
+        None,
+    )
+    if index is None:
         raise KeyError(section_key)
-    sections: list[SectionRecord] = []
-    for section in bundle.sections:
-        if section.key == section_key:
-            first, *rest = section.blocks
-            edited = first.model_copy(
-                update={"markdown": f"{first.markdown}\n\n{extra}"}
-            )
-            section = section.model_copy(update={"blocks": [edited, *rest]})
-        sections.append(section)
-    return bundle.model_copy(update={"sections": sections})
+    chunks = list(bundle.chunks)
+    chunk = chunks[index]
+    chunks[index] = reidentified(
+        chunk,
+        bundle.manifest.collection.key,
+        chunk_text=f"{chunk.chunk_text}\n\n{extra}",
+        embedding_text=f"{chunk.embedding_text}\n\n{extra}",
+    )
+    return bundle.model_copy(update={"chunks": chunks})
 
 
 def regenerate(directory: Path = FIXTURE_DIR) -> None:
@@ -356,25 +405,30 @@ def with_renamed_documents(bundle: KnowledgeBundle, suffix: str) -> KnowledgeBun
     documents = {
         document.key: f"{document.key}{suffix}" for document in bundle.documents
     }
+
+    def renamed(section_key: str, document_key: str) -> str:
+        return documents[document_key] + section_key.removeprefix(document_key)
+
     sections = {
-        section.key: documents[section.document_key]
-        + section.key.removeprefix(section.document_key)
-        for section in bundle.sections
+        key: renamed(key, chunk.document_key)
+        for chunk in bundle.chunks
+        for key in chunk.section_keys
     }
+    collection_key = bundle.manifest.collection.key
     return bundle.model_copy(
         update={
             "documents": [
                 document.model_copy(update={"key": documents[document.key]})
                 for document in bundle.documents
             ],
-            "sections": [
-                section.model_copy(
-                    update={
-                        "key": sections[section.key],
-                        "document_key": documents[section.document_key],
-                    }
+            "chunks": [
+                reidentified(
+                    chunk,
+                    collection_key,
+                    document_key=documents[chunk.document_key],
+                    section_keys=[sections[key] for key in chunk.section_keys],
                 )
-                for section in bundle.sections
+                for chunk in bundle.chunks
             ],
             "colloquial_mappings": [
                 mapping.model_copy(

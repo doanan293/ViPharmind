@@ -27,7 +27,7 @@ from pharma_agent.domain.corpus.source import DocumentKind, SourceDocument
 from pharma_agent.domain.organizations.models import Organization
 from tests.account_fakes import START, InMemoryAccounts, MutableClock
 from tests.collection_fakes import InMemoryCollections, InMemorySources
-from tests.corpus_fixtures import small_bundle, small_bundle_embeddings
+from tests.corpus_fixtures import in_collection, small_bundle, small_bundle_embeddings
 from tests.corpus_memory import CorpusAdapters, build_importer
 from tests.fakes import FakeEmbedder
 from tests.organization_fakes import (
@@ -149,8 +149,7 @@ async def test_system_collections_are_read_only_for_everyone_else() -> None:
 async def test_delete_hides_at_once_and_removes_the_points() -> None:
     w = World()
     created = await w.service.create(w.owner(), title="x", owner_organization_id=None)
-    bundle = small_bundle().model_copy(deep=True)
-    bundle.manifest.collection.key = created.key
+    bundle = in_collection(small_bundle(), created.key)
     await build_importer(w.adapters, FakeEmbedder())(
         bundle, embeddings=small_bundle_embeddings, publish=True
     )
@@ -177,8 +176,7 @@ async def test_purge_deleted_cleans_collections_of_a_deleted_organization() -> N
     created = await w.service.create(
         w.owner(), title="x", owner_organization_id=w.org.id
     )
-    bundle = small_bundle().model_copy(deep=True)
-    bundle.manifest.collection.key = created.key
+    bundle = in_collection(small_bundle(), created.key)
     await build_importer(w.adapters, FakeEmbedder())(
         bundle, embeddings=small_bundle_embeddings, publish=True
     )
@@ -197,8 +195,7 @@ async def test_purge_deleted_starts_no_collection_once_its_budget_is_spent(
         created = await w.service.create(
             w.owner(), title=title, owner_organization_id=w.org.id
         )
-        bundle = small_bundle().model_copy(deep=True)
-        bundle.manifest.collection.key = created.key
+        bundle = in_collection(small_bundle(), created.key)
         await build_importer(w.adapters, FakeEmbedder())(
             bundle, embeddings=small_bundle_embeddings, publish=True
         )

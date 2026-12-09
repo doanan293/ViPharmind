@@ -92,7 +92,8 @@ async def test_stage_release_writes_every_row_once(database: Database) -> None:
     )
     assert await repository.get_collection("formulary") == snapshot.collection
     assert await count(database, DocumentTable) == 2
-    assert await count(database, SectionTable) == 5
+    # A v2 snapshot holds no sections; the table goes in a later migration.
+    assert await count(database, SectionTable) == 0
     assert await count(database, ChunkVersionTable) == len(snapshot.chunks)
     assert await count(database, ReleaseChunkTable) == len(snapshot.release_chunks)
     assert await count(
