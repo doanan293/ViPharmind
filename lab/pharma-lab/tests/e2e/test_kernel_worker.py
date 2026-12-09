@@ -47,7 +47,7 @@ def test_restore_inputs_rebuilds_the_job_directory(tmp_path):
     files = {
         "job": "e2e_job.json",
         "golden": "golden_e2e.jsonl",
-        "requirements": "backend_requirements.txt",
+        "requirements": "lab_requirements.txt",
         "corpus/manifest.json": "corpus__manifest.json",
         "corpus/embeddings/q.jsonl": "corpus__embeddings__q.jsonl",
     }
@@ -60,7 +60,7 @@ def test_restore_inputs_rebuilds_the_job_directory(tmp_path):
     job_dir = restore_inputs(config, tmp_path / "job")
 
     assert (job_dir / "e2e_job.json").read_text(encoding="utf-8") == "job"
-    assert (job_dir / "backend_requirements.txt").is_file()
+    assert (job_dir / "lab_requirements.txt").is_file()
     assert (job_dir / "corpus/embeddings/q.jsonl").read_text(encoding="utf-8") == (
         "corpus/embeddings/q.jsonl"
     )

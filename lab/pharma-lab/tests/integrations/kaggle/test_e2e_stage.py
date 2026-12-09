@@ -31,7 +31,7 @@ def write_job(tmp_path: Path, configs: list[str]) -> Path:
         "{}\n", encoding="utf-8"
     )
     (directory / "golden_e2e.jsonl").write_text("{}\n", encoding="utf-8")
-    (directory / "backend_requirements.txt").write_text("x==1\n", encoding="utf-8")
+    (directory / "lab_requirements.txt").write_text("x==1\n", encoding="utf-8")
     job = directory / JOB_FILE
     job.write_text(
         json.dumps(

@@ -4,13 +4,12 @@ version = "0.4.0"
 description = "Utilities for preparing the 2018 Vietnamese National Drug Formulary RAG corpus."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["pharma-agent"]
+dependencies = []
 
 [project.scripts]
 pharma-lab = "pharma_lab.cli.app:main"
 
-# pharma-lab is internal offline tooling and never ships, so its libraries are dev-only:
-# the backend's dependencies are the only runtime dependencies in the workspace.
+# pharma-lab is internal offline tooling and never ships, so its libraries are dev-only.
 [dependency-groups]
 dev = [
     "beautifulsoup4==4.15.0",
@@ -42,9 +41,6 @@ dev = [
 [tool.uv]
 package = true
 
-[tool.uv.sources]
-pharma-agent = { workspace = true }
-
 [build-system]
 requires = ["uv_build>=0.11.0,<0.12.0"]
 build-backend = "uv_build"
@@ -61,7 +57,8 @@ addopts = ["--import-mode=importlib", "-m", "not integration"]
 filterwarnings = ["error"]
 
 [tool.importlinter]
-root_packages = ["pharma_lab", "pharma_agent"]
+root_packages = ["pharma_lab"]
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "pharma_lab layers, top to bottom"
@@ -88,18 +85,14 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Kaggle workers import neither the backend nor the local data layout"
+name = "Kaggle workers do not import the local data layout"
 type = "forbidden"
 source_modules = ["pharma_lab.integrations.kaggle.workers"]
 # The kernel has no pharma-lab workspace: config.paths raises ConfigurationError there.
-forbidden_modules = ["pharma_agent", "pharma_lab.config.paths"]
+forbidden_modules = ["pharma_lab.config.paths"]
 
 [[tool.importlinter.contracts]]
-name = "pharma_lab wires the backend itself, never through its API or entry point"
+name = "pharma_lab never imports the backend"
 type = "forbidden"
 source_modules = ["pharma_lab"]
-forbidden_modules = [
-    "pharma_agent.api",
-    "pharma_agent.main",
-]
-allow_indirect_imports = true
+forbidden_modules = ["pharma_agent"]

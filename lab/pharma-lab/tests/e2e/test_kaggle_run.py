@@ -66,8 +66,8 @@ def test_static_inputs_hold_the_golden_set_requirements_and_corpus(
     kaggle_run.build_static_inputs(golden_path, tmp_path / "static")
 
     assert sorted(p.name for p in (tmp_path / "static").iterdir()) == [
-        "backend_requirements.txt",
         "corpus",
         "golden_e2e.jsonl",
+        "lab_requirements.txt",
     ]
     assert (tmp_path / "static/corpus/documents.jsonl").is_file()

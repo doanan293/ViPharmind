@@ -30,7 +30,7 @@ CREDENTIALS_FILE = "proxy_credentials.json"
 # Facts about the shard that must not change its identity (the git commit).
 META_FILE = "shard_meta.json"
 GOLDEN_FILE = "golden_e2e.jsonl"
-REQUIREMENTS_FILE = "backend_requirements.txt"
+REQUIREMENTS_FILE = "lab_requirements.txt"
 CORPUS_DIR = "corpus"
 OUTPUT_FILE = "e2e_output.tar"
 QDRANT_VERSION = "v1.19.1"

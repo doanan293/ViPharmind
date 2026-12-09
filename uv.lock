@@ -2703,9 +2703,6 @@ dev = [
 name = "pharma-lab"
 version = "0.4.0"
 source = { editable = "lab/pharma-lab" }
-dependencies = [
-    { name = "pharma-agent" },
-]
 
 [package.dev-dependencies]
 dev = [
@@ -2732,7 +2729,6 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pharma-agent", editable = "services/backend" }]
 
 [package.metadata.requires-dev]
 dev = [

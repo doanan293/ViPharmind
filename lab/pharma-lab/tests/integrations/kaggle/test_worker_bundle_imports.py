@@ -32,6 +32,8 @@ def _source_bundle(tmp_path: Path) -> Path:
         "pharma_lab.integrations.kaggle.workers.corpus_embed",
         "pharma_lab.integrations.kaggle.workers.rerank",
         "pharma_lab.e2e.kernel_worker",
+        "pharma_lab.e2e.kernel_index",
+        "pharma_lab.e2e.kernel_harness",
     ],
 )
 def test_worker_imports_from_source_bundle_without_local_workspace(

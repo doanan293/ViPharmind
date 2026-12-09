@@ -6,7 +6,7 @@ Công cụ offline tạo dữ liệu gốc cho backend `pharma-agent` từ ngu�
 
 ```bash
 # từ thư mục gốc của repo
-uv sync    # uv workspace: backend `pharma-agent` và mọi thư viện dev của pharma-lab
+uv sync    # uv workspace: mọi thư viện dev của pharma-lab
 cd lab/pharma-lab
 ```
 
@@ -72,7 +72,7 @@ import nhau. Package mới ngay dưới `pharma_lab/` phải được xếp vào
 | 1 | `cli/` | Entrypoint `uv run pharma-lab`, chỉ gọi xuống |
 | 2 | `e2e/`, `data_archive/` | Harness chạy agent end-to-end; lưu trữ dữ liệu lên Kaggle |
 | 3 | `evaluation/`, `orchestration/` | Dataset, retrieval qua backend, rerank, metrics; build và atomic publish `rag-final` |
-| 4 | `bundle/` | Export, embed và evaluation chunks dựa trên `pharma_agent.domain.corpus` |
+| 4 | `bundle/` | Export, embed và evaluation chunks theo hợp đồng bundle của lab |
 | 5 | `embeddings/` | Service embed local (llama.cpp) hoặc trên Kaggle |
 | 6 | `integrations/kaggle/` | Reconciliation, checkpoint, session và worker chạy trên Kaggle |
 | 7 | `corpus/` | Trích xuất PDF, crawl tờ hướng dẫn, canonical blocks, validation |
@@ -85,11 +85,8 @@ Quy tắc phụ thuộc được ép bằng import-linter (`[tool.importlinter]`
 chạy `uv run lint-imports`):
 
 - Thứ tự tầng ở bảng trên.
-- `integrations/kaggle/workers/` không import backend (`pharma_agent`) và không import
-  `config.paths`; mã worker được tải lên kernel Kaggle, nơi không có workspace pharma-lab.
-- `pharma_lab` chỉ dùng mặt công khai của backend: không `pharma_agent.api`, không
-  `pharma_agent.infra.persistence`. Danh sách module backend được dùng nằm trong
-  `tests/test_backend_public_api.py`.
+- `integrations/kaggle/workers/` không import `config.paths`; mã worker được tải lên kernel Kaggle, nơi không có workspace pharma-lab.
+- `pharma_lab` không import backend (`pharma_agent`); lab và backend chỉ trao đổi qua knowledge bundle. Ép bằng import-linter và `tests/test_no_backend_import.py`.
 
 ## CLI
 

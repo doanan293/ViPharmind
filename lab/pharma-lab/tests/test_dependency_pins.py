@@ -21,7 +21,7 @@ def test_direct_dependencies_are_pinned_local_or_shared_with_backend() -> None:
     backend = _load("../../services/backend/pyproject.toml")
     local_sources = {
         name
-        for name, source in config["tool"]["uv"]["sources"].items()
+        for name, source in config["tool"]["uv"].get("sources", {}).items()
         if "path" in source or "workspace" in source
     }
     backend_specifiers = {
@@ -40,11 +40,11 @@ def test_direct_dependencies_are_pinned_local_or_shared_with_backend() -> None:
             assert backend_specifiers.get(name) == item, item
 
 
-def test_backend_is_the_only_runtime_dependency() -> None:
+def test_lab_has_no_runtime_dependency_on_the_backend() -> None:
     config = _load("pyproject.toml")
     workspace = _load("../../pyproject.toml")["tool"]["uv"]["workspace"]
 
     # pharma-lab never ships, so its own libraries live in the dev group.
-    assert config["project"]["dependencies"] == ["pharma-agent"]
-    assert config["tool"]["uv"]["sources"]["pharma-agent"] == {"workspace": True}
+    assert config["project"]["dependencies"] == []
+    assert "sources" not in config["tool"]["uv"]
     assert {"services/backend", "lab/pharma-lab"} <= set(workspace["members"])

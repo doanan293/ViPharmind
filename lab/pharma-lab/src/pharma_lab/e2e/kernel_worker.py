@@ -149,7 +149,7 @@ def restore_inputs(config: Mapping, target: Path) -> Path:
         elif key == "golden":
             destination = target / "golden_e2e.jsonl"
         elif key == "requirements":
-            destination = target / "backend_requirements.txt"
+            destination = target / "lab_requirements.txt"
         else:
             destination = target / key
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -437,7 +437,7 @@ def run_e2e_worker(config: dict) -> CloudArtifact:
     with zipfile.ZipFile(SOURCE_ZIP) as archive:
         archive.extractall(source)
     with phases.phase("install_venv"):
-        python = install_venv(job_dir / "backend_requirements.txt", work / "venv")
+        python = install_venv(job_dir / "lab_requirements.txt", work / "venv")
     with phases.phase("qdrant"):
         qdrant = start_qdrant(str(config["qdrant_version"]), work / "qdrant")
     workspace = work / "workspace"
