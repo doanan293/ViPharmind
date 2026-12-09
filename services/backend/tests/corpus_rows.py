@@ -34,7 +34,6 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
     DocumentTable,
     ReleaseChunkTable,
     ReleaseTable,
-    SectionTable,
 )
 from pharma_agent.infra.persistence.postgres.database import Database
 
@@ -207,16 +206,6 @@ async def seed_release(
             )
         )
         await session.flush()
-        for section in sections:
-            session.add(
-                SectionTable(
-                    id=uuid.uuid4(),
-                    document_id=document_id,
-                    key=section.key,
-                    heading=section.heading,
-                )
-            )
-        await session.flush()
         chunks = chunk_document(document_id, document, sections, glossary, mappings)
         for section in sections:
             drafts[section.key] = [d for d in chunks if section.key in d.section_keys]
@@ -365,3 +354,36 @@ def hit_for(seeded: SeededRelease, position: int = 0, *, fusion: float = 0.9) ->
         fusion_score=fusion,
         matched_queries=[],
     )
+
+
+async def cite_chunk(
+    database: Database, chunk_version_id: uuid.UUID, release_id: uuid.UUID
+) -> None:
+    """Cite the chunk version from a new assistant message of a new user's conversation.
+
+    `message_citations` holds the chunk version and the release with ON DELETE RESTRICT,
+    as an answer that quoted them does.
+    """
+    user_id, conversation_id, message_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    values = {
+        "user": user_id,
+        "email": f"{user_id.hex[:12]}@example.com",
+        "conversation": conversation_id,
+        "message": message_id,
+        "chunk": chunk_version_id,
+        "release": release_id,
+        "now": NOW,
+    }
+    async with database.engine.begin() as connection:
+        for statement in (
+            'INSERT INTO "user" (id, email, hashed_password, is_active, is_superuser, '
+            "is_verified) VALUES (:user, :email, 'x', true, false, true)",
+            "INSERT INTO conversations (id, user_id, title, created_at, updated_at) "
+            "VALUES (:conversation, :user, 't', :now, :now)",
+            "INSERT INTO messages (id, conversation_id, role, content, status, "
+            "created_at) VALUES (:message, :conversation, 'assistant', 'a', 'complete', "
+            ":now)",
+            'INSERT INTO message_citations (message_id, "index", chunk_version_id, '
+            "release_id) VALUES (:message, 1, :chunk, :release)",
+        ):
+            await connection.execute(text(statement), values)

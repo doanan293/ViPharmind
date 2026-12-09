@@ -143,21 +143,28 @@ class CorpusService:
             CollectionNotFound: If the collection does not exist.
         """
         collection = await self._collection(collection_key)
+        # Listed once: the statuses after `retire` follow from `doomed`.
         summaries = await self._repository.list_releases(collection_key)
         doomed = releases_to_retire(
             [summary.release for summary in summaries],
             collection.current_release_id,
             keep,
         )
+        doomed_ids = {release.id for release in doomed}
         await self._repository.retire(
             [release.id for release in doomed], self._clock.now()
         )
 
+        def retired(summary: ReleaseSummary) -> bool:
+            return (
+                summary.release.status is ReleaseStatus.RETIRED
+                or summary.release.id in doomed_ids
+            )
+
         pending = [
             summary.release.id
-            for summary in await self._repository.list_releases(collection_key)
-            if summary.release.status is ReleaseStatus.RETIRED
-            and summary.chunk_count > 0
+            for summary in summaries
+            if retired(summary) and summary.chunk_count > 0
         ]
         points_updated = points_deleted = 0
         if pending:
@@ -183,11 +190,7 @@ class CorpusService:
             points_updated, points_deleted = len(live), len(dead)
 
         purge = await self._repository.purge_retired(collection.id)
-        live = [
-            summary.release.id
-            for summary in await self._repository.list_releases(collection_key)
-            if summary.release.status is not ReleaseStatus.RETIRED
-        ]
+        live = [summary.release.id for summary in summaries if not retired(summary)]
         await self._index.ensure_collection()
         orphaned = await self._index.delete_unreleased(collection.id, live)
         return GcReport(

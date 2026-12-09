@@ -8,13 +8,13 @@ from typing import Any
 
 from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.domain.corpus.enrichment import compose_embedding_text
 from pharma_agent.domain.corpus.models import (
     ChunkVersion,
     Collection,
+    CollectionNotFound,
     CorpusSnapshot,
     Document,
     IndexItem,
@@ -34,9 +34,8 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
     DocumentTable,
     ReleaseChunkTable,
     ReleaseTable,
-    SectionTable,
 )
-from pharma_agent.infra.persistence.postgres.tables import Base
+from pharma_agent.infra.persistence.postgres.tables import Base, MessageCitationTable
 
 ROWS_PER_STATEMENT = 500
 
@@ -148,33 +147,6 @@ async def _insert(
         await session.execute(statement)
 
 
-async def _delete_unreferenced(
-    session: AsyncSession,
-    table: type[ChunkVersionTable],
-    ids: Sequence[uuid.UUID],
-) -> tuple[int, int]:
-    """Delete rows, keeping those another table still references (FK RESTRICT).
-
-    Each batch runs in a savepoint; a batch blocked by a foreign key is retried row by row so
-    only the referenced rows survive. Returns (deleted, kept).
-    """
-    deleted = kept = 0
-    for batch in itertools.batched(ids, ROWS_PER_STATEMENT):
-        try:
-            async with session.begin_nested():
-                await session.execute(delete(table).where(table.id.in_(batch)))
-            deleted += len(batch)
-        except IntegrityError:
-            for row_id in batch:
-                try:
-                    async with session.begin_nested():
-                        await session.execute(delete(table).where(table.id == row_id))
-                    deleted += 1
-                except IntegrityError:
-                    kept += 1
-    return deleted, kept
-
-
 class PostgresCorpusRepository:
     """CorpusRepository over schema `corpus`; each method runs in its own transaction."""
 
@@ -197,6 +169,17 @@ class PostgresCorpusRepository:
         async with self._sessions() as session:
             row = await session.get(ReleaseTable, release_id)
         return _release(row) if row is not None else None
+
+    async def get_releases(
+        self, release_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, Release]:
+        """The releases among `release_ids` that exist, by id, in one query."""
+        if not release_ids:
+            return {}
+        query = select(ReleaseTable).where(ReleaseTable.id.in_(list(release_ids)))
+        async with self._sessions() as session:
+            rows = (await session.scalars(query)).all()
+        return {row.id: _release(row) for row in rows}
 
     async def find_release(
         self,
@@ -430,16 +413,24 @@ class PostgresCorpusRepository:
 
         Raises:
             ReleaseNotFound: No release has `release_id`.
+            CollectionNotFound: The collection was deleted; the transaction rolls back, so
+                it keeps no current release.
         """
         async with self._sessions.begin() as session:
             row = await session.get(ReleaseTable, release_id)
             if row is None:
                 raise ReleaseNotFound(str(release_id))
-            await session.execute(
+            served = await session.execute(
                 update(CollectionTable)
-                .where(CollectionTable.id == row.collection_id)
+                .where(
+                    CollectionTable.id == row.collection_id,
+                    CollectionTable.deleted_at.is_(None),
+                )
                 .values(current_release_id=release_id, updated_at=func.now())
+                .returning(CollectionTable.id)
             )
+            if served.scalar_one_or_none() is None:
+                raise CollectionNotFound(f"collection {row.collection_id} was deleted")
             await session.execute(
                 update(ReleaseTable)
                 .where(ReleaseTable.id == release_id)
@@ -463,9 +454,10 @@ class PostgresCorpusRepository:
     async def purge_retired(self, collection_id: uuid.UUID) -> PurgeResult:
         """Delete the rows only retired releases of the collection still hold.
 
-        Drops the retired releases' `release_chunks`, then chunk versions no release holds
-        (keeping those a citation still references), then sections and documents that no chunk
-        version or release chunk refers to. The release rows themselves stay.
+        Drops the retired releases' `release_chunks`, then, in one statement, chunk
+        versions no release chunk and no citation references, then documents no chunk
+        version or release chunk refers to. Every statement reads only the collection's
+        rows. The release rows themselves stay.
         """
         retired = select(ReleaseTable.id).where(
             ReleaseTable.collection_id == collection_id,
@@ -473,6 +465,9 @@ class PostgresCorpusRepository:
         )
         collection_documents = select(DocumentTable.id).where(
             DocumentTable.collection_id == collection_id
+        )
+        unplaced = ~exists().where(
+            ReleaseChunkTable.chunk_version_id == ChunkVersionTable.id
         )
         async with self._sessions.begin() as session:
             placements = (
@@ -482,38 +477,28 @@ class PostgresCorpusRepository:
                     .returning(ReleaseChunkTable.chunk_version_id)
                 )
             ).all()
-            orphan_chunks = (
+            orphans = (
+                await session.execute(
+                    select(func.count()).where(
+                        ChunkVersionTable.document_id.in_(collection_documents),
+                        unplaced,
+                    )
+                )
+            ).scalar_one()
+            chunks_deleted = len(
                 (
                     await session.execute(
-                        select(ChunkVersionTable.id)
+                        delete(ChunkVersionTable)
                         .where(
                             ChunkVersionTable.document_id.in_(collection_documents),
+                            unplaced,
+                            # A cited chunk stays, so old answers keep their sources.
                             ~exists().where(
-                                ReleaseChunkTable.chunk_version_id
+                                MessageCitationTable.chunk_version_id
                                 == ChunkVersionTable.id
                             ),
                         )
-                        .order_by(ChunkVersionTable.id)
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            chunks_deleted, chunks_kept = await _delete_unreferenced(
-                session, ChunkVersionTable, orphan_chunks
-            )
-            live_documents = select(ChunkVersionTable.document_id).union(
-                select(ReleaseChunkTable.document_id)
-            )
-            sections_deleted = len(
-                (
-                    await session.execute(
-                        delete(SectionTable)
-                        .where(
-                            SectionTable.document_id.in_(collection_documents),
-                            SectionTable.document_id.not_in(live_documents),
-                        )
-                        .returning(SectionTable.id)
+                        .returning(ChunkVersionTable.id)
                     )
                 ).all()
             )
@@ -523,7 +508,12 @@ class PostgresCorpusRepository:
                         delete(DocumentTable)
                         .where(
                             DocumentTable.collection_id == collection_id,
-                            DocumentTable.id.not_in(live_documents),
+                            ~exists().where(
+                                ChunkVersionTable.document_id == DocumentTable.id
+                            ),
+                            ~exists().where(
+                                ReleaseChunkTable.document_id == DocumentTable.id
+                            ),
                         )
                         .returning(DocumentTable.id)
                     )
@@ -532,7 +522,6 @@ class PostgresCorpusRepository:
         return PurgeResult(
             release_chunks_deleted=len(placements),
             chunk_versions_deleted=chunks_deleted,
-            chunk_versions_kept=chunks_kept,
-            sections_deleted=sections_deleted,
+            chunk_versions_kept=orphans - chunks_deleted,
             documents_deleted=documents_deleted,
         )

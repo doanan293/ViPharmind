@@ -7344,6 +7344,10 @@ export const getDocumentsUploadUrl = (collectionId: string) => {
 }
 
 /**
+ * Read an uploaded `.md` or `.txt` file as a draft document; nothing is saved.
+ *
+ * Only editors of the collection may upload. A body larger than the file limit is
+ * refused with 413 before the file is read.
  * @summary Documents:Upload
  */
 export const documentsUpload = async (

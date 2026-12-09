@@ -44,7 +44,9 @@ class World:
         self.accounts = InMemoryAccounts()
         self.organizations = InMemoryOrganizations(self.accounts)
         self.adapters = CorpusAdapters()
-        self.collections = InMemoryCollections(self.adapters.repository)
+        self.collections = InMemoryCollections(
+            self.adapters.repository, self.organizations
+        )
         self.audit = InMemoryAuditLog()
         self.sources = InMemorySources(self.collections)
         self.me = self.accounts.add(email="me@example.com").id
@@ -272,3 +274,46 @@ async def test_an_update_applies_both_changes_in_one_transaction() -> None:
         AuditAction.COLLECTION_RENAMED,
         AuditAction.COLLECTION_VISIBILITY_CHANGED,
     ]
+
+
+async def test_delete_purges_the_authored_content_once() -> None:
+    w = World()
+    created = await w.service.create(w.owner(), title="x", owner_organization_id=None)
+    await w.service.delete(w.owner(), created.id)
+    assert w.sources.purge_calls == [created.id]
+
+
+async def test_the_visible_list_reads_releases_and_organizations_once() -> None:
+    w = World()
+    for title in ("x", "y"):
+        created = await w.service.create(
+            w.owner(), title=title, owner_organization_id=w.org.id
+        )
+        await build_importer(w.adapters, FakeEmbedder())(
+            in_collection(small_bundle(), created.key),
+            embeddings=small_bundle_embeddings,
+            publish=True,
+        )
+    releases = w.adapters.repository.release_reads
+    names = w.collections.name_reads
+
+    groups = await w.service.visible(w.owner())
+
+    [group] = groups.organizations
+    assert group.name == "Khoa Dược"
+    assert [view.owner_name for view in group.items] == ["Khoa Dược"] * 2
+    assert [view.current_release_number for view in group.items] == [1, 1]
+    assert w.adapters.repository.release_reads - releases == 1
+    assert w.collections.name_reads - names == 1
+
+
+async def test_the_overview_counts_documents_in_one_call() -> None:
+    w = World()
+    for title in ("x", "y"):
+        await w.service.create(w.owner(), title=title, owner_organization_id=None)
+    counts = w.sources.count_reads
+
+    stats = await w.service.overview(actor(w.me, superadmin=True))
+
+    assert [s.documents for s in stats] == [0, 0]
+    assert w.sources.count_reads - counts == 1

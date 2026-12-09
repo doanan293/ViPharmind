@@ -9,7 +9,6 @@ from pharma_agent.infra.persistence.postgres.metadata import (
 CORPUS_TABLES = {
     "collections",
     "documents",
-    "sections",
     "chunk_versions",
     "releases",
     "release_chunks",

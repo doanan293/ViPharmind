@@ -25,7 +25,7 @@ IDS_PER_REQUEST = 500
 POINTS_PER_UPSERT = 256
 OPERATIONS_PER_BATCH = 100
 TENANT_FIELD = "collection_id"
-KEYWORD_PAYLOAD_FIELDS = ("release_ids", "document_id")
+KEYWORD_PAYLOAD_FIELDS = ("release_ids",)
 
 
 def physical_collection_name(model: str) -> str:

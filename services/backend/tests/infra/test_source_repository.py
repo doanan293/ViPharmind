@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import insert, text
+from sqlalchemy import event, insert, text
 
 from pharma_agent.domain.corpus.bundle import (
     ColloquialMappingRecord,
@@ -13,6 +13,7 @@ from pharma_agent.domain.corpus.bundle import (
 )
 from pharma_agent.domain.corpus.models import (
     Collection,
+    CollectionNotFound,
     CollectionOwner,
     collection_id_for,
 )
@@ -154,7 +155,7 @@ async def test_one_open_job_per_collection(database: Database) -> None:
             await jobs.create(replace(job, id=uuid.uuid4()), t)
     assert await jobs.open_for(collection.id) == job
     done = replace(job, status=JobStatus.READY, progress=100, finished_at=NOW)
-    await jobs.update(done)
+    assert await jobs.update(done, expected=job)
     assert await jobs.get(job.id) == done
     assert await jobs.open_for(collection.id) is None
     assert await jobs.list_recent(limit=5) == [done]
@@ -183,3 +184,91 @@ async def test_purging_a_deleted_collection_removes_its_content(
     assert await repo.colloquial(collection.id) == []
     assert await collections.deleted_with_releases() == []
     assert await repo.text_usage(CollectionOwner(user_id=user)) == 0
+
+
+def queued_job(collection_id: uuid.UUID) -> IngestJob:
+    return IngestJob(
+        id=uuid.uuid4(),
+        collection_id=collection_id,
+        release_id=None,
+        status=JobStatus.QUEUED,
+        step=JobStep.BUNDLE,
+        progress=0,
+        error=None,
+        requested_by=None,
+        attempts=0,
+        created_at=NOW,
+        started_at=None,
+        finished_at=None,
+    )
+
+
+async def test_a_job_update_applies_only_over_the_state_it_expects(
+    database: Database,
+) -> None:
+    _, collection = await setup(database)
+    jobs = PostgresIngestJobRepository(database.sessions)
+    job = queued_job(collection.id)
+    async with PostgresTransactionFactory(database.sessions).begin() as t:
+        await jobs.create(job, t)
+    running = replace(job, status=JobStatus.RUNNING, attempts=1, started_at=NOW)
+    assert await jobs.update(running, expected=job)
+    stale = replace(job, status=JobStatus.FAILED, error="STALE", finished_at=NOW)
+    assert not await jobs.update(stale, expected=job)
+    assert await jobs.get(job.id) == running
+
+
+async def test_a_job_for_a_missing_collection_is_not_found(database: Database) -> None:
+    await setup(database)
+    jobs = PostgresIngestJobRepository(database.sessions)
+    with pytest.raises(CollectionNotFound):
+        async with PostgresTransactionFactory(database.sessions).begin() as t:
+            await jobs.create(queued_job(uuid.uuid4()), t)
+
+
+async def test_a_document_for_a_missing_collection_is_not_found(
+    database: Database,
+) -> None:
+    await setup(database)
+    repo = PostgresSourceRepository(database.sessions)
+    missing = Collection(id=uuid.uuid4(), key="gone", title="t")
+    with pytest.raises(CollectionNotFound):
+        async with PostgresTransactionFactory(database.sessions).begin() as t:
+            await repo.create_document(document(missing, "a", "xx"), t)
+
+
+async def test_listing_documents_does_not_load_their_text(database: Database) -> None:
+    _, collection = await setup(database)
+    repo = PostgresSourceRepository(database.sessions)
+    async with PostgresTransactionFactory(database.sessions).begin() as t:
+        await repo.create_document(document(collection, "a", "xxxx"), t)
+    statements: list[str] = []
+
+    def record(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    event.listen(database.engine.sync_engine, "before_cursor_execute", record)
+    try:
+        [listed] = await repo.list_documents(collection.id)
+    finally:
+        event.remove(database.engine.sync_engine, "before_cursor_execute", record)
+
+    assert (listed.key, listed.char_count) == ("a", 4)
+    assert not hasattr(listed, "markdown")
+    [select] = [s for s in statements if "source_documents" in s]
+    assert "markdown" not in select
+
+
+async def test_document_counts_cover_several_collections_at_once(
+    database: Database,
+) -> None:
+    _, collection = await setup(database)
+    repo = PostgresSourceRepository(database.sessions)
+    async with PostgresTransactionFactory(database.sessions).begin() as t:
+        await repo.create_document(document(collection, "a", "x"), t)
+        await repo.create_document(document(collection, "b", "y"), t)
+    empty = uuid.uuid4()
+    assert await repo.count_documents_many([collection.id, empty]) == {
+        collection.id: 2,
+        empty: 0,
+    }

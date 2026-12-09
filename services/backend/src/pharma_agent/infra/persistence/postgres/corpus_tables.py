@@ -114,29 +114,11 @@ class DocumentTable(Base):
     source_title: Mapped[str] = mapped_column(Text, nullable=False)
 
 
-class SectionTable(Base):
-    """A section of a document, keyed within its document."""
-
-    __tablename__ = "sections"
-    __table_args__ = (
-        UniqueConstraint("document_id", "key", name="uq_sections_document_key"),
-        {"schema": CORPUS_SCHEMA},
-    )
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("corpus.documents.id", ondelete="CASCADE"), nullable=False
-    )
-    key: Mapped[str] = mapped_column(String(400), nullable=False)
-    heading: Mapped[str] = mapped_column(Text, nullable=False)
-
-
 class ChunkVersionTable(Base):
     """A chunk of a document: whole consecutive sections, or one part of a long section."""
 
     __tablename__ = "chunk_versions"
     __table_args__ = (
-        Index("ix_chunk_versions_embedding_text_sha256", "embedding_text_sha256"),
         Index("ix_chunk_versions_document_ordinal", "document_id", "ordinal"),
         {"schema": CORPUS_SCHEMA},
     )
@@ -206,12 +188,9 @@ class ReleaseChunkTable(Base):
 
     __tablename__ = "release_chunks"
     __table_args__ = (
-        Index(
-            "ix_release_chunks_release_document_ordinal",
-            "release_id",
-            "document_id",
-            "ordinal",
-        ),
+        # Purge finds the documents release chunks still use; the primary key leads
+        # with release_id, which covers reads of one release.
+        Index("ix_release_chunks_document_id", "document_id"),
         Index("ix_release_chunks_chunk_version_id", "chunk_version_id"),
         {"schema": CORPUS_SCHEMA},
     )

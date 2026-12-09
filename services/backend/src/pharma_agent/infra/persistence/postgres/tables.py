@@ -54,6 +54,8 @@ class UserTable(SQLAlchemyBaseUserTableUUID, Base):
         ),
         # Lookups compare lower(email); the plain unique index is case-sensitive.
         Index("uq_user_email_lower", text("lower(email)"), unique=True),
+        # The admin user list pages by (created_at, id).
+        Index("ix_user_created_id", "created_at", "id"),
     )
 
     # fastapi-users types `email` as str. Phone-only accounts store NULL, so the column is
@@ -105,6 +107,8 @@ class AccessTokenTable(SQLAlchemyBaseAccessTokenTableUUID, Base):
     """fastapi-users database sessions behind the `pharma_session` cookie."""
 
     __tablename__ = "access_tokens"
+    # A user's sessions are listed and revoked by user, newest first.
+    __table_args__ = (Index("ix_access_tokens_user_created", "user_id", "created_at"),)
 
     user_agent: Mapped[str] = mapped_column(
         String(255), nullable=False, server_default=""
@@ -209,6 +213,8 @@ class FeedbackTable(Base):
     __tablename__ = "feedback"
     __table_args__ = (
         UniqueConstraint("user_id", "message_id", name="uq_feedback_user_message"),
+        # Feedback is read and cascaded by message; the unique key leads with user_id.
+        Index("ix_feedback_message_id", "message_id"),
     )
 
     feedback_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -274,6 +280,8 @@ class OrganizationTable(Base):
     """An organization with its optional quota overrides; NULL uses the configured default."""
 
     __tablename__ = "organizations"
+    # The admin organization list pages by (created_at, id).
+    __table_args__ = (Index("ix_organizations_created_id", "created_at", "id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -325,6 +333,8 @@ class OrganizationInvitationTable(Base):
             postgresql_where=text("status IN ('pending_approval', 'sent')"),
         ),
         Index("ix_organization_invitations_token_hash", "token_hash", unique=True),
+        # The open-invitation index is partial: listing every invitation needs this one.
+        Index("ix_organization_invitations_organization_id", "organization_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)

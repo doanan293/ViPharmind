@@ -9,15 +9,19 @@ import pytest
 
 from pharma_agent.application.corpus.collections import CollectionService, QuotaPolicy
 from pharma_agent.application.corpus.content import ContentService, DocumentInput
-from pharma_agent.application.corpus.errors import PublishInProgress
+from pharma_agent.application.corpus.errors import (
+    CollectionNotFoundForActor,
+    PublishInProgress,
+)
 from pharma_agent.application.corpus.jobs import PublishService
 from pharma_agent.application.errors import ForbiddenRole, InvalidInput
 from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.audit.models import AuditAction
-from pharma_agent.domain.corpus.models import Visibility
-from pharma_agent.domain.corpus.source import JobStatus, JobStep
+from pharma_agent.domain.corpus.models import CollectionNotFound, Visibility
+from pharma_agent.domain.corpus.source import IngestJob, JobStatus, JobStep
 from pharma_agent.domain.organizations.models import Organization
 from pharma_agent.domain.retrieval.ports import RetrievalError
+from pharma_agent.domain.shared.transaction import Transaction
 from tests.account_fakes import START, InMemoryAccounts, MutableClock
 from tests.collection_fakes import (
     InMemoryCollections,
@@ -285,7 +289,7 @@ async def test_a_publish_requested_by_a_deleted_account_has_no_audit_actor() -> 
     job = await w.service.publish(w.editor(), collection)
     stored = await w.jobs.get(job.id)
     assert stored is not None
-    await w.jobs.update(replace(stored, requested_by=None))
+    w.jobs.rows[job.id] = replace(stored, requested_by=None)
     done = await w.service.run(job.id)
     assert done.status is JobStatus.READY
     assert w.audit.events[-1].actor_user_id is None
@@ -308,3 +312,70 @@ async def test_authored_collection_publish_embeds_without_bundle_vectors() -> No
     assert summary.release.stats is not None
     assert summary.release.stats.embeddings_from_bundle == 0
     assert summary.release.stats.embeddings_computed == len(embedded)
+
+
+class GatedEmbedder(FakeEmbedder):
+    """Holds every embedding call until `gate` opens; `entered` tells it started."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.entered = asyncio.Event()
+        self.gate = asyncio.Event()
+
+    @override
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        self.entered.set()
+        await self.gate.wait()
+        return await super().embed(texts)
+
+
+async def test_a_stale_runner_stops_once_a_newer_job_took_over() -> None:
+    embedder = GatedEmbedder()
+    w = World(embedder=embedder)
+    collection = await w.collection_with_a_document()
+    old = await w.service.publish(w.editor(), collection)
+    runner = asyncio.create_task(w.service.run(old.id))
+    await embedder.entered.wait()
+    w.clock.advance(seconds=STALE_AFTER.total_seconds() + 1)
+    new = await w.service.publish(w.editor(), collection)
+    embedder.gate.set()
+
+    finished = await runner
+
+    assert finished.status is JobStatus.FAILED
+    stored_old = await w.jobs.get(old.id)
+    assert stored_old is not None and stored_old.status is JobStatus.FAILED
+    assert stored_old.error is not None and stored_old.error.startswith("STALE")
+    stored_new = await w.jobs.get(new.id)
+    assert stored_new is not None and stored_new.status is JobStatus.QUEUED
+    view = await w.collection_service.get(w.editor(), collection)
+    assert view.current_release_id is None
+
+
+class VanishingCollectionJobs(InMemoryJobs):
+    """The collection is deleted between the publish checks and the job insert."""
+
+    @override
+    async def create(self, job: IngestJob, tx: Transaction) -> None:
+        raise CollectionNotFound(str(job.collection_id))
+
+
+async def test_a_job_for_a_collection_deleted_meanwhile_is_not_found() -> None:
+    w = World()
+    collection = await w.collection_with_a_document()
+    w.service._jobs = VanishingCollectionJobs()
+    with pytest.raises(CollectionNotFoundForActor):
+        await w.service.publish(w.editor(), collection)
+
+
+async def test_recent_jobs_read_their_releases_in_one_call() -> None:
+    w = World()
+    for _ in range(2):
+        collection = await w.collection_with_a_document()
+        await w.service.run((await w.service.publish(w.editor(), collection)).id)
+    reads = w.adapters.repository.release_reads
+
+    views = await w.service.recent(actor(w.me, superadmin=True), limit=10)
+
+    assert [view.release_number for view in views] == [1, 1]
+    assert w.adapters.repository.release_reads - reads == 1

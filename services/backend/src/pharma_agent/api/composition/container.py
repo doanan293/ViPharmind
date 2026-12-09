@@ -38,6 +38,7 @@ from pharma_agent.domain.llm.port import LlmPort
 from pharma_agent.domain.observability.tracing import NullTracing, Tracing
 from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.domain.shared.clock import SystemClock
+from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.observability.langfuse_tracing import LangfuseTracing
 from pharma_agent.infra.openai_client import build_async_openai
 from pharma_agent.infra.persistence.postgres.citation_reader import (
@@ -62,6 +63,8 @@ logger = logging.getLogger(__name__)
 HealthCheck = Callable[[], Awaitable[bool]]
 
 CORPUS_NOT_READY = "CORPUS_NOT_READY"
+# How long shutdown waits for in-process publish jobs before cancelling them.
+JOB_DRAIN_TIMEOUT_SECONDS = 30.0
 
 
 @dataclass
@@ -103,6 +106,30 @@ def _corpus_check(agent: Application, settings: Settings) -> HealthCheck:
         return True
 
     return check
+
+
+def _corpus_embedder(settings: Settings, stack: AsyncExitStack) -> Embedder:
+    """The embedder publishing uses; its client closes with `stack`."""
+    embedding = settings.retrieval.embedding
+    # Publishing embeds documents, not chat turns, so this client does not ask for
+    # tracing. With Langfuse on, the chat side instruments the OpenAI SDK process-wide,
+    # so these calls are recorded too.
+    embed_client = build_async_openai(
+        api_key=embedding.api_key,
+        base_url=embedding.base_url,
+        timeout=embedding.timeout_seconds,
+        max_retries=embedding.max_retries,
+        traced=False,
+    )
+    stack.push_async_callback(embed_client.close)
+    return OpenAiEmbedder(
+        embed_client, model=embedding.model, dimension=embedding.dimension
+    )
+
+
+async def _drain(dispatcher: InProcessDispatcher) -> None:
+    # Read at shutdown, so the timeout is whatever the module holds then.
+    await dispatcher.drain(cancel_after=JOB_DRAIN_TIMEOUT_SECONDS)
 
 
 @asynccontextmanager
@@ -163,23 +190,7 @@ async def open_container(
                 check_compatibility=False,
             )
             stack.push_async_callback(qdrant.close)
-            corpus_embedder = embedder
-            if corpus_embedder is None:
-                embedding = settings.retrieval.embedding
-                # Publishing embeds documents, not chat turns, so this client does not ask
-                # for tracing. With Langfuse on, the chat side instruments the OpenAI SDK
-                # process-wide, so these calls are recorded too.
-                embed_client = build_async_openai(
-                    api_key=embedding.api_key,
-                    base_url=embedding.base_url,
-                    timeout=embedding.timeout_seconds,
-                    max_retries=embedding.max_retries,
-                    traced=False,
-                )
-                stack.push_async_callback(embed_client.close)
-                corpus_embedder = OpenAiEmbedder(
-                    embed_client, model=embedding.model, dimension=embedding.dimension
-                )
+            corpus_embedder = embedder or _corpus_embedder(settings, stack)
             index = QdrantVectorIndex(
                 qdrant,
                 model=corpus_embedder.model,
@@ -202,6 +213,11 @@ async def open_container(
                 embedder=corpus_embedder,
                 clock=clock,
             )
+            dispatcher = container.publishing.dispatcher
+            if isinstance(dispatcher, InProcessDispatcher):
+                # Pushed after the Qdrant and embedding clients, so it runs before they
+                # close: jobs finish (or are cancelled) while their clients still work.
+                stack.push_async_callback(_drain, dispatcher)
             if settings.llm.configured or llm is not None:
                 agent = build_application(
                     settings,

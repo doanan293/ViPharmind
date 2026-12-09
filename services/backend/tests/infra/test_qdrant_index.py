@@ -57,7 +57,8 @@ async def test_ensure_collection_creates_the_layout_once(
     sparse = info.config.params.sparse_vectors
     assert sparse is not None
     assert sparse[BM25_SPARSE_VECTOR_NAME].modifier is models.Modifier.IDF
-    assert set(info.payload_schema) == {"collection_id", "release_ids", "document_id"}
+    # Points carry document_id, but no query filters on it, so it has no index.
+    assert set(info.payload_schema) == {"collection_id", "release_ids"}
     tenant = info.payload_schema["collection_id"].params
     assert isinstance(tenant, models.KeywordIndexParams) and tenant.is_tenant is True
     aliases = (await qdrant_client.get_aliases()).aliases

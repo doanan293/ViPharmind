@@ -13,22 +13,23 @@ from datetime import datetime, timedelta
 
 from pydantic import BaseModel
 
+from pharma_agent.application.corpus.access import CollectionAccess
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
     PublishInProgress,
-    SystemCollectionReadOnly,
 )
 from pharma_agent.application.corpus.import_bundle import ImportKnowledgeBundle
 from pharma_agent.application.corpus.service import CorpusService
 from pharma_agent.application.errors import ForbiddenRole, InvalidInput
-from pharma_agent.domain.access import policy
 from pharma_agent.domain.access.models import Actor
-from pharma_agent.domain.audit.models import AuditAction, new_event
+from pharma_agent.domain.audit.models import AuditAction
 from pharma_agent.domain.audit.ports import AuditLog
 from pharma_agent.domain.corpus.authoring import build_bundle
 from pharma_agent.domain.corpus.models import (
     Collection,
+    CollectionNotFound,
     NoEarlierRelease,
+    Release,
     ReleaseStatus,
 )
 from pharma_agent.domain.corpus.ports import CollectionRepository, CorpusRepository
@@ -55,6 +56,10 @@ ERROR_MAX_CHARS = 500
 
 
 logger = logging.getLogger(__name__)
+
+
+class JobSuperseded(Exception):
+    """Another writer changed the job first: this runner stops without writing."""
 
 
 class JobView(BaseModel):
@@ -117,12 +122,23 @@ class PublishService:
         self._max_attempts = max_attempts
         # An open job older than this has no runner left (crash, lost task, timeout).
         self._stale_after = stale_after
+        self._access = CollectionAccess(collections, clock)
 
     async def _view(self, job: IngestJob) -> JobView:
-        number = None
-        if job.release_id is not None:
-            release = await self._corpus.get_release(job.release_id)
-            number = None if release is None else release.number
+        [view] = await self._views([job])
+        return view
+
+    async def _views(self, jobs: list[IngestJob]) -> list[JobView]:
+        """Views of `jobs`; their releases are read in one call."""
+        releases = await self._corpus.get_releases(
+            [job.release_id for job in jobs if job.release_id is not None]
+        )
+        return [self._job_view(job, releases) for job in jobs]
+
+    @staticmethod
+    def _job_view(job: IngestJob, releases: dict[uuid.UUID, Release]) -> JobView:
+        release = None if job.release_id is None else releases.get(job.release_id)
+        number = None if release is None else release.number
         return JobView(
             id=job.id,
             collection_id=job.collection_id,
@@ -138,20 +154,17 @@ class PublishService:
         )
 
     async def _visible(self, actor: Actor, collection_id: uuid.UUID) -> Collection:
-        collection = await self._collections.get(collection_id)
-        if collection is None or not policy.can_view_collection(actor, collection):
-            raise CollectionNotFoundForActor(str(collection_id))
-        return collection
+        return await self._access.visible(actor, collection_id)
 
     async def _writable(self, actor: Actor, collection_id: uuid.UUID) -> Collection:
-        collection = await self._visible(actor, collection_id)
-        if collection.is_system:
-            raise SystemCollectionReadOnly(
-                "the system corpus is imported, not published"
-            )
-        if not policy.can_edit_collection(actor, collection):
-            raise ForbiddenRole("your role cannot publish this collection")
-        return collection
+        # The system corpus is imported, never published from authored content.
+        return await self._access.writable(actor, collection_id)
+
+    async def _write(self, job: IngestJob, *, expected: IngestJob) -> IngestJob:
+        """Store `job` over `expected`, or raise JobSuperseded if someone else wrote first."""
+        if not await self._jobs.update(job, expected=expected):
+            raise JobSuperseded(str(job.id))
+        return job
 
     async def publish(self, actor: Actor, collection_id: uuid.UUID) -> JobView:
         """Queue a publish job for the collection and hand it to the dispatcher.
@@ -176,14 +189,15 @@ class PublishService:
         if open_job is not None:
             if not self._is_stale(open_job):
                 raise PublishInProgress("the collection is already being published")
-            await self._jobs.update(
-                replace(
-                    open_job,
-                    status=JobStatus.FAILED,
-                    error="STALE: no runner finished the job",
-                    finished_at=self._clock.now(),
-                )
+            stale = replace(
+                open_job,
+                status=JobStatus.FAILED,
+                error="STALE: no runner finished the job",
+                finished_at=self._clock.now(),
             )
+            if not await self._jobs.update(stale, expected=open_job):
+                # Its runner wrote in the meantime, so the job is not abandoned.
+                raise PublishInProgress("the collection is already being published")
         job = IngestJob(
             id=uuid.uuid4(),
             collection_id=collection_id,
@@ -205,18 +219,23 @@ class PublishService:
             raise PublishInProgress(
                 "the collection is already being published"
             ) from exc
+        except CollectionNotFound as exc:
+            # Deleted between the checks above and the insert.
+            raise CollectionNotFoundForActor(str(collection_id)) from exc
         # After the commit, so the runner always finds the job. A job nothing will run must
         # not hold the collection's single open slot.
         try:
             await self._dispatcher.enqueue(job.id)
         except Exception:
+            # Unless a runner took the job already: then its state stands.
             await self._jobs.update(
                 replace(
                     job,
                     status=JobStatus.FAILED,
                     error="DISPATCH_FAILED: the job could not be queued",
                     finished_at=self._clock.now(),
-                )
+                ),
+                expected=job,
             )
             raise
         # The dispatcher may have started or, inline, finished the job: report its state.
@@ -234,9 +253,7 @@ class PublishService:
         """
         if not actor.is_superadmin:
             raise ForbiddenRole("only superadmins list every job")
-        return [
-            await self._view(job) for job in await self._jobs.list_recent(limit=limit)
-        ]
+        return await self._views(await self._jobs.list_recent(limit=limit))
 
     async def get_job(self, actor: Actor, job_id: uuid.UUID) -> JobView:
         """Return one job of a collection the actor can see.
@@ -251,82 +268,106 @@ class PublishService:
         return await self._view(job)
 
     async def run(self, job_id: uuid.UUID) -> JobView:
-        """Do the job. Raises while retries remain, so the dispatcher runs it again."""
+        """Do the job. Raises while retries remain, so the dispatcher runs it again.
+
+        Every write is a compare-and-set over the job's last state: once another writer
+        changed it (a publish marked it stale and queued a newer job), this runner stops
+        and writes nothing more.
+        """
         job = await self._jobs.get(job_id)
         if job is None:
             raise InvalidInput(f"job {job_id} does not exist")
         if not job.is_open:
             return await self._view(job)
-        job = replace(
-            job,
-            status=JobStatus.RUNNING,
-            step=JobStep.BUNDLE,
-            progress=STEP_PROGRESS[JobStep.BUNDLE],
-            attempts=job.attempts + 1,
-            started_at=job.started_at or self._clock.now(),
-            error=None,
-        )
-        await self._jobs.update(job)
         try:
-            job = await self._import(job)
+            return await self._run(job)
+        except JobSuperseded:
+            logger.warning("job %s was taken over; its runner stops", job_id)
+            current = await self._jobs.get(job_id)
+            return await self._view(current or job)
+
+    async def _run(self, queued: IngestJob) -> JobView:
+        job = await self._write(
+            replace(
+                queued,
+                status=JobStatus.RUNNING,
+                step=JobStep.BUNDLE,
+                progress=STEP_PROGRESS[JobStep.BUNDLE],
+                attempts=queued.attempts + 1,
+                started_at=queued.started_at or self._clock.now(),
+                error=None,
+            ),
+            expected=queued,
+        )
+        progress = [job]
+        try:
+            job = await self._import(job, progress)
+        except JobSuperseded:
+            raise
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"[:ERROR_MAX_CHARS]
-            if job.attempts < self._max_attempts:
-                await self._jobs.update(
-                    replace(job, status=JobStatus.QUEUED, error=error)
+            last = progress[-1]
+            if last.attempts < self._max_attempts:
+                await self._write(
+                    replace(last, status=JobStatus.QUEUED, error=error), expected=last
                 )
                 raise
-            failed = replace(
-                job,
-                status=JobStatus.FAILED,
-                error=error,
-                finished_at=self._clock.now(),
+            failed = await self._write(
+                replace(
+                    last,
+                    status=JobStatus.FAILED,
+                    error=error,
+                    finished_at=self._clock.now(),
+                ),
+                expected=last,
             )
-            await self._jobs.update(failed)
             return await self._view(failed)
         return await self._view(job)
 
-    async def _import(self, job: IngestJob) -> IngestJob:
+    async def _import(self, job: IngestJob, progress: list[IngestJob]) -> IngestJob:
+        """Publish the job's collection; `progress` ends with the job as last stored."""
         collection = await self._collections.get(job.collection_id)
         if collection is None:
             raise InvalidInput("the collection was deleted")
         bundle = build_bundle(
             collection,
-            await self._sources.list_documents(collection.id),
+            await self._sources.load_documents(collection.id),
             await self._sources.glossary(collection.id),
             await self._sources.colloquial(collection.id),
         )
-        current = job
 
         async def on_step(step: JobStep) -> None:
-            nonlocal current
-            current = replace(current, step=step, progress=STEP_PROGRESS[step])
-            await self._jobs.update(current)
+            last = progress[-1]
+            progress.append(
+                await self._write(
+                    replace(last, step=step, progress=STEP_PROGRESS[step]),
+                    expected=last,
+                )
+            )
 
         report = await self._importer(
             bundle, embeddings=lambda _model, _dims: {}, publish=True, on_step=on_step
         )
-        done = replace(
-            current,
-            status=JobStatus.READY,
-            step=JobStep.PUBLISH,
-            progress=100,
-            release_id=report.release.id,
-            finished_at=self._clock.now(),
+        last = progress[-1]
+        done = await self._write(
+            replace(
+                last,
+                status=JobStatus.READY,
+                step=JobStep.PUBLISH,
+                progress=100,
+                release_id=report.release.id,
+                finished_at=self._clock.now(),
+            ),
+            expected=last,
         )
-        await self._jobs.update(done)
-        event = new_event(
+        event = self._access.event(
             Actor(
                 job.requested_by or uuid.UUID(int=0),
                 is_superadmin=False,
                 memberships={},
             ),
             AuditAction.COLLECTION_PUBLISHED,
-            self._clock.now(),
-            organization_id=collection.owner_organization_id,
-            subject_user_id=collection.owner_user_id,
-            collection_id=collection.id,
-            title=collection.title,
+            collection,
             release=report.release.number,
             outcome=report.outcome.value,
         )
@@ -378,14 +419,10 @@ class PublishService:
             raise InvalidInput("there is no earlier release to go back to") from exc
         async with self._tx.begin() as tx:
             await self._audit.record(
-                new_event(
+                self._access.event(
                     actor,
                     AuditAction.COLLECTION_ROLLED_BACK,
-                    self._clock.now(),
-                    organization_id=collection.owner_organization_id,
-                    subject_user_id=collection.owner_user_id,
-                    collection_id=collection.id,
-                    title=collection.title,
+                    collection,
                     release=release.number,
                 ),
                 tx,

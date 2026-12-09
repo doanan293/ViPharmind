@@ -135,7 +135,6 @@ class ReleaseStats(_Frozen):
     """Row and embedding counts recorded for one release."""
 
     documents: int = 0
-    sections: int = 0
     chunks: int = 0
     glossary_entries: int = 0
     colloquial_mappings: int = 0
@@ -250,7 +249,6 @@ class PurgeResult(_Frozen):
     release_chunks_deleted: int = 0
     chunk_versions_deleted: int = 0
     chunk_versions_kept: int = 0
-    sections_deleted: int = 0
     documents_deleted: int = 0
 
 

@@ -1,6 +1,7 @@
 """SourceRepository over the authored-content tables of schema `corpus`."""
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
@@ -11,8 +12,12 @@ from pharma_agent.domain.corpus.bundle import (
     DocumentKind,
     GlossaryEntry,
 )
-from pharma_agent.domain.corpus.models import CollectionOwner
-from pharma_agent.domain.corpus.source import DocumentKeyConflict, SourceDocument
+from pharma_agent.domain.corpus.models import CollectionNotFound, CollectionOwner
+from pharma_agent.domain.corpus.source import (
+    DocumentKeyConflict,
+    DocumentSummary,
+    SourceDocument,
+)
 from pharma_agent.domain.shared.transaction import Transaction
 from pharma_agent.infra.persistence.postgres.corpus_tables import (
     CollectionTable,
@@ -20,12 +25,31 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
     GlossaryEntryTable,
     SourceDocumentTable,
 )
+from pharma_agent.infra.persistence.postgres.integrity import violated_constraint
 from pharma_agent.infra.persistence.postgres.transaction import session_of
 
 _doc = SourceDocumentTable.__table__.c
 _gloss = GlossaryEntryTable.__table__.c
 _coll = ColloquialMappingTable.__table__.c
 _c = CollectionTable.__table__.c
+
+COLLECTION_FOREIGN_KEY = "fk_source_documents_collection_id_collections"
+UNIQUE_KEY = "uq_source_documents_collection_key"
+# Every column but the text, for lists that show documents without opening them.
+SUMMARY_COLUMNS = (
+    _doc.id,
+    _doc.collection_id,
+    _doc.key,
+    _doc.title,
+    _doc.kind,
+    _doc.source_title,
+    _doc.source_url,
+    _doc.char_count,
+    _doc.created_by,
+    _doc.created_at,
+    _doc.updated_by,
+    _doc.updated_at,
+)
 
 
 def _document(row: SourceDocumentTable) -> SourceDocument:
@@ -66,8 +90,35 @@ class PostgresSourceRepository:
         """Read through sessions from `sessions`; writes use the caller's transaction."""
         self._sessions = sessions
 
-    async def list_documents(self, collection_id: uuid.UUID) -> list[SourceDocument]:
-        """The collection's documents, ordered by title."""
+    async def list_documents(self, collection_id: uuid.UUID) -> list[DocumentSummary]:
+        """The collection's documents without their text, ordered by title."""
+        query = (
+            select(*SUMMARY_COLUMNS)
+            .where(_doc.collection_id == collection_id)
+            .order_by(_doc.title, _doc.id)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(query)).all()
+        return [
+            DocumentSummary(
+                id=row.id,
+                collection_id=row.collection_id,
+                key=row.key,
+                title=row.title,
+                kind=DocumentKind(row.kind),
+                source_title=row.source_title,
+                source_url=row.source_url,
+                char_count=row.char_count,
+                created_by=row.created_by,
+                created_at=row.created_at,
+                updated_by=row.updated_by,
+                updated_at=row.updated_at,
+            )
+            for row in rows
+        ]
+
+    async def load_documents(self, collection_id: uuid.UUID) -> list[SourceDocument]:
+        """The collection's documents with their text, ordered by title."""
         query = (
             select(SourceDocumentTable)
             .where(_doc.collection_id == collection_id)
@@ -92,9 +143,11 @@ class PostgresSourceRepository:
     async def create_document(self, document: SourceDocument, tx: Transaction) -> None:
         """Insert the document inside `tx`.
 
+        A savepoint keeps `tx` usable after either error.
+
         Raises:
-            DocumentKeyConflict: The key is taken in the collection. A savepoint keeps `tx`
-                usable.
+            DocumentKeyConflict: The key is taken in the collection.
+            CollectionNotFound: The collection no longer exists.
         """
         session = session_of(tx)
         try:
@@ -110,7 +163,12 @@ class PostgresSourceRepository:
                     )
                 )
         except IntegrityError as exc:
-            raise DocumentKeyConflict(f"the key {document.key} is taken") from exc
+            constraint = violated_constraint(exc)
+            if constraint == COLLECTION_FOREIGN_KEY:
+                raise CollectionNotFound(str(document.collection_id)) from exc
+            if constraint == UNIQUE_KEY:
+                raise DocumentKeyConflict(f"the key {document.key} is taken") from exc
+            raise
 
     async def update_document(self, document: SourceDocument, tx: Transaction) -> None:
         """Overwrite the document's editable fields inside `tx`."""
@@ -139,14 +197,40 @@ class PostgresSourceRepository:
             delete(ColloquialMappingTable).where(_coll.collection_id == collection_id)
         )
 
-    async def count_documents(self, collection_id: uuid.UUID) -> int:
-        """Number of documents in the collection."""
+    async def count_documents(
+        self, collection_id: uuid.UUID, tx: Transaction | None = None
+    ) -> int:
+        """Number of documents in the collection, read inside `tx` when given."""
         query = select(func.count()).where(_doc.collection_id == collection_id)
+        if tx is not None:
+            return (await session_of(tx).execute(query)).scalar_one()
         async with self._sessions() as session:
             return (await session.execute(query)).scalar_one()
 
-    async def text_usage(self, owner: CollectionOwner) -> int:
-        """Characters of authored text across the owner's live collections."""
+    async def count_documents_many(
+        self, collection_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """Number of documents of each collection, zero included, in one query."""
+        counts = dict.fromkeys(collection_ids, 0)
+        if not counts:
+            return counts
+        query = (
+            select(_doc.collection_id, func.count())
+            .where(_doc.collection_id.in_(list(counts)))
+            .group_by(_doc.collection_id)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(query)).tuples().all()
+        counts.update(rows)
+        return counts
+
+    async def text_usage(
+        self, owner: CollectionOwner, tx: Transaction | None = None
+    ) -> int:
+        """Characters of authored text across the owner's live collections.
+
+        Read inside `tx` when one is given.
+        """
         query = (
             select(func.coalesce(func.sum(_doc.char_count), 0))
             .join(CollectionTable, _c.id == _doc.collection_id)
@@ -160,6 +244,8 @@ class PostgresSourceRepository:
                 else _c.owner_organization_id == owner.organization_id,
             )
         )
+        if tx is not None:
+            return int((await session_of(tx).execute(query)).scalar_one())
         async with self._sessions() as session:
             return int((await session.execute(query)).scalar_one())
 

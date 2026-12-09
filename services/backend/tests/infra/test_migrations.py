@@ -40,7 +40,6 @@ EXPECTED_TABLES = {
 EXPECTED_CORPUS_TABLES = {
     "collections",
     "documents",
-    "sections",
     "chunk_versions",
     "releases",
     "release_chunks",
@@ -325,4 +324,76 @@ async def test_one_open_ingest_job_per_collection(migrated_dsn: str) -> None:
         with pytest.raises(IntegrityError):
             async with connection.begin_nested():
                 await connection.execute(insert, {"c": collection, "status": "running"})
+    await engine.dispose()
+
+
+def _schema_indexes(
+    connection: Connection, table: str, schema: str | None = None
+) -> dict[str | None, list[str | None]]:
+    return {
+        index["name"]: list(index["column_names"])
+        for index in inspect(connection).get_indexes(table, schema=schema)
+    }
+
+
+async def test_list_and_lookup_paths_have_indexes(migrated_dsn: str) -> None:
+    engine = create_async_engine(migrated_dsn)
+    async with engine.connect() as connection:
+        found = {
+            table: await connection.run_sync(_schema_indexes, table)
+            for table in (
+                "access_tokens",
+                "feedback",
+                "organization_invitations",
+                "user",
+                "organizations",
+            )
+        }
+        release_chunks = await connection.run_sync(
+            _schema_indexes, "release_chunks", CORPUS_SCHEMA
+        )
+        chunk_versions = await connection.run_sync(
+            _schema_indexes, "chunk_versions", CORPUS_SCHEMA
+        )
+    await engine.dispose()
+    assert found["access_tokens"]["ix_access_tokens_user_created"] == [
+        "user_id",
+        "created_at",
+    ]
+    assert found["feedback"]["ix_feedback_message_id"] == ["message_id"]
+    assert found["organization_invitations"][
+        "ix_organization_invitations_organization_id"
+    ] == ["organization_id"]
+    assert found["user"]["ix_user_created_id"] == ["created_at", "id"]
+    assert found["organizations"]["ix_organizations_created_id"] == ["created_at", "id"]
+    assert release_chunks["ix_release_chunks_document_id"] == ["document_id"]
+    assert "ix_release_chunks_release_document_ordinal" not in release_chunks
+    assert "ix_chunk_versions_embedding_text_sha256" not in chunk_versions
+
+
+async def test_the_unread_sections_table_is_gone_and_comes_back_on_downgrade(
+    fresh_database_dsn: str,
+) -> None:
+    config = alembic_config(fresh_database_dsn)
+    await asyncio.to_thread(command.upgrade, config, "head")
+    engine = create_async_engine(fresh_database_dsn)
+    async with engine.connect() as connection:
+        assert "sections" not in await connection.run_sync(_tables, CORPUS_SCHEMA)
+    await asyncio.to_thread(command.downgrade, config, "0021")
+    async with engine.connect() as connection:
+        assert "sections" in await connection.run_sync(_tables, CORPUS_SCHEMA)
+        chunk_versions = await connection.run_sync(
+            _schema_indexes, "chunk_versions", CORPUS_SCHEMA
+        )
+        release_chunks = await connection.run_sync(
+            _schema_indexes, "release_chunks", CORPUS_SCHEMA
+        )
+        users = await connection.run_sync(_schema_indexes, "user")
+    assert "ix_chunk_versions_embedding_text_sha256" in chunk_versions
+    assert "ix_release_chunks_release_document_ordinal" in release_chunks
+    assert "ix_release_chunks_document_id" not in release_chunks
+    assert "ix_user_created_id" not in users
+    await asyncio.to_thread(command.upgrade, config, "head")
+    async with engine.connect() as connection:
+        assert await connection.run_sync(_diff) == []
     await engine.dispose()

@@ -230,3 +230,15 @@ async def test_gc_deletes_points_that_no_live_release_names() -> None:
         for point, _ in s.adapters.index.points.values()
         if point.collection_id == item.collection_id
     )
+
+
+async def test_gc_lists_the_releases_once() -> None:
+    s = services()
+    for bundle in (small_bundle(), v2(), v3()):
+        await s.publish_bundle(bundle)
+    calls = s.adapters.repository.list_releases_calls
+
+    report = await s.releases.gc("formulary", keep=1)
+
+    assert len(report.retired) == 2
+    assert s.adapters.repository.list_releases_calls - calls == 1

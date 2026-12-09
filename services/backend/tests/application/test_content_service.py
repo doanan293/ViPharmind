@@ -232,3 +232,13 @@ async def test_colloquial_sizes_are_bounded() -> None:
             collection,
             [ColloquialMappingRecord(key="x", product_names=["p"] * 51)],
         )
+
+
+async def test_a_member_who_can_only_read_cannot_upload() -> None:
+    w = World()
+    collection = await w.org_collection()
+    member = actor(uuid.uuid4(), {w.org.id: Role.MEMBER})
+    with pytest.raises(ForbiddenRole):
+        await w.service.upload(member, collection, "a.md", b"# A\n\nB")
+    uploaded = await w.service.upload(w.editor(), collection, "a.md", b"# A\n\nB")
+    assert uploaded.title == "A"

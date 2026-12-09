@@ -30,11 +30,16 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
     ReleaseTable,
     SourceDocumentTable,
 )
+from pharma_agent.infra.persistence.postgres.tables import OrganizationTable
 from pharma_agent.infra.persistence.postgres.transaction import session_of
 
 _c = CollectionTable.__table__.c
 _r = ReleaseTable.__table__.c
 _doc = SourceDocumentTable.__table__.c
+_org = OrganizationTable.__table__.c
+
+# Namespaces the advisory lock key, so it cannot collide with another lock's key.
+OWNER_LOCK_PREFIX = "collection-owner"
 
 
 def _collection(row: CollectionTable) -> Collection:
@@ -110,11 +115,36 @@ class PostgresCollectionRepository:
             rows = (await session.scalars(query)).all()
         return [_collection(row) for row in rows]
 
-    async def count_owned(self, owner: CollectionOwner) -> int:
-        """Number of live collections `owner` has."""
+    async def count_owned(
+        self, owner: CollectionOwner, tx: Transaction | None = None
+    ) -> int:
+        """Number of live collections `owner` has, read inside `tx` when given."""
         query = select(func.count()).where(_c.deleted_at.is_(None), _owned_by(owner))
+        if tx is not None:
+            return (await session_of(tx).execute(query)).scalar_one()
         async with self._sessions() as session:
             return (await session.execute(query)).scalar_one()
+
+    async def lock_owner(self, owner: CollectionOwner, tx: Transaction) -> None:
+        """Take the owner's transaction-scoped advisory lock; it is released at commit.
+
+        The system corpus, which has no owner row to lock, has a key of its own too.
+        """
+        who = owner.organization_id or owner.user_id or "system"
+        key = f"{OWNER_LOCK_PREFIX}:{who}"
+        await session_of(tx).execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
+        )
+
+    async def organization_names(
+        self, organization_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        """Names of the organizations among `organization_ids`, in one query."""
+        if not organization_ids:
+            return {}
+        query = select(_org.id, _org.name).where(_org.id.in_(list(organization_ids)))
+        async with self._sessions() as session:
+            return dict((await session.execute(query)).tuples().all())
 
     async def create(
         self, collection: Collection, now: datetime, tx: Transaction

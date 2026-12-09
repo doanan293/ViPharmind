@@ -167,8 +167,7 @@ def _gc(args: argparse.Namespace, settings: Settings) -> int:
             f"{report.points_updated} deleted {report.points_deleted} orphaned "
             f"{report.points_orphaned} | chunk versions "
             f"deleted {report.purge.chunk_versions_deleted} kept "
-            f"{report.purge.chunk_versions_kept} | sections deleted "
-            f"{report.purge.sections_deleted} | documents deleted "
+            f"{report.purge.chunk_versions_kept} | documents deleted "
             f"{report.purge.documents_deleted}"
         )
 

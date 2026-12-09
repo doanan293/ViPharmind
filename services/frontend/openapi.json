@@ -6239,6 +6239,7 @@
     },
     "/api/v1/collections/{collection_id}/documents/upload": {
       "post": {
+        "description": "Read an uploaded `.md` or `.txt` file as a draft document; nothing is saved.\n\nOnly editors of the collection may upload. A body larger than the file limit is\nrefused with 413 before the file is read.",
         "operationId": "documents:upload",
         "parameters": [
           {

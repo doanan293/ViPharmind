@@ -88,7 +88,8 @@ def test_snapshot_maps_the_fixture_to_rows() -> None:
         small_bundle_embeddings(FAKE_EMBEDDING_MODEL, FAKE_EMBEDDING_DIMENSION)
     )
     stats = snapshot.stats()
-    assert (stats.documents, stats.sections) == (2, 0)
+    assert stats.documents == 2
+    assert not hasattr(stats, "sections")
     assert not hasattr(stats, "section_revisions")
     assert (stats.glossary_entries, stats.colloquial_mappings) == (2, 1)
     assert stats.chunks == len(snapshot.release_chunks)

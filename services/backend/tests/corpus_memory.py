@@ -42,12 +42,22 @@ class InMemoryCorpusRepository:
         self.mappings: dict[uuid.UUID, list[ColloquialMappingRecord]] = {}
         self.protected_chunk_ids: set[uuid.UUID] = set()
         self.stage_calls = 0
+        # Calls that read releases by id, and calls of list_releases.
+        self.release_reads = 0
+        self.list_releases_calls = 0
 
     async def get_collection(self, key: str) -> Collection | None:
         return self.collections.get(key)
 
     async def get_release(self, release_id: uuid.UUID) -> Release | None:
+        self.release_reads += 1
         return self.releases.get(release_id)
+
+    async def get_releases(
+        self, release_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, Release]:
+        self.release_reads += 1
+        return {i: self.releases[i] for i in release_ids if i in self.releases}
 
     async def find_release(
         self,
@@ -74,6 +84,7 @@ class InMemoryCorpusRepository:
         return max(matches, key=lambda release: release.number)
 
     async def list_releases(self, collection_key: str | None) -> list[ReleaseSummary]:
+        self.list_releases_calls += 1
         by_id = {collection.id: collection for collection in self.collections.values()}
         summaries = [
             ReleaseSummary(

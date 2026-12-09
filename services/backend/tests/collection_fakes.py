@@ -16,7 +16,12 @@ from pharma_agent.domain.corpus.models import (
     Visibility,
 )
 from pharma_agent.domain.corpus.ports import CollectionRepository
-from pharma_agent.domain.corpus.source import IngestJob, JobConflict, SourceDocument
+from pharma_agent.domain.corpus.source import (
+    DocumentSummary,
+    IngestJob,
+    JobConflict,
+    SourceDocument,
+)
 from pharma_agent.domain.shared.clock import Clock, FixedClock
 from pharma_agent.domain.shared.transaction import Transaction
 from tests.account_fakes import START, InMemoryAccounts
@@ -28,6 +33,22 @@ from tests.organization_fakes import (
     InMemoryTx,
 )
 
+# A document shows these fields in a list; the text stays out.
+SUMMARY_FIELDS = (
+    "id",
+    "collection_id",
+    "key",
+    "title",
+    "kind",
+    "source_title",
+    "source_url",
+    "char_count",
+    "created_by",
+    "created_at",
+    "updated_by",
+    "updated_at",
+)
+
 
 def _tx(tx: Transaction) -> InMemoryTx:
     if not isinstance(tx, InMemoryTx):
@@ -36,9 +57,15 @@ def _tx(tx: Transaction) -> InMemoryTx:
 
 
 class InMemoryCollections(CollectionRepository):
-    def __init__(self, corpus: InMemoryCorpusRepository) -> None:
+    def __init__(
+        self,
+        corpus: InMemoryCorpusRepository,
+        organizations: InMemoryOrganizations | None = None,
+    ) -> None:
         self.corpus = corpus
+        self.organizations = organizations
         self.deleted: set[uuid.UUID] = set()
+        self.name_reads = 0
 
     def _by_id(self, collection_id: uuid.UUID) -> Collection | None:
         return next(
@@ -64,7 +91,22 @@ class InMemoryCollections(CollectionRepository):
         )
 
     @override
-    async def count_owned(self, owner: CollectionOwner) -> int:
+    async def lock_owner(self, owner: CollectionOwner, tx: Transaction) -> None:
+        # One event loop and writes applied at commit: nothing to serialize here.
+        _tx(tx)
+
+    @override
+    async def organization_names(
+        self, organization_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        self.name_reads += 1
+        known = {} if self.organizations is None else self.organizations.organizations
+        return {i: known[i].name for i in organization_ids if i in known}
+
+    @override
+    async def count_owned(
+        self, owner: CollectionOwner, tx: Transaction | None = None
+    ) -> int:
         return sum(
             c.owner_user_id == owner.user_id
             and c.owner_organization_id == owner.organization_id
@@ -160,12 +202,20 @@ class InMemorySources:
         self.documents: dict[uuid.UUID, SourceDocument] = {}
         self.glossaries: dict[uuid.UUID, list[GlossaryEntry]] = {}
         self.mappings: dict[uuid.UUID, list[ColloquialMappingRecord]] = {}
+        self.purge_calls: list[uuid.UUID] = []
+        self.count_reads = 0
 
-    async def list_documents(self, collection_id: uuid.UUID) -> list[SourceDocument]:
+    async def load_documents(self, collection_id: uuid.UUID) -> list[SourceDocument]:
         return sorted(
             (d for d in self.documents.values() if d.collection_id == collection_id),
             key=lambda d: (d.title, d.id),
         )
+
+    async def list_documents(self, collection_id: uuid.UUID) -> list[DocumentSummary]:
+        return [
+            DocumentSummary(**{name: getattr(d, name) for name in SUMMARY_FIELDS})
+            for d in await self.load_documents(collection_id)
+        ]
 
     async def get_document(self, document_id: uuid.UUID) -> SourceDocument | None:
         return self.documents.get(document_id)
@@ -182,10 +232,26 @@ class InMemorySources:
     async def delete_document(self, document_id: uuid.UUID, tx: Transaction) -> None:
         _tx(tx).later(lambda: self.documents.pop(document_id, None))
 
-    async def count_documents(self, collection_id: uuid.UUID) -> int:
-        return len(await self.list_documents(collection_id))
+    async def count_documents(
+        self, collection_id: uuid.UUID, tx: Transaction | None = None
+    ) -> int:
+        if tx is not None:
+            _tx(tx)
+        self.count_reads += 1
+        return len(await self.load_documents(collection_id))
+
+    async def count_documents_many(
+        self, collection_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        self.count_reads += 1
+        return {
+            cid: sum(d.collection_id == cid for d in self.documents.values())
+            for cid in collection_ids
+        }
 
     async def purge_content(self, collection_id: uuid.UUID, tx: Transaction) -> None:
+        self.purge_calls.append(collection_id)
+
         def purge() -> None:
             for document in list(self.documents.values()):
                 if document.collection_id == collection_id:
@@ -195,7 +261,11 @@ class InMemorySources:
 
         _tx(tx).later(purge)
 
-    async def text_usage(self, owner: CollectionOwner) -> int:
+    async def text_usage(
+        self, owner: CollectionOwner, tx: Transaction | None = None
+    ) -> int:
+        if tx is not None:
+            _tx(tx)
         owned = {
             c.id
             for c in self.collections.live()
@@ -260,8 +330,15 @@ class InMemoryJobs:
 
         _tx(tx).later(write)
 
-    async def update(self, job: IngestJob) -> None:
+    async def update(self, job: IngestJob, *, expected: IngestJob) -> bool:
+        stored = self.rows.get(job.id)
+        if stored is None or (stored.status, stored.attempts) != (
+            expected.status,
+            expected.attempts,
+        ):
+            return False
         self.rows[job.id] = job
+        return True
 
     async def list_recent(self, *, limit: int) -> list[IngestJob]:
         return sorted(self.rows.values(), key=lambda j: j.created_at, reverse=True)[

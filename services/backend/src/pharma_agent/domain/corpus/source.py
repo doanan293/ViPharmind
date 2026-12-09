@@ -5,6 +5,7 @@ them into a KnowledgeBundle and runs the same import as the CLI.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -45,9 +46,9 @@ class JobStep(StrEnum):
 OPEN_JOB_STATUSES = frozenset({JobStatus.QUEUED, JobStatus.RUNNING})
 
 
-@dataclass(frozen=True)
-class SourceDocument:
-    """A document authored in the app, stored as markdown in a collection."""
+@dataclass(frozen=True, kw_only=True)
+class DocumentSummary:
+    """What a list shows of an authored document: everything but its text."""
 
     id: uuid.UUID
     collection_id: uuid.UUID
@@ -56,12 +57,18 @@ class SourceDocument:
     kind: DocumentKind
     source_title: str
     source_url: str | None
-    markdown: str
     char_count: int
     created_by: uuid.UUID | None
     created_at: datetime
     updated_by: uuid.UUID | None
     updated_at: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class SourceDocument(DocumentSummary):
+    """A document authored in the app, stored as markdown in a collection."""
+
+    markdown: str
 
 
 @dataclass(frozen=True)
@@ -115,8 +122,12 @@ class JobConflict(DomainError):
 class SourceRepository(Protocol):
     """Storage of authored documents, glossary entries and colloquial names."""
 
-    async def list_documents(self, collection_id: uuid.UUID) -> list[SourceDocument]:
-        """Ordered by title."""
+    async def list_documents(self, collection_id: uuid.UUID) -> list[DocumentSummary]:
+        """The collection's documents without their text, ordered by title."""
+        ...
+
+    async def load_documents(self, collection_id: uuid.UUID) -> list[SourceDocument]:
+        """The collection's documents with their text, ordered by title."""
         ...
 
     async def get_document(self, document_id: uuid.UUID) -> SourceDocument | None:
@@ -128,7 +139,12 @@ class SourceRepository(Protocol):
         ...
 
     async def create_document(self, document: SourceDocument, tx: Transaction) -> None:
-        """Raises DocumentKeyConflict when the key is taken in the collection."""
+        """Insert the document inside `tx`.
+
+        Raises:
+            DocumentKeyConflict: The key is taken in the collection.
+            CollectionNotFound: The collection no longer exists.
+        """
         ...
 
     async def update_document(self, document: SourceDocument, tx: Transaction) -> None:
@@ -139,16 +155,29 @@ class SourceRepository(Protocol):
         """Delete the document."""
         ...
 
-    async def count_documents(self, collection_id: uuid.UUID) -> int:
-        """Number of authored documents in the collection."""
+    async def count_documents(
+        self, collection_id: uuid.UUID, tx: Transaction | None = None
+    ) -> int:
+        """Number of authored documents in the collection, inside `tx` when given."""
+        ...
+
+    async def count_documents_many(
+        self, collection_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, int]:
+        """Number of authored documents of each collection, zero included, read at once."""
         ...
 
     async def purge_content(self, collection_id: uuid.UUID, tx: Transaction) -> None:
         """Delete the documents, glossary and colloquial names of a deleted collection."""
         ...
 
-    async def text_usage(self, owner: CollectionOwner) -> int:
-        """Characters of authored text across the owner's live collections."""
+    async def text_usage(
+        self, owner: CollectionOwner, tx: Transaction | None = None
+    ) -> int:
+        """Characters of authored text across the owner's live collections.
+
+        Read inside `tx` when one is given.
+        """
         ...
 
     async def glossary(self, collection_id: uuid.UUID) -> list[GlossaryEntry]:
@@ -192,11 +221,21 @@ class IngestJobRepository(Protocol):
         ...
 
     async def create(self, job: IngestJob, tx: Transaction) -> None:
-        """Raises JobConflict when the collection already has an open job."""
+        """Insert the job inside `tx`.
+
+        Raises:
+            JobConflict: The collection already has an open job.
+            CollectionNotFound: The collection no longer exists.
+        """
         ...
 
-    async def update(self, job: IngestJob) -> None:
-        """Progress updates commit on their own so readers see them at once."""
+    async def update(self, job: IngestJob, *, expected: IngestJob) -> bool:
+        """Write `job` if the stored job still has `expected`'s status and attempts.
+
+        A compare-and-set: it returns False and writes nothing when another writer (a
+        newer runner, or a publish that marked the job stale) changed it first. Updates
+        commit on their own so readers see them at once.
+        """
         ...
 
     async def list_recent(self, *, limit: int) -> list[IngestJob]:

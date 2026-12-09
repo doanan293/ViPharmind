@@ -53,7 +53,27 @@ class InProcessDispatcher:
                 if attempt < self._max_runs:
                     await asyncio.sleep(self._retry_delay * attempt)
 
-    async def drain(self) -> None:
-        """Wait for every queued job; tests and the E2E server use it."""
-        while self._tasks:
-            await asyncio.gather(*list(self._tasks))
+    @property
+    def running(self) -> bool:
+        """Whether a job task has not finished yet."""
+        return bool(self._tasks)
+
+    async def drain(self, *, cancel_after: float | None = None) -> None:
+        """Wait for every queued job; after `cancel_after` seconds, cancel those still running.
+
+        Without a timeout it waits as long as the jobs take (tests, the E2E server). On
+        shutdown a cancelled job stays open in the database; it goes stale and the next
+        publish takes it over.
+        """
+        if cancel_after is None:
+            while self._tasks:
+                await asyncio.gather(*list(self._tasks))
+            return
+        tasks = list(self._tasks)
+        if not tasks:
+            return
+        _, pending = await asyncio.wait(tasks, timeout=cancel_after)
+        for task in pending:
+            logger.warning("cancelling a publish job still running at shutdown")
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)

@@ -31,6 +31,12 @@ class CorpusRepository(Protocol):
         """The release with `release_id`, or None."""
         ...
 
+    async def get_releases(
+        self, release_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, Release]:
+        """The releases among `release_ids` that exist, by id, read at once."""
+        ...
+
     async def find_release(
         self,
         collection_id: uuid.UUID,
@@ -56,8 +62,7 @@ class CorpusRepository(Protocol):
     ) -> Release:
         """Spec C §8.2 steps 3-6 in one transaction, idempotent.
 
-        Upserts collection, documents and sections, inserts missing section revisions and
-        chunk versions, and creates the release (status `building`, next number) with its
+        Upserts collection and documents, inserts missing chunk versions, and creates the release (status `building`, next number) with its
         `release_chunks` unless `release_id` already exists. Returns the stored release.
         """
         ...
@@ -77,7 +82,12 @@ class CorpusRepository(Protocol):
         ...
 
     async def publish(self, release_id: uuid.UUID, at: datetime) -> None:
-        """One transaction: collection.current_release_id and first published_at."""
+        """One transaction: collection.current_release_id and first published_at.
+
+        Raises:
+            ReleaseNotFound: No release has `release_id`.
+            CollectionNotFound: The release's collection was deleted; nothing changes.
+        """
         ...
 
     async def retire(self, release_ids: Sequence[uuid.UUID], at: datetime) -> None:
@@ -88,8 +98,9 @@ class CorpusRepository(Protocol):
         """Delete the rows only retired releases of the collection still hold.
 
         Drops the retired releases' release chunks, then chunk versions no release holds
-        (keeping those a citation still references), then sections and documents that no
-        chunk version or release chunk refers to. The release rows themselves stay.
+        (keeping those a citation still references), then documents that no chunk version
+        or release chunk refers to. Only the collection's rows are read or written. The
+        release rows themselves stay.
         """
         ...
 
@@ -166,8 +177,24 @@ class CollectionRepository(Protocol):
         """Every collection the actor may see, by the rules of domain/access/policy."""
         ...
 
-    async def count_owned(self, owner: CollectionOwner) -> int:
-        """Number of collections `owner` has."""
+    async def count_owned(
+        self, owner: CollectionOwner, tx: Transaction | None = None
+    ) -> int:
+        """Number of collections `owner` has, read inside `tx` when one is given."""
+        ...
+
+    async def lock_owner(self, owner: CollectionOwner, tx: Transaction) -> None:
+        """Hold the owner's quota lock until `tx` ends.
+
+        Quota checks of one owner run one at a time: count, check and write inside the
+        transaction that holds the lock.
+        """
+        ...
+
+    async def organization_names(
+        self, organization_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, str]:
+        """Names of the organizations among `organization_ids` that exist, read at once."""
         ...
 
     async def create(

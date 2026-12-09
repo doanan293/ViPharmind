@@ -6,6 +6,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from pharma_agent.domain.corpus.models import CollectionNotFound
 from pharma_agent.domain.corpus.source import (
     OPEN_JOB_STATUSES,
     IngestJob,
@@ -17,9 +18,13 @@ from pharma_agent.domain.shared.transaction import Transaction
 from pharma_agent.infra.persistence.postgres.corpus_tables import (
     IngestJobTable,
 )
+from pharma_agent.infra.persistence.postgres.integrity import violated_constraint
 from pharma_agent.infra.persistence.postgres.transaction import session_of
 
 _job = IngestJobTable.__table__.c
+
+COLLECTION_FOREIGN_KEY = "fk_ingest_jobs_collection_id_collections"
+ONE_OPEN_JOB = "uq_ingest_jobs_open"
 
 
 def _ingest_job(row: IngestJobTable) -> IngestJob:
@@ -78,8 +83,11 @@ class PostgresIngestJobRepository:
     async def create(self, job: IngestJob, tx: Transaction) -> None:
         """Insert the job inside `tx`.
 
+        A savepoint keeps `tx` usable after either error.
+
         Raises:
-            JobConflict: The collection already has an open job. A savepoint keeps `tx` usable.
+            JobConflict: The collection already has an open job.
+            CollectionNotFound: The collection no longer exists.
         """
         session = session_of(tx)
         try:
@@ -94,14 +102,33 @@ class PostgresIngestJobRepository:
                     )
                 )
         except IntegrityError as exc:
-            raise JobConflict("the collection is already being published") from exc
+            constraint = violated_constraint(exc)
+            if constraint == COLLECTION_FOREIGN_KEY:
+                raise CollectionNotFound(str(job.collection_id)) from exc
+            if constraint == ONE_OPEN_JOB:
+                raise JobConflict("the collection is already being published") from exc
+            raise
 
-    async def update(self, job: IngestJob) -> None:
-        """Write the job's progress fields in their own transaction, seen by readers at once."""
+    async def update(self, job: IngestJob, *, expected: IngestJob) -> bool:
+        """Write the job if it still has `expected`'s status and attempts.
+
+        Commits on its own, so readers see the progress at once.
+
+        Returns:
+            False, writing nothing, when another writer changed the job first.
+        """
         async with self._sessions.begin() as session:
-            await session.execute(
-                update(IngestJobTable).where(_job.id == job.id).values(**_values(job))
+            result = await session.execute(
+                update(IngestJobTable)
+                .where(
+                    _job.id == job.id,
+                    _job.status == expected.status.value,
+                    _job.attempts == expected.attempts,
+                )
+                .values(**_values(job))
+                .returning(_job.id)
             )
+            return result.scalar_one_or_none() is not None
 
     async def list_recent(self, *, limit: int) -> list[IngestJob]:
         """The newest `limit` jobs across all collections."""

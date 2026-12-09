@@ -1,6 +1,10 @@
+from collections.abc import AsyncIterator
+
 import httpx
 import pytest
+from sqlalchemy import text
 
+from pharma_agent.application.corpus.content import MAX_UPLOAD_BYTES
 from tests.api.postgres_app import (
     AppOutbox,
     csrf_header,
@@ -129,3 +133,65 @@ async def test_uploads_must_be_utf8_text_files(migrated_dsn: str) -> None:
             "markdown": "Dòng một\nDòng hai",
             "char_count": 17,
         }
+
+
+async def test_a_viewer_gets_403_on_upload(migrated_dsn: str) -> None:
+    async with postgres_app(migrated_dsn) as (client, database, outbox):
+        await verified_register(client, outbox, new_email())
+        cid = await collection(client)
+        async with database.engine.begin() as connection:
+            await connection.execute(
+                text(
+                    "UPDATE corpus.collections SET visibility = 'public' WHERE id = :id"
+                ),
+                {"id": cid},
+            )
+        client.cookies.clear()
+        await verified_register(client, outbox, new_email())
+        url = f"/api/v1/collections/{cid}/documents/upload"
+        assert (await client.get(f"/api/v1/collections/{cid}")).status_code == 200
+        refused = await client.post(
+            url,
+            files={"file": ("a.md", b"# A\n\nB", "text/markdown")},
+            headers=csrf_header(client),
+        )
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["code"] == "FORBIDDEN_ROLE"
+
+
+UPLOAD_CHUNK = b"x" * 65_536
+BOUNDARY = "pharma-upload-boundary"
+
+
+async def test_an_oversized_upload_gets_413_before_the_body_is_read(
+    migrated_dsn: str,
+) -> None:
+    chunks = 2 * MAX_UPLOAD_BYTES // len(UPLOAD_CHUNK)
+    sent = 0
+
+    async def body() -> AsyncIterator[bytes]:
+        nonlocal sent
+        yield (
+            f"--{BOUNDARY}\r\n"
+            'Content-Disposition: form-data; name="file"; filename="big.md"\r\n'
+            "Content-Type: text/markdown\r\n\r\n"
+        ).encode()
+        for _ in range(chunks):
+            sent += 1
+            yield UPLOAD_CHUNK
+        yield f"\r\n--{BOUNDARY}--\r\n".encode()
+
+    async with postgres_app(migrated_dsn) as (client, _, outbox):
+        await verified_register(client, outbox, new_email())
+        cid = await collection(client)
+        response = await client.post(
+            f"/api/v1/collections/{cid}/documents/upload",
+            content=body(),
+            headers={
+                **csrf_header(client),
+                "content-type": f"multipart/form-data; boundary={BOUNDARY}",
+            },
+        )
+        assert response.status_code == 413, response.text
+        assert response.json()["code"] == "PAYLOAD_TOO_LARGE"
+        assert sent < chunks

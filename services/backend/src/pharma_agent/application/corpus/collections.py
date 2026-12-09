@@ -7,8 +7,8 @@ from datetime import timedelta
 
 from pydantic import BaseModel
 
+from pharma_agent.application.corpus.access import CollectionAccess
 from pharma_agent.application.corpus.errors import (
-    CollectionNotFoundForActor,
     QuotaExceeded,
     SystemCollectionReadOnly,
 )
@@ -20,11 +20,12 @@ from pharma_agent.application.errors import (
 from pharma_agent.domain.access import policy
 from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.account.ports import AccountRepository
-from pharma_agent.domain.audit.models import AuditAction, AuditEvent, new_event
+from pharma_agent.domain.audit.models import AuditAction
 from pharma_agent.domain.audit.ports import AuditLog
 from pharma_agent.domain.corpus.models import (
     Collection,
     CollectionOwner,
+    Release,
     Visibility,
     collection_id_for,
 )
@@ -151,58 +152,69 @@ class CollectionService:
         self._tx = tx
         self._clock = clock
         self._quotas = quotas
+        self._access = CollectionAccess(collections, clock)
 
     # Views -------------------------------------------------------------------------
 
-    async def _owner_name(self, collection: Collection) -> str:
-        if collection.owner_organization_id is None:
-            return ""
-        organization = await self._organizations.get(collection.owner_organization_id)
-        return "" if organization is None else organization.name
+    async def _views(
+        self, actor: Actor, collections: list[Collection]
+    ) -> list[CollectionView]:
+        """Views of `collections`; releases and owner names are read once for all."""
+        releases = await self._corpus.get_releases(
+            [c.current_release_id for c in collections if c.current_release_id]
+        )
+        names = await self._collections.organization_names(
+            sorted(
+                {
+                    c.owner_organization_id
+                    for c in collections
+                    if c.owner_organization_id
+                }
+            )
+        )
+        return [
+            self._view(actor, collection, releases, names) for collection in collections
+        ]
 
-    async def _view(self, actor: Actor, collection: Collection) -> CollectionView:
-        number = None
-        if collection.current_release_id is not None:
-            release = await self._corpus.get_release(collection.current_release_id)
-            number = None if release is None else release.number
+    @staticmethod
+    def _view(
+        actor: Actor,
+        collection: Collection,
+        releases: dict[uuid.UUID, Release],
+        names: dict[uuid.UUID, str],
+    ) -> CollectionView:
+        release = (
+            None
+            if collection.current_release_id is None
+            else releases.get(collection.current_release_id)
+        )
+        owner = collection.owner_organization_id
         return CollectionView(
             id=collection.id,
             key=collection.key,
             title=collection.title,
             visibility=collection.visibility,
             owner_user_id=collection.owner_user_id,
-            owner_organization_id=collection.owner_organization_id,
-            owner_name=await self._owner_name(collection),
+            owner_organization_id=owner,
+            owner_name="" if owner is None else names.get(owner, ""),
             is_system=collection.is_system,
             can_edit=policy.can_edit_collection(actor, collection),
             can_set_public=policy.can_set_visibility(
                 actor, collection, Visibility.PUBLIC
             ),
             current_release_id=collection.current_release_id,
-            current_release_number=number,
+            current_release_number=None if release is None else release.number,
         )
 
-    async def _visible(self, actor: Actor, collection_id: uuid.UUID) -> Collection:
-        collection = await self._collections.get(collection_id)
-        if collection is None or not policy.can_view_collection(actor, collection):
-            raise CollectionNotFoundForActor(str(collection_id))
-        return collection
-
-    async def _editable(self, actor: Actor, collection_id: uuid.UUID) -> Collection:
-        collection = await self._visible(actor, collection_id)
-        if collection.is_system and not actor.is_superadmin:
-            raise SystemCollectionReadOnly("only superadmins change the system corpus")
-        if not policy.can_edit_collection(actor, collection):
-            raise ForbiddenRole("your role cannot change this collection")
-        return collection
-
     async def visible(self, actor: Actor) -> CollectionGroups:
+        """The collections the actor may see, grouped as the sources page shows them."""
+        collections = await self._collections.visible_for(actor)
+        views = await self._views(actor, collections)
         public: list[CollectionView] = []
         mine: list[CollectionView] = []
         others: list[CollectionView] = []
         by_org: dict[uuid.UUID, list[CollectionView]] = {}
-        for collection in await self._collections.visible_for(actor):
-            view = await self._view(actor, collection)
+        for collection, view in zip(collections, views, strict=True):
             if collection.visibility is Visibility.PUBLIC:
                 public.append(view)
             elif collection.owner_user_id == actor.user_id:
@@ -214,18 +226,19 @@ class CollectionService:
                 by_org.setdefault(collection.owner_organization_id, []).append(view)
             else:
                 others.append(view)
-        organizations = []
-        for organization_id, items in by_org.items():
-            organization = await self._organizations.get(organization_id)
-            organizations.append(
+        organizations = sorted(
+            (
                 OrganizationCollections(
                     organization_id=organization_id,
-                    name="" if organization is None else organization.name,
+                    # Every view of the group names its owner, read with the others.
+                    name=items[0].owner_name,
                     role=actor.role_in(organization_id),
                     items=items,
                 )
-            )
-        organizations.sort(key=lambda group: (group.name, group.organization_id))
+                for organization_id, items in by_org.items()
+            ),
+            key=lambda group: (group.name, group.organization_id),
+        )
         return CollectionGroups(
             public=public, organizations=organizations, mine=mine, others=others
         )
@@ -234,29 +247,39 @@ class CollectionService:
         """Every live collection with its size; Qdrant is the first free tier to fill."""
         if not actor.is_superadmin:
             raise ForbiddenRole("only superadmins see the overview")
+        collections = await self._collections.visible_for(actor)
+        views = await self._views(actor, collections)
+        documents = (
+            {}
+            if self._sources is None
+            else await self._sources.count_documents_many([c.id for c in collections])
+        )
         stats = []
-        for collection in await self._collections.visible_for(actor):
+        for collection, view in zip(collections, views, strict=True):
+            # Qdrant counts one filter per request; there is no batch count.
             points = (
                 0
                 if collection.current_release_id is None
                 else await self._index.count_release(collection.current_release_id)
             )
-            documents = (
-                0
-                if self._sources is None
-                else await self._sources.count_documents(collection.id)
-            )
             stats.append(
                 CollectionStats(
-                    collection=await self._view(actor, collection),
-                    documents=documents,
+                    collection=view,
+                    documents=documents.get(collection.id, 0),
                     qdrant_points=points,
                 )
             )
         return stats
 
     async def get(self, actor: Actor, collection_id: uuid.UUID) -> CollectionView:
-        return await self._view(actor, await self._visible(actor, collection_id))
+        """The collection's view, if the actor may see it.
+
+        Raises:
+            CollectionNotFoundForActor: If it is missing or hidden from the actor.
+        """
+        collection = await self._access.visible(actor, collection_id)
+        [view] = await self._views(actor, [collection])
+        return view
 
     # Quotas --------------------------------------------------------------------------
 
@@ -293,24 +316,6 @@ class CollectionService:
 
     # Changes ------------------------------------------------------------------------
 
-    def _event(
-        self,
-        actor: Actor,
-        action: AuditAction,
-        collection: Collection,
-        **details: object,
-    ) -> AuditEvent:
-        return new_event(
-            actor,
-            action,
-            self._clock.now(),
-            organization_id=collection.owner_organization_id,
-            subject_user_id=collection.owner_user_id,
-            collection_id=collection.id,
-            title=collection.title,
-            **details,
-        )
-
     @staticmethod
     def _title(title: str) -> str:
         stripped = title.strip()
@@ -336,9 +341,6 @@ class CollectionService:
             raise ForbiddenRole("your role cannot create collections here")
         clean_title = self._title(title)
         _, count_limit = await self._limits(owner)
-        used = await self._collections.count_owned(owner)
-        if used >= count_limit:
-            raise QuotaExceeded(unit="collections", used=used, limit=count_limit)
         prefix = "o" if owner.organization_id is not None else "u"
         key = f"{prefix}-{secrets.token_hex(4)}"
         # The id follows the key, as for imported bundles, so publishing upserts onto it.
@@ -352,11 +354,18 @@ class CollectionService:
         )
         now = self._clock.now()
         async with self._tx.begin() as tx:
+            # Counted under the owner's lock, so concurrent creates cannot both pass.
+            await self._collections.lock_owner(owner, tx)
+            used = await self._collections.count_owned(owner, tx)
+            if used >= count_limit:
+                raise QuotaExceeded(unit="collections", used=used, limit=count_limit)
             await self._collections.create(collection, now, tx)
             await self._audit.record(
-                self._event(actor, AuditAction.COLLECTION_CREATED, collection), tx
+                self._access.event(actor, AuditAction.COLLECTION_CREATED, collection),
+                tx,
             )
-        return await self._view(actor, collection)
+        [view] = await self._views(actor, [collection])
+        return view
 
     def _check_visibility(
         self, actor: Actor, collection: Collection, visibility: Visibility
@@ -396,9 +405,11 @@ class CollectionService:
             InvalidInput: If the title is empty or too long.
         """
         if title is None:
-            collection = await self._visible(actor, collection_id)
+            collection = await self._access.visible(actor, collection_id)
         else:
-            collection = await self._editable(actor, collection_id)
+            collection = await self._access.writable(
+                actor, collection_id, system_for_superadmin=True
+            )
         new_title = None if title is None else self._title(title)
         if visibility is not None:
             self._check_visibility(actor, collection, visibility)
@@ -407,7 +418,7 @@ class CollectionService:
             if new_title is not None:
                 await self._collections.rename(collection_id, new_title, now, tx)
                 await self._audit.record(
-                    self._event(
+                    self._access.event(
                         actor,
                         AuditAction.COLLECTION_RENAMED,
                         collection,
@@ -420,7 +431,7 @@ class CollectionService:
                     collection_id, visibility, now, tx
                 )
                 await self._audit.record(
-                    self._event(
+                    self._access.event(
                         actor,
                         AuditAction.COLLECTION_VISIBILITY_CHANGED,
                         collection,
@@ -437,13 +448,16 @@ class CollectionService:
         authored content goes: quotas no longer count it, so keeping it would let
         storage grow without bound.
         """
-        collection = await self._editable(actor, collection_id)
+        collection = await self._access.writable(
+            actor, collection_id, system_for_superadmin=True
+        )
         async with self._tx.begin() as tx:
             await self._collections.mark_deleted(collection_id, self._clock.now(), tx)
             if self._sources is not None:
                 await self._sources.purge_content(collection_id, tx)
             await self._audit.record(
-                self._event(actor, AuditAction.COLLECTION_DELETED, collection), tx
+                self._access.event(actor, AuditAction.COLLECTION_DELETED, collection),
+                tx,
             )
         await self._discard(collection_id)
 
@@ -458,14 +472,16 @@ class CollectionService:
         for collection_id in await self._collections.deleted_with_releases():
             if budget is not None and self._clock.now() - started >= budget:
                 break
+            # An organization's deletion only marks its collections: content stays.
+            if self._sources is not None:
+                async with self._tx.begin() as tx:
+                    await self._sources.purge_content(collection_id, tx)
             await self._discard(collection_id)
             purged += 1
         return purged
 
     async def _discard(self, collection_id: uuid.UUID) -> None:
-        if self._sources is not None:
-            async with self._tx.begin() as tx:
-                await self._sources.purge_content(collection_id, tx)
+        """Unindex the collection's points and retire and purge its releases."""
         release_ids = await self._collections.live_release_ids(collection_id)
         if release_ids:
             items = await self._corpus.index_items(release_ids)

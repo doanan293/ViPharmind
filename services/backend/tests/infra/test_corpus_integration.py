@@ -31,6 +31,7 @@ from tests.corpus_fixtures import (
     with_renamed_documents,
     with_section_text,
 )
+from tests.corpus_rows import cite_chunk
 from tests.fakes import FakeEmbedder, fake_vector
 
 pytestmark = pytest.mark.integration
@@ -200,29 +201,15 @@ async def test_gc_keeps_cited_chunk_versions_and_deletes_orphan_points(
     assert len(old_only) >= 2
     protected = sorted(old_only)[0]
 
-    async with stack.database.engine.begin() as connection:
-        await connection.execute(
-            text(
-                "CREATE TABLE public.gc_probe_citations (chunk_version_id uuid NOT NULL "
-                "REFERENCES corpus.chunk_versions(id) ON DELETE RESTRICT)"
+    await cite_chunk(stack.database, protected, r1.id)
+    report = await stack.releases.gc("formulary", keep=1)
+    async with stack.database.engine.connect() as connection:
+        kept_rows = (
+            await connection.execute(
+                text("SELECT count(*) FROM corpus.chunk_versions WHERE id = :id"),
+                {"id": protected},
             )
-        )
-        await connection.execute(
-            text("INSERT INTO public.gc_probe_citations VALUES (:id)"),
-            {"id": protected},
-        )
-    try:
-        report = await stack.releases.gc("formulary", keep=1)
-        async with stack.database.engine.connect() as connection:
-            kept_rows = (
-                await connection.execute(
-                    text("SELECT count(*) FROM corpus.chunk_versions WHERE id = :id"),
-                    {"id": protected},
-                )
-            ).scalar_one()
-    finally:
-        async with stack.database.engine.begin() as connection:
-            await connection.execute(text("DROP TABLE public.gc_probe_citations"))
+        ).scalar_one()
 
     assert report.retired == [r1.id]
     assert report.points_deleted == len(old_only)
@@ -278,10 +265,5 @@ async def test_gc_deletes_documents_of_retired_keys(stack: Stack) -> None:
     async with stack.database.engine.connect() as connection:
         documents = await connection.execute(text("SELECT key FROM corpus.documents"))
         document_keys = set(documents.scalars())
-        sections = await connection.execute(text("SELECT key FROM corpus.sections"))
-        section_keys = set(sections.scalars())
     assert document_keys == {document.key for document in renamed.documents}
-    # A v2 import writes no section rows; the table goes in a later migration.
-    assert section_keys == set()
     assert report.purge.documents_deleted == len(small_bundle().documents)
-    assert report.purge.sections_deleted == 0

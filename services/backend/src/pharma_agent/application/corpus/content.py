@@ -5,21 +5,19 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from pharma_agent.application.corpus.access import CollectionAccess
 from pharma_agent.application.corpus.collections import QuotaPolicy, owner_limits
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
     QuotaExceeded,
-    SystemCollectionReadOnly,
 )
 from pharma_agent.application.errors import (
-    ForbiddenRole,
     InvalidInput,
     PayloadTooLarge,
 )
-from pharma_agent.domain.access import policy
 from pharma_agent.domain.access.models import Actor
 from pharma_agent.domain.account.ports import AccountRepository
-from pharma_agent.domain.audit.models import AuditAction, new_event
+from pharma_agent.domain.audit.models import AuditAction
 from pharma_agent.domain.audit.ports import AuditLog
 from pharma_agent.domain.corpus.authoring import section_choices, slugify
 from pharma_agent.domain.corpus.bundle import (
@@ -27,9 +25,14 @@ from pharma_agent.domain.corpus.bundle import (
     DocumentKind,
     GlossaryEntry,
 )
-from pharma_agent.domain.corpus.models import Collection, CollectionOwner
+from pharma_agent.domain.corpus.models import (
+    Collection,
+    CollectionNotFound,
+    CollectionOwner,
+)
 from pharma_agent.domain.corpus.ports import CollectionRepository
 from pharma_agent.domain.corpus.source import (
+    DocumentSummary,
     SourceDocument,
     SourceRepository,
     document_problem,
@@ -70,8 +73,8 @@ class SectionChoice(BaseModel):
     label: str
 
 
-def _detail(document: SourceDocument) -> DocumentDetail:
-    return DocumentDetail(
+def _summary(document: DocumentSummary) -> DocumentView:
+    return DocumentView(
         id=document.id,
         collection_id=document.collection_id,
         key=document.key,
@@ -81,8 +84,11 @@ def _detail(document: SourceDocument) -> DocumentDetail:
         source_url=document.source_url,
         char_count=document.char_count,
         updated_at=document.updated_at,
-        markdown=document.markdown,
     )
+
+
+def _detail(document: SourceDocument) -> DocumentDetail:
+    return DocumentDetail(**_summary(document).model_dump(), markdown=document.markdown)
 
 
 # Glossary and colloquial names are short lookups, not documents: bound them so one request
@@ -114,6 +120,42 @@ def _check_sizes(
                     raise InvalidInput(f"{what} {name} has an item that is too long")
 
 
+MAX_UPLOAD_BYTES = 1_000_000
+UPLOAD_SUFFIXES = (".md", ".markdown", ".txt")
+
+
+class UploadResult(BaseModel):
+    """What an uploaded file would become; nothing is saved until the user saves it."""
+
+    title: str
+    markdown: str
+    char_count: int
+
+
+def read_upload(filename: str, data: bytes) -> UploadResult:
+    """Accept UTF-8 `.md` and `.txt` files; Markdown keeps its first `# ` as title."""
+    name = filename.rsplit("/", 1)[-1]
+    lowered = name.lower()
+    if not lowered.endswith(UPLOAD_SUFFIXES):
+        raise InvalidInput("upload a .md or .txt file")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise PayloadTooLarge(f"files are limited to {MAX_UPLOAD_BYTES} bytes")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise InvalidInput("the file is not UTF-8 text") from exc
+    text = text.replace("\r\n", "\n").strip()
+    if not text or "\x00" in text:
+        raise InvalidInput("the file is empty or not text")
+    title = name.rsplit(".", 1)[0].strip()
+    if not lowered.endswith(".txt"):
+        for line in text.splitlines():
+            if line.startswith("# "):
+                title = line[2:].strip()
+                break
+    return UploadResult(title=title or "Tài liệu", markdown=text, char_count=len(text))
+
+
 class ContentService:
     def __init__(
         self,
@@ -135,23 +177,16 @@ class ContentService:
         self._tx = tx
         self._clock = clock
         self._quotas = quotas
+        self._access = CollectionAccess(collections, clock)
 
     # Access ------------------------------------------------------------------------
 
     async def _visible(self, actor: Actor, collection_id: uuid.UUID) -> Collection:
-        collection = await self._collections.get(collection_id)
-        if collection is None or not policy.can_view_collection(actor, collection):
-            raise CollectionNotFoundForActor(str(collection_id))
-        return collection
+        return await self._access.visible(actor, collection_id)
 
     async def _writable(self, actor: Actor, collection_id: uuid.UUID) -> Collection:
-        collection = await self._visible(actor, collection_id)
-        if collection.is_system:
-            # The system corpus comes from bundle imports; authoring would replace it.
-            raise SystemCollectionReadOnly("the system corpus is imported, not written")
-        if not policy.can_edit_collection(actor, collection):
-            raise ForbiddenRole("your role cannot change this collection")
-        return collection
+        # The system corpus comes from bundle imports; authoring would replace it.
+        return await self._access.writable(actor, collection_id)
 
     async def _document(
         self, collection: Collection, document_id: uuid.UUID
@@ -170,35 +205,35 @@ class ContentService:
         **details: object,
     ) -> None:
         await self._audit.record(
-            new_event(
-                actor,
-                action,
-                self._clock.now(),
-                organization_id=collection.owner_organization_id,
-                subject_user_id=collection.owner_user_id,
-                collection_id=collection.id,
-                title=collection.title,
-                **details,
-            ),
-            tx,
+            self._access.event(actor, action, collection, **details), tx
         )
 
     # Quotas -------------------------------------------------------------------------
 
-    async def _check_text(self, collection: Collection, growth: int) -> None:
-        if growth <= 0:
-            return
-        owner = CollectionOwner(
+    @staticmethod
+    def _owner(collection: Collection) -> CollectionOwner:
+        return CollectionOwner(
             user_id=collection.owner_user_id,
             organization_id=collection.owner_organization_id,
         )
+
+    async def _check_text(
+        self, collection: Collection, growth: int, tx: Transaction
+    ) -> None:
+        """Raise if `growth` more characters exceed the owner's text quota.
+
+        Runs inside `tx` after the owner's lock, so concurrent writes count each other.
+        """
+        if growth <= 0:
+            return
+        owner = self._owner(collection)
         limit, _ = await owner_limits(
             owner,
             organizations=self._organizations,
             accounts=self._accounts,
             quotas=self._quotas,
         )
-        used = await self._sources.text_usage(owner)
+        used = await self._sources.text_usage(owner, tx)
         if used + growth > limit:
             raise QuotaExceeded(unit="characters", used=used, limit=limit)
 
@@ -215,7 +250,7 @@ class ContentService:
     ) -> list[DocumentView]:
         await self._visible(actor, collection_id)
         return [
-            DocumentView(**_detail(document).model_dump(exclude={"markdown"}))
+            _summary(document)
             for document in await self._sources.list_documents(collection_id)
         ]
 
@@ -230,14 +265,6 @@ class ContentService:
     ) -> DocumentDetail:
         collection = await self._writable(actor, collection_id)
         self._validate(data)
-        count = await self._sources.count_documents(collection_id)
-        if count >= self._quotas.documents_per_collection:
-            raise QuotaExceeded(
-                unit="documents",
-                used=count,
-                limit=self._quotas.documents_per_collection,
-            )
-        await self._check_text(collection, len(data.markdown))
         taken = await self._sources.document_keys(collection_id)
         base = slugify(data.title) or "tai-lieu"
         key, n = base, 1
@@ -261,7 +288,20 @@ class ContentService:
             updated_at=now,
         )
         async with self._tx.begin() as tx:
-            await self._sources.create_document(document, tx)
+            # Counted under the owner's lock, so concurrent creates cannot both pass.
+            await self._collections.lock_owner(self._owner(collection), tx)
+            count = await self._sources.count_documents(collection_id, tx)
+            if count >= self._quotas.documents_per_collection:
+                raise QuotaExceeded(
+                    unit="documents",
+                    used=count,
+                    limit=self._quotas.documents_per_collection,
+                )
+            await self._check_text(collection, len(data.markdown), tx)
+            try:
+                await self._sources.create_document(document, tx)
+            except CollectionNotFound as exc:
+                raise CollectionNotFoundForActor(str(collection_id)) from exc
             await self._record(
                 tx,
                 actor,
@@ -281,7 +321,6 @@ class ContentService:
         collection = await self._writable(actor, collection_id)
         current = await self._document(collection, document_id)
         self._validate(data)
-        await self._check_text(collection, len(data.markdown) - current.char_count)
         updated = SourceDocument(
             id=current.id,
             collection_id=current.collection_id,
@@ -298,6 +337,10 @@ class ContentService:
             updated_at=self._clock.now(),
         )
         async with self._tx.begin() as tx:
+            await self._collections.lock_owner(self._owner(collection), tx)
+            await self._check_text(
+                collection, len(data.markdown) - current.char_count, tx
+            )
             await self._sources.update_document(updated, tx)
             await self._record(
                 tx,
@@ -322,6 +365,23 @@ class ContentService:
                 collection,
                 document=document.title,
             )
+
+    async def upload(
+        self, actor: Actor, collection_id: uuid.UUID, filename: str, data: bytes
+    ) -> UploadResult:
+        """Read an uploaded file as a document draft for a collection the actor may write.
+
+        Nothing is saved: the user reviews the draft and saves it as a document.
+
+        Raises:
+            CollectionNotFoundForActor: If the collection is missing or hidden.
+            SystemCollectionReadOnly: If it is the system corpus.
+            ForbiddenRole: If the actor's role cannot write to it.
+            InvalidInput: If the file is not UTF-8 `.md` or `.txt` text.
+            PayloadTooLarge: If it is larger than `MAX_UPLOAD_BYTES`.
+        """
+        await self._writable(actor, collection_id)
+        return read_upload(filename, data)
 
     # Metadata -----------------------------------------------------------------------
 
@@ -365,7 +425,7 @@ class ContentService:
         self, actor: Actor, collection_id: uuid.UUID
     ) -> list[SectionChoice]:
         collection = await self._visible(actor, collection_id)
-        documents = await self._sources.list_documents(collection_id)
+        documents = await self._sources.load_documents(collection_id)
         return [
             SectionChoice(key=key, label=label)
             for key, label in section_choices(collection, documents)
@@ -401,39 +461,3 @@ class ContentService:
                 entries=len(mappings),
             )
         return mappings
-
-
-MAX_UPLOAD_BYTES = 1_000_000
-UPLOAD_SUFFIXES = (".md", ".markdown", ".txt")
-
-
-class UploadResult(BaseModel):
-    """What an uploaded file would become; nothing is saved until the user saves it."""
-
-    title: str
-    markdown: str
-    char_count: int
-
-
-def read_upload(filename: str, data: bytes) -> UploadResult:
-    """Accept UTF-8 `.md` and `.txt` files; Markdown keeps its first `# ` as title."""
-    name = filename.rsplit("/", 1)[-1]
-    lowered = name.lower()
-    if not lowered.endswith(UPLOAD_SUFFIXES):
-        raise InvalidInput("upload a .md or .txt file")
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise PayloadTooLarge(f"files are limited to {MAX_UPLOAD_BYTES} bytes")
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise InvalidInput("the file is not UTF-8 text") from exc
-    text = text.replace("\r\n", "\n").strip()
-    if not text or "\x00" in text:
-        raise InvalidInput("the file is empty or not text")
-    title = name.rsplit(".", 1)[0].strip()
-    if not lowered.endswith(".txt"):
-        for line in text.splitlines():
-            if line.startswith("# "):
-                title = line[2:].strip()
-                break
-    return UploadResult(title=title or "Tài liệu", markdown=text, char_count=len(text))
