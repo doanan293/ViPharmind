@@ -5,7 +5,7 @@ import { page } from "vitest/browser"
 import { render } from "vitest-browser-react"
 
 import type { AdminUserView } from "~/api/gen/schemas"
-import { queryClient } from "~/api/query-client"
+import { getQueryClient } from "~/api/query-client"
 import { Toaster } from "~/components/ui/toast"
 import { AdminPage } from "~/features/admin/components/AdminPage"
 import { adminLoader } from "~/features/admin/lib/require-superadmin"
@@ -73,7 +73,7 @@ async function open(
   section = "users",
   jobs: unknown[] = []
 ) {
-  queryClient.clear()
+  getQueryClient().clear()
   client = createTestQueryClient()
   worker.use(
     http.get("*/api/v1/users/me", () =>

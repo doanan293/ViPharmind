@@ -65,6 +65,7 @@
   "actions": {
     "copy": "Sao chép",
     "copied": "Đã sao chép",
+    "copyFailed": "Không sao chép được",
     "up": "Hữu ích",
     "down": "Chưa hữu ích",
     "feedbackFailed": "Không gửi được đánh giá"

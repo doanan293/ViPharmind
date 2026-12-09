@@ -1,8 +1,8 @@
 import { Link } from "react-router"
 
 import type { Language } from "~/i18n/config"
-
 import { LEGAL_TEXT, type LegalDocument } from "../lib/content"
+import { formatLegalDate } from "../lib/format-date"
 import { SiteFooter } from "./SiteFooter"
 
 const UPDATED_LABEL: Record<Language, string> = {
@@ -24,9 +24,7 @@ export function LegalPage({
   locale: Language
 }) {
   const text = LEGAL_TEXT[document][locale]
-  const updated = new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(
-    new Date(text.updated)
-  )
+  const updated = formatLegalDate(text.updated, locale)
   return (
     <div lang={locale} className="flex min-h-svh flex-col">
       <title>{`${text.title} · ViPharmind`}</title>

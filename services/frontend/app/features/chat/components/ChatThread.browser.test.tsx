@@ -229,14 +229,16 @@ describe("ChatThread stream problems", () => {
       .toMatchTextContent(/^\/chat$/)
   })
 
-  test("restores the draft and shows the validation detail on 422", async () => {
+  test("restores the draft and shows the translated validation error on 422", async () => {
     withHistory()
     worker.use(
       problemHandler(HTTP_UNPROCESSABLE, "VALIDATION_ERROR", "Câu hỏi quá dài")
     )
     await openThread()
     await ask()
-    await expect.element(page.getByText("Câu hỏi quá dài")).toBeVisible()
+    await expect
+      .element(page.getByText("Dữ liệu gửi lên không hợp lệ."))
+      .toBeVisible()
     await expect
       .element(page.getByRole("textbox", { name: "Tin nhắn" }))
       .toHaveValue(QUESTION)

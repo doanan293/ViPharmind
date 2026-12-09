@@ -65,6 +65,7 @@
   "actions": {
     "copy": "Copy",
     "copied": "Copied",
+    "copyFailed": "Could not copy the answer",
     "up": "Helpful",
     "down": "Not helpful",
     "feedbackFailed": "Could not send feedback"

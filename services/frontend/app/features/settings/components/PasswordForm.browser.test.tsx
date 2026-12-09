@@ -55,8 +55,8 @@ async function expectAlert(text: string): Promise<void> {
 
 function problem(code: string): Response {
   return HttpResponse.json(
-    { title: "Bad request", status: 400, code },
-    { status: 400, headers: { "Content-Type": "application/problem+json" } }
+    { title: "Unprocessable", status: 422, code },
+    { status: 422, headers: { "Content-Type": "application/problem+json" } }
   )
 }
 

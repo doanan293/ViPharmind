@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 import { ApiError } from "~/api/problem"
-import { createQueryClient, queryClient, shouldRetry } from "~/api/query-client"
+import {
+  createQueryClient,
+  getQueryClient,
+  shouldRetry,
+} from "~/api/query-client"
 
 function unauthorized(): ApiError {
   return new ApiError({
@@ -114,7 +118,7 @@ describe("the app's query client", () => {
     const assign = openPage("/chat", "?q=1")
 
     await expect(
-      queryClient.fetchQuery({
+      getQueryClient().fetchQuery({
         queryKey: ["redirect-test", "chat"],
         queryFn: () => Promise.reject(unauthorized()),
       })
@@ -130,7 +134,7 @@ describe("the app's query client", () => {
       const assign = openPage(pathname)
 
       await expect(
-        queryClient.fetchQuery({
+        getQueryClient().fetchQuery({
           queryKey: ["redirect-test", pathname],
           queryFn: () => Promise.reject(unauthorized()),
         })
@@ -138,5 +142,20 @@ describe("the app's query client", () => {
 
       expect(assign).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe("getQueryClient", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  test("gives every server render its own client", () => {
+    expect(getQueryClient()).not.toBe(getQueryClient())
+  })
+
+  test("keeps one client for the whole tab in the browser", () => {
+    vi.stubGlobal("window", { location: { pathname: "/", search: "" } })
+    expect(getQueryClient()).toBe(getQueryClient())
   })
 })

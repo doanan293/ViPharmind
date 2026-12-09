@@ -3,7 +3,7 @@ import { redirect } from "react-router"
 
 import { getUsersCurrentUserQueryKey } from "~/api/gen/endpoints"
 import { isApiError, UNKNOWN_ERROR_CODE } from "~/api/problem"
-import { queryClient } from "~/api/query-client"
+import { getQueryClient } from "~/api/query-client"
 import { Spinner } from "~/components/ui/spinner"
 import { completeGoogleLogin } from "~/features/auth/lib/google"
 
@@ -21,7 +21,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
     const code = isApiError(error) ? error.code : UNKNOWN_ERROR_CODE
     throw redirect(`/login?error=${encodeURIComponent(code)}`)
   }
-  await queryClient.invalidateQueries({
+  await getQueryClient().invalidateQueries({
     queryKey: getUsersCurrentUserQueryKey(),
   })
   throw redirect(nextPath)

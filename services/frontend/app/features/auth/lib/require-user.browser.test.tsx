@@ -2,7 +2,7 @@ import { HttpResponse, http } from "msw"
 import { afterEach, describe, expect, test } from "vitest"
 
 import { getUsersCurrentUserMockHandler } from "~/api/gen/endpoints.msw"
-import { queryClient } from "~/api/query-client"
+import { getQueryClient } from "~/api/query-client"
 import { requireUser } from "~/features/auth/lib/require-user"
 import { worker } from "../../../../tests/msw/browser"
 import { accountView } from "../../../../tests/utils/account"
@@ -12,7 +12,7 @@ const HTTP_FOUND = 302
 
 describe("requireUser", () => {
   afterEach(() => {
-    queryClient.clear()
+    getQueryClient().clear()
   })
 
   test("returns the signed-in user", async () => {
@@ -52,5 +52,33 @@ describe("requireUser", () => {
         ? [thrown.status, thrown.headers.get("Location")]
         : []
     ).toEqual([HTTP_FOUND, "/login?next=%2Fchat%2F7f0c%3Fdraft%3D1"])
+  })
+
+  test("redirects when the cached session has gone stale and expired", async () => {
+    worker.use(getUsersCurrentUserMockHandler(accountView({ id: "u1" })))
+    await requireUser(new Request("http://localhost/chat"))
+    await getQueryClient().invalidateQueries()
+    worker.use(
+      http.get("/api/v1/users/me", () =>
+        HttpResponse.json(
+          {
+            type: "urn:pharma-agent:problem:unauthorized",
+            title: "Unauthorized",
+            status: 401,
+            code: "UNAUTHORIZED",
+          },
+          {
+            status: 401,
+            headers: { "Content-Type": "application/problem+json" },
+          }
+        )
+      )
+    )
+
+    const thrown = await requireUser(
+      new Request("http://localhost/chat")
+    ).catch((caught: unknown) => caught)
+
+    expect(thrown).toBeInstanceOf(Response)
   })
 })

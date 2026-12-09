@@ -20,7 +20,7 @@ export type StreamProblemActions = {
 /**
  * Returns the reaction to a problem+json stream error: sign in again on 401, leave a
  * conversation that no longer exists, show the agent banner on 503, and otherwise show the
- * error under the composer. The failed question always goes back into the composer.
+ * translated error (by problem `code`, never the backend text) under the composer. The failed question always goes back into the composer.
  */
 export function useStreamProblemHandler({
   restoreDraft,
@@ -43,7 +43,7 @@ export function useStreamProblemHandler({
       } else if (problem.status === HTTP_SERVICE_UNAVAILABLE) {
         setAgentUnavailable(true)
       } else {
-        setComposerError(problem.detail ?? apiErrorMessage(problem, tErrors))
+        setComposerError(apiErrorMessage(problem, tErrors))
       }
     },
     [

@@ -48,8 +48,12 @@ function CopyButton({ text }: { text: string }) {
   }, [copied])
 
   async function copy() {
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      toast.add({ title: t("actions.copyFailed"), type: "error" })
+    }
   }
 
   return (

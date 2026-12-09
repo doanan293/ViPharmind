@@ -127,4 +127,18 @@ describe("MessageActions", () => {
       .element(page.getByRole("button", { name: "Đã sao chép" }))
       .toBeVisible()
   })
+
+  test("tells the user when the clipboard refuses the copy", async () => {
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+      new DOMException("denied", "NotAllowedError")
+    )
+    await renderRoutes(ActionsPage, {
+      initialEntry: "/chat/c1",
+    })
+    await page.getByRole("button", { name: "Sao chép" }).click()
+    await expect.element(page.getByText("Không sao chép được")).toBeVisible()
+    await expect
+      .element(page.getByRole("button", { name: "Sao chép" }))
+      .toBeVisible()
+  })
 })

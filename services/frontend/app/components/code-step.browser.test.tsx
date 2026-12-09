@@ -52,7 +52,7 @@ describe("CodeStep", () => {
   test("shows the server error and clears the code", async () => {
     await renderStep(async () => {
       throw new ApiError({
-        status: 400,
+        status: 422,
         code: "OTP_INVALID",
         title: "Bad Request",
       })

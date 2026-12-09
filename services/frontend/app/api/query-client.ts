@@ -69,7 +69,16 @@ export function createQueryClient({
   })
 }
 
-/** Private routes run only in the browser, so one client lives for the whole tab. */
-export const queryClient = createQueryClient({
-  onUnauthorized: redirectToLogin,
-})
+let browserClient: QueryClient | undefined
+
+/**
+ * The QueryClient for the current render. The server builds a new one for every request,
+ * so two users never share a cache; the browser keeps one for the whole tab.
+ */
+export function getQueryClient(): QueryClient {
+  if (typeof window === "undefined") {
+    return createQueryClient({ onUnauthorized: () => undefined })
+  }
+  browserClient ??= createQueryClient({ onUnauthorized: redirectToLogin })
+  return browserClient
+}

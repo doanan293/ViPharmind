@@ -1,5 +1,5 @@
 import { Theme } from "remix-themes"
-import { describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 
 import { themeSessionResolver } from "~/lib/theme.server"
 
@@ -31,5 +31,30 @@ describe("themeSessionResolver", () => {
       requestWithCookie("theme=eyJ0aGVtZSI6ImRhcmsifQ%3D%3D")
     )
     expect(session.getTheme()).toBeNull()
+  })
+})
+
+describe("theme cookie secret", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  test("refuses to start in production without THEME_COOKIE_SECRET", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("THEME_COOKIE_SECRET", "")
+    vi.resetModules()
+
+    await expect(import("~/lib/theme.server")).rejects.toThrow(
+      /THEME_COOKIE_SECRET/
+    )
+  })
+
+  test("starts in production when the secret is set", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("THEME_COOKIE_SECRET", "a-real-secret")
+    vi.resetModules()
+
+    await expect(import("~/lib/theme.server")).resolves.toBeDefined()
   })
 })

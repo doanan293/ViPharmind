@@ -4,16 +4,19 @@ import { Outlet } from "react-router"
 
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar"
 import { Spinner } from "~/components/ui/spinner"
-import { requireUser } from "~/features/auth/lib/require-user"
+import { requireUser, userContext } from "~/features/auth/lib/require-user"
 import { AppSidebar } from "~/features/shell/components/AppSidebar"
 import { SiteHeader } from "~/features/shell/components/SiteHeader"
 
 import type { Route } from "./+types/layout"
 
-/** Runs before child loaders on every client navigation into the private area. */
+/**
+ * Runs once per navigation into the private area, before any loader: checks the session
+ * and shares the user with the loaders through `userContext`.
+ */
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
-  async ({ request }) => {
-    await requireUser(request)
+  async ({ request, context }) => {
+    context.set(userContext, await requireUser(request))
   },
 ]
 
@@ -21,8 +24,13 @@ export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
  * Loads the signed-in user for the sidebar, redirecting to the login page (with `?next=`)
  * when the session has expired.
  */
-export async function clientLoader({ request }: Route.ClientLoaderArgs) {
-  return { user: await requireUser(request) }
+export async function clientLoader({
+  request,
+  context,
+}: Route.ClientLoaderArgs) {
+  // The middleware already resolved the user for this navigation; on the hydration load
+  // it may not have run, so fall back to the guard.
+  return { user: context.get(userContext) ?? (await requireUser(request)) }
 }
 
 // Also run on hydration, so the first document load of /chat is guarded.

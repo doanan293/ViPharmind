@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query"
-import { type ReactNode, useEffect } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   isRouteErrorResponse,
@@ -12,12 +12,13 @@ import {
 } from "react-router"
 import { PreventFlashOnWrongTheme, ThemeProvider } from "remix-themes"
 
-import { queryClient } from "~/api/query-client"
+import { getQueryClient } from "~/api/query-client"
 import { Document } from "~/components/document"
 import { Toaster } from "~/components/ui/toast"
 import { TooltipProvider } from "~/components/ui/tooltip"
 import { getLocale, i18nextMiddleware } from "~/i18n/middleware.server"
 import { themeSessionResolver } from "~/lib/theme.server"
+import { readMirroredTheme, THEME_BOOT_SCRIPT } from "~/lib/theme-cookie"
 
 import type { Route } from "./+types/root"
 import stylesheet from "./app.css?url"
@@ -48,7 +49,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
  */
 export function Layout({ children }: { children: ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root")
-  const theme = data?.theme ?? null
+  // Prerendered pages are built without the user's cookie, so the loader has no theme;
+  // the browser then falls back to the plain copy of the choice.
+  const [savedTheme] = useState(() =>
+    typeof document === "undefined" ? null : readMirroredTheme(document.cookie)
+  )
+  const serverTheme = data?.theme ?? null
+  const theme = serverTheme ?? savedTheme
 
   return (
     <ThemeProvider
@@ -61,6 +68,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <meta charSet="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <Meta />
+          {serverTheme === null ? <script>{THEME_BOOT_SCRIPT}</script> : null}
           <PreventFlashOnWrongTheme ssrTheme={theme !== null} />
           <Links />
         </head>
@@ -80,6 +88,7 @@ export function Layout({ children }: { children: ReactNode }) {
  */
 export default function App({ loaderData }: Route.ComponentProps) {
   const { i18n } = useTranslation()
+  const [queryClient] = useState(getQueryClient)
 
   useEffect(() => {
     if (i18n.language !== loaderData.locale) {
