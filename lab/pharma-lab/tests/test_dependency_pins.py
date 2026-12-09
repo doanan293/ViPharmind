@@ -44,7 +44,8 @@ def test_lab_has_no_runtime_dependency_on_the_backend() -> None:
     config = _load("pyproject.toml")
     workspace = _load("../../pyproject.toml")["tool"]["uv"]["workspace"]
 
-    # pharma-lab never ships, so its own libraries live in the dev group.
-    assert config["project"]["dependencies"] == []
+    assert "pharma-agent" not in {
+        _name(item) for item in config["project"]["dependencies"]
+    }
     assert "sources" not in config["tool"]["uv"]
     assert {"services/backend", "lab/pharma-lab"} <= set(workspace["members"])

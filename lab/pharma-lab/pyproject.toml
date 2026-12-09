@@ -4,23 +4,16 @@ version = "0.4.0"
 description = "Utilities for preparing the 2018 Vietnamese National Drug Formulary RAG corpus."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
-
-[project.scripts]
-pharma-lab = "pharma_lab.cli.app:main"
-
-# pharma-lab is internal offline tooling and never ships, so its libraries are dev-only.
-[dependency-groups]
-dev = [
+dependencies = [
     "beautifulsoup4==4.15.0",
     # The retrieval engine the lab owns; same specifiers as the backend.
     "httpx>=0.27,<1",
     "kaggle==2.2.3",
-    # The agents the lab owns (routing graph, ReAct); same specifiers as the backend.
-    "langchain>=1.4,<2",
-    # The LLM clients and settings the lab owns; same specifiers as the backend.
+    # The agents the lab owns (routing graph, ReAct); the backend no longer uses langchain.
+    "langchain==1.4.0",
+    # The LLM clients and settings the lab owns.
     "langchain-core>=1.4,<2",
-    "langchain-openai>=1.6,<2",
+    "langchain-openai==1.6.2",
     "langfuse>=4.0,<5",
     "langgraph>=1.2,<2",
     "openai>=3.0,<4",
@@ -31,11 +24,20 @@ dev = [
     "ragas==0.4.3",
     "requests==2.34.2",
     "scipy==1.18.1",
-    "scipy-stubs==1.18.1.0",
     # Same specifier as the backend: a pin would hold the backend CLI back in the shared lock.
     "typer==0.26.8",
-    "typesafe-sdk>=0.7,<1",
+    "typesafe-sdk==0.7.5",
     "zstandard==0.25.0",
+]
+
+[project.scripts]
+pharma-lab = "pharma_lab.cli.app:main"
+
+# pharma-lab is internal offline tooling and never ships; these are the libraries its code and
+# the Kaggle kernel import, so `uv export --no-dev --package pharma-lab` yields the kernel's pip set.
+[dependency-groups]
+dev = [
+    "scipy-stubs==1.18.1.0",
 ]
 
 [tool.uv]
