@@ -339,7 +339,7 @@ class AccountService:
             if (
                 password is None
                 or hashed is None
-                or not self._hasher.verify(password, hashed)
+                or not await self._hasher.verify(password, hashed)
             ):
                 await self.record_login_failure(address, client_ip)
                 raise InvalidCredentials("the email or password is wrong")
@@ -389,7 +389,9 @@ class AccountService:
             raise InvalidCode("the code is invalid or has expired")
         if not user.is_active:
             raise AccountDisabled("this account is disabled")
-        await self._accounts.set_password(user.id, self._hasher.hash(new_password))
+        await self._accounts.set_password(
+            user.id, await self._hasher.hash(new_password)
+        )
         if not user.email_verified:
             # The code reached this inbox, which proves the address.
             await self._accounts.mark_email_verified(user.id, self._clock.now())
@@ -436,7 +438,7 @@ class AccountService:
             try:
                 user = await self._accounts.create_phone_user(
                     phone=number,
-                    hashed_password=self._hasher.hash(secrets.token_urlsafe(32)),
+                    hashed_password=await self._hasher.hash(secrets.token_urlsafe(32)),
                     now=self._clock.now(),
                 )
             except AccountConflict:
@@ -634,26 +636,42 @@ class AccountService:
         return await self.get_account(user_id)
 
     async def change_password(
-        self, user_id: uuid.UUID, *, current_password: str | None, new_password: str
+        self,
+        user_id: uuid.UUID,
+        *,
+        current_password: str | None,
+        new_password: str,
+        current_token: str | None,
+        client_ip: str | None = None,
     ) -> None:
-        """Set a new password; the current one is required when a password is set.
+        """Set a new password and sign out every other session.
+
+        The current password is required when a password is set; wrong guesses count
+        against the sign-in limits of the account's email (or phone) and the client IP.
 
         Raises:
             PasswordInvalid: If the new password is too weak.
             AccountNotFound: If the user does not exist.
             CurrentPasswordInvalid: If the current password is missing or wrong.
+            RateLimited: If there were too many recent wrong passwords.
         """
         self._check_password(new_password)
         user = await self._require(user_id)
         if user.password_set:
+            identifier = user.email or user.phone_number or str(user_id)
+            await self.check_login_allowed(identifier, client_ip)
             hashed = await self._accounts.hashed_password(user_id)
             if (
                 current_password is None
                 or hashed is None
-                or not self._hasher.verify(current_password, hashed)
+                or not await self._hasher.verify(current_password, hashed)
             ):
+                await self.record_login_failure(identifier, client_ip)
                 raise CurrentPasswordInvalid("the current password is wrong")
-        await self._accounts.set_password(user_id, self._hasher.hash(new_password))
+        await self._accounts.set_password(
+            user_id, await self._hasher.hash(new_password)
+        )
+        await self._sessions.delete_all(user_id, keep=current_token)
 
     async def unlink_google(self, user_id: uuid.UUID) -> AccountView:
         """Unlink the user's Google sign-in, if linked.

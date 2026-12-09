@@ -95,7 +95,7 @@ def create_app(
     api.include_router(build_conversations_router(current_user_id))
     api.include_router(build_feedback_router(current_user_id))
     api.include_router(build_citations_router(current_user_id))
-    current_actor = actor_dependency(current_user_id)
+    current_actor = actor_dependency(auth)
     api.include_router(build_organizations_router(current_actor))
     api.include_router(build_invitations_router(current_actor))
     api.include_router(build_audit_router(current_actor))

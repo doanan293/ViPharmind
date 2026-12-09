@@ -33,5 +33,12 @@ class ActorResolver:
         user = await self._accounts.get(user_id)
         if user is None:
             raise AccountNotFound(str(user_id))
+        return await self.for_user(user_id, is_superuser=user.is_superuser)
+
+    async def for_user(self, user_id: uuid.UUID, *, is_superuser: bool) -> Actor:
+        """Build the actor of a user whose account the caller has just loaded.
+
+        Reads only the memberships, fresh, so a removal still applies to the next request.
+        """
         memberships = await self._organizations.memberships_of(user_id)
-        return Actor(user_id, user.is_superuser, memberships)
+        return Actor(user_id, is_superuser, memberships)

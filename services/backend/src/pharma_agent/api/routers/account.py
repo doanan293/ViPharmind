@@ -322,15 +322,21 @@ def _add_security_routes(router: APIRouter, UserId: Any) -> None:
         name="account:password.change",
         tags=["account"],
         response_class=Response,
-        responses=problem_responses(400, 401, 422),
+        responses=problem_responses(400, 401, 422, 429),
     )
     async def change_password(
-        body: PasswordChangeBody, user_id: UserId, container: ContainerDep
+        body: PasswordChangeBody,
+        user_id: UserId,
+        container: ContainerDep,
+        token: CurrentSessionToken,
+        ip: ClientIp,
     ) -> Response:
         await require_account(container).change_password(
             uid(user_id),
             current_password=body.current_password,
             new_password=body.new_password,
+            current_token=token,
+            client_ip=ip,
         )
         return no_content()
 

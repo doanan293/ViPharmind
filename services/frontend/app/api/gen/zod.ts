@@ -1408,7 +1408,7 @@ export const CollectionsColloquialGetResponseItem = zod
       .default(collectionsColloquialGetResponseVisualSignDefault),
   })
   .describe(
-    "Colloquial names attached to sections.\n\n``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``\nor, for a leaflet that only has title-derived product names, the leaflet slug; it\nmay also be empty. It is copied into ``ColloquialMapping.key`` and never affects\nembedding text, term annotations or chunk version ids."
+    "Colloquial names attached to the sections the chunks hold.\n\n``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``\nor, for a leaflet that only has title-derived product names, the leaflet slug; it\nmay also be empty. It is copied into ``ColloquialMapping.key`` and never affects\nembedding text, term annotations or chunk version ids."
   )
 export const CollectionsColloquialGetResponse = zod.array(
   CollectionsColloquialGetResponseItem
@@ -1434,7 +1434,7 @@ export const CollectionsColloquialPutBodyItem = zod
       .default(collectionsColloquialPutBodyVisualSignDefault),
   })
   .describe(
-    "Colloquial names attached to sections.\n\n``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``\nor, for a leaflet that only has title-derived product names, the leaflet slug; it\nmay also be empty. It is copied into ``ColloquialMapping.key`` and never affects\nembedding text, term annotations or chunk version ids."
+    "Colloquial names attached to the sections the chunks hold.\n\n``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``\nor, for a leaflet that only has title-derived product names, the leaflet slug; it\nmay also be empty. It is copied into ``ColloquialMapping.key`` and never affects\nembedding text, term annotations or chunk version ids."
   )
 export const CollectionsColloquialPutBody = zod.array(
   CollectionsColloquialPutBodyItem
@@ -1453,7 +1453,7 @@ export const CollectionsColloquialPutResponseItem = zod
       .default(collectionsColloquialPutResponseVisualSignDefault),
   })
   .describe(
-    "Colloquial names attached to sections.\n\n``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``\nor, for a leaflet that only has title-derived product names, the leaflet slug; it\nmay also be empty. It is copied into ``ColloquialMapping.key`` and never affects\nembedding text, term annotations or chunk version ids."
+    "Colloquial names attached to the sections the chunks hold.\n\n``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``\nor, for a leaflet that only has title-derived product names, the leaflet slug; it\nmay also be empty. It is copied into ``ColloquialMapping.key`` and never affects\nembedding text, term annotations or chunk version ids."
   )
 export const CollectionsColloquialPutResponse = zod.array(
   CollectionsColloquialPutResponseItem

@@ -1,5 +1,4 @@
 import hmac
-import uuid
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
@@ -122,14 +121,15 @@ def require_organizations(container: Container) -> OrganizationServices:
     return container.organizations
 
 
-def actor_dependency(current_user_id: UserIdDependency) -> ActorDependency:
-    """Who is acting, with memberships read fresh for this request."""
+def actor_dependency(auth: Auth) -> ActorDependency:
+    """Who is acting: the user authentication loaded, memberships read fresh."""
 
     async def current_actor(
-        user_id: Annotated[str, Depends(current_user_id)], container: ContainerDep
+        user: Annotated[AppUser, Depends(auth.current_active_user)],
+        container: ContainerDep,
     ) -> Actor:
-        return await require_organizations(container).actors.resolve(
-            uuid.UUID(hex=user_id)
+        return await require_organizations(container).actors.for_user(
+            user.id, is_superuser=user.is_superuser
         )
 
     return current_actor

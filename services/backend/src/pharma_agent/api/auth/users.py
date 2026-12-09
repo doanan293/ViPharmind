@@ -442,6 +442,20 @@ def build_auth(
         get_user_manager,
         [cookie_backend],
     )
+    current_user = users.current_user(active=True)
+
+    async def current_active_user(
+        user: Annotated[AppUser, Depends(current_user)],
+        session: Annotated[AsyncSession, Depends(get_session)],
+    ) -> AppUser:
+        """The signed-in user, with the auth connection returned to the pool.
+
+        Authentication is done once the user is loaded; keeping the connection until
+        the response ends would pin it for a whole chat stream.
+        """
+        await session.close()
+        return user
+
     google = None
     if (
         settings.google_enabled
@@ -454,7 +468,7 @@ def build_auth(
     return Auth(
         users=users,
         cookie_backend=cookie_backend,
-        current_active_user=users.current_user(active=True),
+        current_active_user=current_active_user,
         login_session=get_session_login,
         google=google,
         secret=secret,

@@ -158,11 +158,11 @@ class SmsSender(Protocol):
 class PasswordHasher(Protocol):
     """Hashes and checks passwords."""
 
-    def hash(self, password: str) -> str:
+    async def hash(self, password: str) -> str:
         """A hash of `password` to store."""
         ...
 
-    def verify(self, password: str, hashed: str) -> bool:
+    async def verify(self, password: str, hashed: str) -> bool:
         """Whether `password` matches the stored `hashed` value."""
         ...
 

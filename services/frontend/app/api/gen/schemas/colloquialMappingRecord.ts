@@ -6,7 +6,7 @@
  */
 
 /**
- * Colloquial names attached to sections.
+ * Colloquial names attached to the sections the chunks hold.
  *
  * ``key`` is the curated leaflet slug from ``data/sources/colloquial_mappings.json``
  * or, for a leaflet that only has title-derived product names, the leaflet slug; it

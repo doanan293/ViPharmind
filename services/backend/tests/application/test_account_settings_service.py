@@ -94,16 +94,66 @@ async def test_change_password_needs_the_current_one_when_set() -> None:
     )
     with pytest.raises(CurrentPasswordInvalid):
         await service.change_password(
-            user.id, current_password="wrong", new_password="new-password"
+            user.id,
+            current_password="wrong",
+            new_password="new-password",
+            current_token=None,
         )
     with pytest.raises(CurrentPasswordInvalid):
         await service.change_password(
-            user.id, current_password=None, new_password="new-password"
+            user.id,
+            current_password=None,
+            new_password="new-password",
+            current_token=None,
         )
     await service.change_password(
-        user.id, current_password="old-password", new_password="new-password"
+        user.id,
+        current_password="old-password",
+        new_password="new-password",
+        current_token=None,
     )
     assert fakes.accounts.passwords[user.id] == "hashed:new-password"
+
+
+async def test_change_password_keeps_only_the_current_session() -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    fakes.sessions.add(user.id, "current-token")
+    fakes.sessions.add(user.id, "stolen-token")
+    await service.change_password(
+        user.id,
+        current_password="old-password",
+        new_password="new-password",
+        current_token="current-token",
+    )
+    kept = [r.token for r in await fakes.sessions.for_user(user.id)]
+    assert kept == ["current-token"]
+
+
+async def test_change_password_rate_limits_wrong_current_passwords() -> None:
+    service, fakes = build_account_service(
+        policy=AccountPolicy(otp_secret=OTP_SECRET, login_failures_per_window=5)
+    )
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    for _ in range(5):
+        with pytest.raises(CurrentPasswordInvalid):
+            await service.change_password(
+                user.id,
+                current_password="wrong",
+                new_password="new-password",
+                current_token=None,
+            )
+    with pytest.raises(RateLimited):
+        await service.change_password(
+            user.id,
+            current_password="old-password",
+            new_password="new-password",
+            current_token=None,
+        )
 
 
 async def test_phone_accounts_set_a_first_password_without_the_current_one() -> None:
@@ -112,7 +162,10 @@ async def test_phone_accounts_set_a_first_password_without_the_current_one() -> 
         email=None, phone=PHONE, phone_verified=True, password_set=False
     )
     await service.change_password(
-        user.id, current_password=None, new_password="first-password"
+        user.id,
+        current_password=None,
+        new_password="first-password",
+        current_token=None,
     )
     view = await service.get_account(user.id)
     assert view.password_set

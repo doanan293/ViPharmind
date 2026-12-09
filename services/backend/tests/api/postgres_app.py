@@ -1,11 +1,12 @@
 """The real app over a migrated Postgres database with only the services auth tests need."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from uuid import uuid4
 
 import httpx
+from fastapi import FastAPI
 from sqlalchemy import text
 
 from pharma_agent.api.app import create_app
@@ -20,6 +21,7 @@ from pharma_agent.api.composition.organizations import (
     build_organization_services,
 )
 from pharma_agent.api.composition.publishing import Publishing, build_publishing
+from pharma_agent.application.chat.service import ChatService
 from pharma_agent.application.conversation.service import ConversationService
 from pharma_agent.domain.corpus.ports import VectorIndex
 from pharma_agent.domain.shared.clock import SystemClock
@@ -65,6 +67,8 @@ async def postgres_app(
     auth: dict[str, object] | None = None,
     api: dict[str, object] | None = None,
     index: VectorIndex | None = None,
+    chat: ChatService | None = None,
+    configure: Callable[[FastAPI], None] | None = None,
 ) -> AsyncGenerator[tuple[httpx.AsyncClient, Database, AppOutbox]]:
     """`index` replaces the in-memory vector index, for tests on a real Qdrant."""
     database = Database(dsn, pool_size=2)
@@ -108,6 +112,7 @@ async def postgres_app(
         )
         yield Container(
             sessions=database.sessions,
+            chat=chat,
             conversations=ConversationService(
                 InMemoryConversationRepository(),
                 SystemClock(),
@@ -138,7 +143,10 @@ async def postgres_app(
         )
 
     try:
-        async with running(create_app(settings, container_factory=factory)) as client:
+        app = create_app(settings, container_factory=factory)
+        if configure is not None:
+            configure(app)
+        async with running(app) as client:
             yield client, database, outbox
     finally:
         await database.dispose()

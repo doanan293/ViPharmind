@@ -47,10 +47,10 @@ class MutableClock:
 
 
 class PlainHasher:
-    def hash(self, password: str) -> str:
+    async def hash(self, password: str) -> str:
         return f"hashed:{password}"
 
-    def verify(self, password: str, hashed: str) -> bool:
+    async def verify(self, password: str, hashed: str) -> bool:
         return hashed == f"hashed:{password}"
 
 
@@ -84,7 +84,7 @@ class InMemoryAccounts(AccountRepository):
             is_superuser=False,
         )
         self.users[user.id] = user
-        self.passwords[user.id] = PlainHasher().hash(password)
+        self.passwords[user.id] = f"hashed:{password}"
         return user
 
     @override
