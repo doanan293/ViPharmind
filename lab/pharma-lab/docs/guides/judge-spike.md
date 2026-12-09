@@ -6,7 +6,10 @@ The backend returns that as a `JudgeError`, never as a score of 0.
 
 To run the spike:
 
-1. Sign in again: type `! claude` in a terminal and finish `/login`.
+1. Give the judge a token: run `claude setup-token` and put the result in the root `.env` as
+   `CLAUDE_CODE_OAUTH_TOKEN=...` (or export it); `e2e judge --judge-backend claude-code` passes it to
+   `claude` through the environment, never on the command line. Without it `claude` uses its own
+   login (`! claude`, then `/login`).
 2. Judge 50 golden items on one configuration:
 
    ```bash

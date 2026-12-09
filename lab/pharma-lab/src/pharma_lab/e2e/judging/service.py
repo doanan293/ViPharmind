@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
+from dotenv import dotenv_values
 from openai.types import ReasoningEffort
 
-from pharma_lab.agents.judge.claude_code import ClaudeCodeJudge
+from pharma_lab.agents.judge.claude_code import OAUTH_TOKEN_ENV, ClaudeCodeJudge
 from pharma_lab.agents.judge.llm_adapter import JudgeBackendLlm
 from pharma_lab.common.artifacts.manifest import write_json
 from pharma_lab.common.settings import LabSettings
@@ -272,6 +274,13 @@ class NoRagasScorer:
         return RagasScores(None, None, None)
 
 
+def claude_token(env_file: Path) -> str | None:
+    """`CLAUDE_CODE_OAUTH_TOKEN` from the process environment, else from the env file."""
+    return os.environ.get(OAUTH_TOKEN_ENV) or dotenv_values(env_file).get(
+        OAUTH_TOKEN_ENV
+    )
+
+
 def structured_judge(settings: LabSettings, request: JudgeRequest) -> StructuredJudge:
     """The structured judges on the backend the request names."""
     if request.backend == "claude-code":
@@ -280,7 +289,11 @@ def structured_judge(settings: LabSettings, request: JudgeRequest) -> Structured
         model = (
             request.judge_model if request.judge_model.startswith("claude") else None
         )
-        return StructuredJudge(JudgeBackendLlm(ClaudeCodeJudge(model)))
+        return StructuredJudge(
+            JudgeBackendLlm(
+                ClaudeCodeJudge(model, oauth_token=claude_token(request.env_file))
+            )
+        )
     return StructuredJudge(
         judge_llm(settings, request.judge_model, request.judge_reasoning)
     )

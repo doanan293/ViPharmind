@@ -14,6 +14,7 @@ SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
 FAKE_CLAUDE = """#!{python}
 import json, os, sys
 record = {{
+    "token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
     "argv": sys.argv[1:],
     "cwd": os.getcwd(),
     "files": os.listdir("."),
@@ -117,3 +118,13 @@ async def test_claude_code_judge_failure_is_error_not_zero_score(
 async def test_a_missing_claude_executable_is_a_judge_error() -> None:
     with pytest.raises(JudgeError, match="cannot run"):
         await ClaudeCodeJudge(executable="/nonexistent/claude").complete("p", SCHEMA)
+
+
+async def test_the_oauth_token_reaches_claude_through_the_environment_only(
+    claude: Path,
+) -> None:
+    await ClaudeCodeJudge(oauth_token="sk-test-token").complete("p", SCHEMA)
+
+    record = json.loads(claude.read_text())
+    assert record["token"] == "sk-test-token"
+    assert "sk-test-token" not in " ".join(record["argv"])

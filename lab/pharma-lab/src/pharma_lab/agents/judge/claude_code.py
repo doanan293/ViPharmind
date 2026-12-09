@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import tempfile
 import time
 
 from pharma_lab.agents.judge.port import JudgeCall, JudgeError
 
 CLAUDE_TIMEOUT_SECONDS = 300.0
+# A long-lived token from `claude setup-token`; without it `claude` uses its own login.
+OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
 
 
 class ClaudeCodeJudge:
@@ -25,10 +28,19 @@ class ClaudeCodeJudge:
         *,
         executable: str = "claude",
         timeout_seconds: float = CLAUDE_TIMEOUT_SECONDS,
+        oauth_token: str | None = None,
     ) -> None:
         self._model = model
+        self._oauth_token = oauth_token
         self._executable = executable
         self._timeout = timeout_seconds
+
+    def _environment(self) -> dict[str, str]:
+        """The child's environment; the token goes here, never into the command line."""
+        environment = dict(os.environ)
+        if self._oauth_token:
+            environment[OAUTH_TOKEN_ENV] = self._oauth_token
+        return environment
 
     def _command(self, schema: dict) -> list[str]:
         command = [
@@ -60,6 +72,7 @@ class ClaudeCodeJudge:
                 process = await asyncio.create_subprocess_exec(
                     *self._command(schema),
                     cwd=empty,
+                    env=self._environment(),
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
