@@ -128,3 +128,11 @@ async def test_the_oauth_token_reaches_claude_through_the_environment_only(
     record = json.loads(claude.read_text())
     assert record["token"] == "sk-test-token"
     assert "sk-test-token" not in " ".join(record["argv"])
+
+
+async def test_claude_runs_without_user_settings_or_mcp_servers(claude: Path) -> None:
+    await ClaudeCodeJudge().complete("p", SCHEMA)
+
+    argv = json.loads(claude.read_text())["argv"]
+    assert argv[argv.index("--setting-sources") + 1] == "project"
+    assert "--strict-mcp-config" in argv

@@ -10,12 +10,13 @@
     "limit": null,
     "prefetch_k": null,
     "query_embeddings_sha256": "b95d3546f5f6ababf56a5ad3a68dfaf09a3c6a45b3b562638c371c5bfa29948f",
-    "release_id": "a2b57a08-7984-4061-a169-cd36404c7f36",
+    "release_id": "0d46d891-d19c-5676-85b2-b902ebc11088",
     "retriever": "dense",
     "rrf_k": 2,
     "sample": null,
     "sample_seed": null
   },
+  "identity_version": 2,
   "origin": "backend",
   "rerank_variants": {},
   "schema_version": 3

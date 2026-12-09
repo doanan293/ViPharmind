@@ -39,8 +39,10 @@ from pharma_lab.e2e.runs.records import (
     JsonlStore,
     Judgement,
 )
+from pharma_lab.models.llm.port import LlmPort
 
 JUDGE_FILE = "judge.json"
+JUDGE_USAGE_FILE = "judge-usage.jsonl"
 
 
 class Scorer(Protocol):
@@ -281,21 +283,60 @@ def claude_token(env_file: Path) -> str | None:
     )
 
 
-def structured_judge(settings: LabSettings, request: JudgeRequest) -> StructuredJudge:
-    """The structured judges on the backend the request names."""
+def judge_llm_for(settings: LabSettings, request: JudgeRequest) -> LlmPort:
+    """The LLM the structured judges call, on the backend the request names."""
     if request.backend == "claude-code":
         # A model name that is not a Claude one belongs to the OpenAI endpoint; the login's
         # default Claude model answers instead.
         model = (
             request.judge_model if request.judge_model.startswith("claude") else None
         )
-        return StructuredJudge(
-            JudgeBackendLlm(
-                ClaudeCodeJudge(model, oauth_token=claude_token(request.env_file))
-            )
+        return JudgeBackendLlm(
+            ClaudeCodeJudge(model, oauth_token=claude_token(request.env_file))
         )
-    return StructuredJudge(
-        judge_llm(settings, request.judge_model, request.judge_reasoning)
+    return judge_llm(settings, request.judge_model, request.judge_reasoning)
+
+
+def record_judge_usage(directory: Path, llm: LlmPort) -> None:
+    """Append what this run's judge calls used to `judge-usage.jsonl` (Claude Code backend)."""
+    if not isinstance(llm, JudgeBackendLlm) or not llm.calls:
+        return
+    calls = llm.calls
+    line = {
+        "calls": len(calls),
+        "input_tokens": sum(call.input_tokens for call in calls),
+        "output_tokens": sum(call.output_tokens for call in calls),
+        "reasoning_tokens": sum(call.reasoning_tokens for call in calls),
+        "cost_usd": round(sum(call.cost_usd for call in calls), 6),
+        "seconds": round(sum(call.seconds for call in calls), 3),
+        "models": sorted({call.model for call in calls}),
+    }
+    with (directory / JUDGE_USAGE_FILE).open("a", encoding="utf-8") as file:
+        file.write(json.dumps(line) + "\n")
+
+
+@dataclass(frozen=True)
+class PinnedJudge:
+    """What `judge.json` records: the judge that was really called."""
+
+    model: str
+    reasoning: ReasoningEffort
+    base_url: str
+
+
+def pinned_judge(settings: LabSettings, request: JudgeRequest) -> PinnedJudge:
+    """The judge identity to record; Claude Code calls have no endpoint or reasoning knob."""
+    if request.backend == "claude-code":
+        model = request.judge_model
+        return PinnedJudge(
+            model if model.startswith("claude") else "claude-code:default",
+            "none",
+            "claude-code",
+        )
+    return PinnedJudge(
+        request.judge_model,
+        request.judge_reasoning,
+        settings.llm.default.base_url or "",
     )
 
 
@@ -349,22 +390,26 @@ def run_citation_rejudge(request: JudgeRequest) -> JudgeSummary:
     """Re-run only the citation-support judgement of one configuration."""
     directory = config_dir(request.run_root, request.config)
     settings = LabSettings(_env_file=request.env_file)
+    pinned = pinned_judge(settings, request)
     pin_judge(
         directory,
-        model=request.judge_model,
-        reasoning=request.judge_reasoning,
-        base_url=settings.llm.default.base_url or "",
+        model=pinned.model,
+        reasoning=pinned.reasoning,
+        base_url=pinned.base_url,
         force=False,
         backend=request.backend,
     )
-    return asyncio.run(
+    llm = judge_llm_for(settings, request)
+    summary = asyncio.run(
         rejudge_citations(
             JsonlStore(directory / ANSWERS_FILE, AnswerRecord),
             JsonlStore(directory / JUDGMENTS_FILE, Judgement),
-            structured_judge(settings, request),
+            StructuredJudge(llm),
             concurrency=request.concurrency,
         )
     )
+    record_judge_usage(directory, llm)
+    return summary
 
 
 def run_judge(request: JudgeRequest) -> JudgeSummary:
@@ -378,20 +423,22 @@ def run_judge(request: JudgeRequest) -> JudgeSummary:
     golden = load_golden(request.golden_path)
     reconcile_golden(directory, request.golden_path, golden)
     items = {item.item_id: item for item in golden}
+    pinned = pinned_judge(settings, request)
     pin_judge(
         directory,
-        model=request.judge_model,
-        reasoning=request.judge_reasoning,
-        base_url=settings.llm.default.base_url or "",
+        model=pinned.model,
+        reasoning=pinned.reasoning,
+        base_url=pinned.base_url,
         force=request.force,
         backend=request.backend,
     )
-    return asyncio.run(
+    llm = judge_llm_for(settings, request)
+    summary = asyncio.run(
         judge_records(
             items,
             JsonlStore(answers_path, AnswerRecord),
             JsonlStore(directory / JUDGMENTS_FILE, Judgement),
-            structured_judge(settings, request),
+            StructuredJudge(llm),
             ragas_scorer(settings, request),
             concurrency=request.concurrency,
             force=request.force,
@@ -399,3 +446,5 @@ def run_judge(request: JudgeRequest) -> JudgeSummary:
             category=request.category,
         )
     )
+    record_judge_usage(directory, llm)
+    return summary

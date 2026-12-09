@@ -3,8 +3,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 from tests.e2e.llm_fakes import ScriptedLlm
 
+from pharma_lab.agents.judge.llm_adapter import JudgeBackendLlm
 from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.golden.golden import Category, GoldenItem
 from pharma_lab.e2e.judging.ragas_scorer import (
@@ -35,7 +37,7 @@ from pharma_lab.e2e.runs.records import (
     JsonlStore,
     Judgement,
 )
-from pharma_lab.models.llm.models import LlmRole
+from pharma_lab.models.llm.models import LlmRole, user
 
 SECTION = "drug:paracetamol:lieu-dung"
 CONTEXT = "[1] Paracetamol > Liều\nNgười lớn tối đa 4 g/ngày."
@@ -534,8 +536,9 @@ async def test_the_claude_code_backend_judges_without_ragas(tmp_path: Path) -> N
     from pharma_lab.e2e.judging.service import (
         JudgeRequest,
         NoRagasScorer,
+        judge_llm_for,
+        pinned_judge,
         ragas_scorer,
-        structured_judge,
     )
 
     request = JudgeRequest(
@@ -548,7 +551,9 @@ async def test_the_claude_code_backend_judges_without_ragas(tmp_path: Path) -> N
     settings = LabSettings(_env_file=None)
 
     assert isinstance(ragas_scorer(settings, request), NoRagasScorer)
-    assert isinstance(structured_judge(settings, request), StructuredJudge)
+    assert isinstance(judge_llm_for(settings, request), JudgeBackendLlm)
+    pinned = pinned_judge(settings, request)
+    assert (pinned.model, pinned.base_url) == ("claude-code:default", "claude-code")
     scores = await NoRagasScorer().score(
         question="q", answer="a", contexts=[], reference=None
     )
@@ -571,3 +576,34 @@ def test_the_judge_pin_records_a_non_default_backend(tmp_path: Path) -> None:
     )
 
     assert '"backend": "claude-code"' in (other / "judge.json").read_text()
+
+
+async def test_the_claude_code_usage_is_written_next_to_the_judgments(
+    tmp_path: Path,
+) -> None:
+    from pharma_lab.agents.judge.port import JudgeCall
+    from pharma_lab.e2e.judging.service import record_judge_usage
+
+    class Backend:
+        async def complete(self, prompt: str, schema: dict) -> JudgeCall:
+            return JudgeCall('{"x": 1}', 10, 5, 2, 0.25, 1.5, "claude-x")
+
+    class Out(BaseModel):
+        x: int
+
+    llm = JudgeBackendLlm(Backend())
+    await llm.structured(LlmRole.JUDGE, [user("p")], Out)
+    await llm.structured(LlmRole.JUDGE, [user("p")], Out)
+
+    record_judge_usage(tmp_path, llm)
+
+    line = json.loads((tmp_path / "judge-usage.jsonl").read_text())
+    assert line == {
+        "calls": 2,
+        "input_tokens": 20,
+        "output_tokens": 10,
+        "reasoning_tokens": 4,
+        "cost_usd": 0.5,
+        "seconds": 3.0,
+        "models": ["claude-x"],
+    }

@@ -11,6 +11,7 @@
   "created_at": "2026-11-26T03:14:09+00:00",
   "git_commit": "cc7c15591e549b1eec76b4f0b9ec8b0aaa611df7",
   "golden_sha256": "1dae2820631fe1e3b965c77e4fdb642d57de8f97fb26b5f0391e53e8640ba309",
+  "identity_version": 2,
   "pipeline": {
     "guard": true,
     "judge_refine": true,
@@ -18,7 +19,7 @@
     "refine_threshold": null,
     "rephrase": true
   },
-  "release_id": "6a069cd8-316e-4600-85cf-13a210d5b307",
+  "release_id": "0d46d891-d19c-5676-85b2-b902ebc11088",
   "rerank": {
     "max_candidates": 40,
     "model": null,

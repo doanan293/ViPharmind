@@ -38,6 +38,10 @@ export function readMirroredTheme(cookies: string): Theme | null {
  * @param theme - The theme the user picked, or `null` for none.
  */
 export async function mirrorTheme(theme: Theme | null): Promise<void> {
+  if (!("cookieStore" in globalThis)) {
+    // Safari before 18.4 and Firefox before 140: the saved theme still lives in the signed cookie.
+    return
+  }
   if (theme === null) {
     await cookieStore.delete({ name: THEME_MIRROR_COOKIE, path: "/" })
     return

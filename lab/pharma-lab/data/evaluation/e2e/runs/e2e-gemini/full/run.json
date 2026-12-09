@@ -10,11 +10,12 @@
   "created_at": "2026-09-21T12:20:37+00:00",
   "git_commit": "66348554cbbc04f0fbf845cbbafbbfb3df0ceb07",
   "golden_sha256": "8bdf0bee15e9719537b255cc9fda009b47923835d48821bf426b29117fd297d6",
+  "identity_version": 2,
   "pipeline": {
     "judge_refine": true,
     "rephrase": true
   },
-  "release_id": "74b91e77-22f7-4d4f-abe5-728967a161c5",
+  "release_id": "0d46d891-d19c-5676-85b2-b902ebc11088",
   "rerank": {
     "max_candidates": 40,
     "model": "qwen3-reranker:4b-fp16",
@@ -27,7 +28,6 @@
       "formulary"
     ],
     "embedding_model": "qwen3-embedding:4b-fp16",
-    "hydrate_window": 1,
     "mode": "hybrid",
     "prefetch_k": 50,
     "qdrant_collection": "chunks_current",

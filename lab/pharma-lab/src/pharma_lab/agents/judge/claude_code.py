@@ -52,6 +52,10 @@ class ClaudeCodeJudge:
             "",
             "--no-session-persistence",
             "--disable-slash-commands",
+            # Only the (empty) project settings: no user CLAUDE.md, memory, hooks or MCP servers.
+            "--setting-sources",
+            "project",
+            "--strict-mcp-config",
             "--json-schema",
             json.dumps(schema),
         ]
@@ -84,11 +88,13 @@ class ClaudeCodeJudge:
                     process.communicate(prompt.encode()), self._timeout
                 )
             except TimeoutError as error:
-                process.kill()
-                await process.wait()
+                await _stop(process)
                 raise JudgeError(
                     f"claude did not answer in {self._timeout:.0f} s"
                 ) from error
+            except asyncio.CancelledError:
+                await _stop(process)
+                raise
         seconds = time.monotonic() - started
         return self._parse(
             stdout.decode(), stderr.decode(), process.returncode, seconds
@@ -134,6 +140,13 @@ class ClaudeCodeJudge:
         if isinstance(used, dict) and used:
             return str(next(iter(used)))
         return self._model or "claude-code"
+
+
+async def _stop(process: asyncio.subprocess.Process) -> None:
+    """Kill a `claude` child that is still running and reap it."""
+    if process.returncode is None:
+        process.kill()
+    await process.wait()
 
 
 def _count(usage: dict, key: str) -> int:

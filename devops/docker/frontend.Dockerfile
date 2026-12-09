@@ -13,7 +13,10 @@ ARG PUBLIC_SITE_URL=http://localhost:8080
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 COPY --from=deps /app/node_modules ./node_modules
 COPY services/frontend/ .
-RUN npm run build
+# Prerendering loads the server bundle, which refuses to start in production without a theme
+# cookie secret. This value only lives in the build stage: prerendered pages set no cookie, and
+# the running container gets the real THEME_COOKIE_SECRET from its environment.
+RUN THEME_COOKIE_SECRET=build-stage-only npm run build
 
 FROM node:24.21.0-alpine3.24 AS production-deps
 WORKDIR /app

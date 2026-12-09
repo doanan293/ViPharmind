@@ -14,7 +14,13 @@ function assets(extension: string): { name: string; text: string }[] {
 
 describe("production build", () => {
   beforeAll(() => {
-    execFileSync("npx", ["react-router", "build"], { stdio: "ignore" })
+    // The build runs as production does: NODE_ENV unset (vite then builds for production) and a
+    // theme secret, which the server bundle needs when it prerenders.
+    const { NODE_ENV: _ignored, ...environment } = process.env
+    execFileSync("npx", ["react-router", "build"], {
+      stdio: "ignore",
+      env: { ...environment, THEME_COOKIE_SECRET: "build-test" },
+    })
   }, BUILD_TIMEOUT_MS)
 
   test("KaTeX styles ship with the chat only, not with every page", () => {

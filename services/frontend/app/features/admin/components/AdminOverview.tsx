@@ -34,7 +34,8 @@ export function AdminOverview() {
           data: undefined,
           isError: true,
           error: failed.error,
-          refetch: failed.refetch,
+          refetch: () =>
+            Promise.all([collectionsQuery.refetch(), jobsQuery.refetch()]),
         }}
       >
         {() => null}

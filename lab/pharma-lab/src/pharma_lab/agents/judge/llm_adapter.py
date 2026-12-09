@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Sequence
 
 from pydantic import BaseModel, ValidationError
 
-from pharma_lab.agents.judge.port import JudgeBackend, JudgeError
+from pharma_lab.agents.judge.port import JudgeBackend, JudgeCall, JudgeError
 from pharma_lab.models.llm.models import (
     ChatMessage,
     LlmRole,
@@ -25,6 +25,7 @@ class JudgeBackendLlm:
 
     def __init__(self, backend: JudgeBackend) -> None:
         self._backend = backend
+        self.calls: list[JudgeCall] = []
 
     async def structured[T: BaseModel](
         self, role: LlmRole, messages: Sequence[ChatMessage], schema: type[T]
@@ -35,6 +36,7 @@ class JudgeBackendLlm:
             call = await self._backend.complete(prompt, schema.model_json_schema())
         except JudgeError as error:
             raise LlmError(f"{role.value}: {error}") from error
+        self.calls.append(call)
         try:
             parsed = schema.model_validate_json(call.text)
         except ValidationError as error:

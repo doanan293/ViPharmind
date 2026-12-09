@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 
 import type { MessageFeedback, MessagePage } from "~/api/gen/schemas"
 
@@ -52,7 +52,7 @@ function useRetryActions(chat: Chat, ask: (question: string) => void) {
   // Callbacks read the latest thread through a ref so their identity does not change on every
   // streamed chunk; a new `retry` would render every message again.
   const latest = useRef({ messages, failedIds })
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = { messages, failedIds }
   })
   const retry = useCallback(

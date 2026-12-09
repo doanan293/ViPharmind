@@ -1,5 +1,5 @@
 {
-  "schema_version": "knowledge-bundle/v1",
+  "schema_version": "knowledge-bundle/v2",
   "collection": {
     "key": "formulary",
     "title": "Dược thư Quốc gia Việt Nam và tờ hướng dẫn sử dụng thuốc"
@@ -19,15 +19,16 @@
     "curated_table_overrides_sha256": "6c3b043b9f3dd1d17107bea9b33c62d58c454c50a779632963f8d6daf6089474"
   },
   "document_count": 3120,
-  "section_count": 34552,
+  "chunk_count": 13412,
+  "chunker_version": "chunker-v2",
   "files": {
     "documents.jsonl": {
       "sha256": "27565698b3d4852c243583752b3e6d91cccda2a33d102fbcf6bffe4c517c20a2",
       "bytes": 778280
     },
-    "sections.jsonl": {
-      "sha256": "42d76cbf662628370d6b384ec79dbc356565af69c850ba0bb140f2e9bc93755e",
-      "bytes": 66441705
+    "chunks.jsonl": {
+      "sha256": "d982b04d819de0ac04bfab6b256d51390c99cbd8dd242f5d8d4982758ecf8e79",
+      "bytes": 127705441
     },
     "glossary.json": {
       "sha256": "bcedbf996455ddde29070de1b4151d911c452a8d2a12309e056f31d0636091f6",
