@@ -8,14 +8,15 @@ from pharma_agent.api.composition.collections import (
     build_collection_service,
     build_content_service,
 )
-from pharma_agent.api.composition.maintenance import Maintenance
 from pharma_agent.api.composition.organizations import (
     OrganizationServices,
     build_organization_services,
 )
 from pharma_agent.api.composition.publishing import Publishing, build_publishing
+from pharma_agent.api.composition.upkeep import build_maintenance
 from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.content import ContentService
+from pharma_agent.application.maintenance.service import Maintenance
 from pharma_agent.domain.account.ports import EmailSender
 from pharma_agent.domain.corpus.ports import VectorIndex
 from pharma_agent.domain.shared.clock import SystemClock
@@ -61,9 +62,5 @@ def build_database_services(
         publishing=build_publishing(
             settings, sessions, index=vectors, embedder=FakeEmbedder(), clock=clock
         ),
-        maintenance=Maintenance(
-            conninfo=settings.postgres.conninfo,
-            session_lifetime_seconds=settings.auth.session_lifetime_seconds,
-            collections=collections,
-        ),
+        maintenance=build_maintenance(settings, sessions, collections=collections),
     )

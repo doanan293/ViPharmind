@@ -2,12 +2,13 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Response, status
+from fastapi import APIRouter, Depends, Path, Response
 
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
 )
+from pharma_agent.api.pagination import no_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.organizations.invitations import InvitationPreview
@@ -50,6 +51,6 @@ def build_invitations_router(current_actor: ActorDependency) -> APIRouter:
         token: Token, actor: CurrentActor, container: ContainerDep
     ) -> Response:
         await container.organizations.invitations.decline(actor, token)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+        return no_content()
 
     return router

@@ -1,3 +1,5 @@
+from typing import Any
+
 from pharma_agent.application.conversation.ui_message import (
     ConversationData,
     EvidenceData,
@@ -14,6 +16,7 @@ from pharma_agent.domain.agent.schemas import (
 from pharma_agent.domain.conversation.models import ConversationSummary
 from pharma_agent.domain.guardrail.models import LlmGuardVerdict
 from pharma_agent.domain.llm.models import LlmRole
+from pharma_agent.domain.llm.port import LlmError
 from tests.api.harness import OWNER, build_harness, ui_chunks
 from tests.contract.invariants import assert_stream_invariants
 from tests.fakes import FakeLlm
@@ -163,3 +166,39 @@ async def test_streamed_data_parts_match_the_documented_models() -> None:
     for chunk in data_chunks:
         payload = models[chunk["type"]].model_validate(chunk["data"])
         assert set(chunk["data"]) <= set(payload.model_dump(mode="json"))
+
+
+def rendered_text(chunks: list[dict[str, Any]]) -> str:
+    """The answer the AI SDK client shows: text deltas after the last `data-reset` part."""
+    shown: list[str] = []
+    for chunk in chunks:
+        if chunk["type"] == "data-reset":
+            shown.clear()
+        elif chunk["type"] == "text-delta":
+            shown.append(chunk["delta"])
+    return "".join(shown)
+
+
+async def test_a_mid_stream_llm_error_resets_the_partial_answer_the_client_shows() -> (
+    None
+):
+    harness = build_harness()
+    script_turn(harness.llm)
+    harness.llm.stream_error = LlmError("connection reset mid-stream")
+    harness.llm.stream_error_after = 2
+    async with harness.client() as client:
+        response = await client.post(
+            "/api/v1/chat/stream", json={"message": "Paracetamol uống bao nhiêu?"}
+        )
+
+    assert response.status_code == 200
+    chunks = ui_chunks(response.text)
+    assert_stream_invariants(chunks)
+    types = [chunk["type"] for chunk in chunks]
+    assert "data-reset" in types
+    first_delta = types.index("text-delta")
+    assert first_delta < types.index("data-reset")
+    conversation_id = str(chunks[1]["data"]["id"])
+    _, assistant = harness.repo.message_log[conversation_id]
+    assert chunks[-1]["messageMetadata"]["status"] == "error"
+    assert rendered_text(chunks) == assistant.content

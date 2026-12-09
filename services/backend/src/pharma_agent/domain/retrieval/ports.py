@@ -33,7 +33,10 @@ class Retriever(Protocol):
         Reads only the releases in `scope`. None means the configured default
         collections, for runs without a user (CLI). With `max_candidates`, only the
         chunks of the round-robin pool of that size (`pool.round_robin`) are returned,
-        so no other chunk is loaded. Raises RetrievalError.
+        so no other chunk is loaded. A pooled chunk missing in Postgres (its release
+        was deleted after the vector search) is dropped and not back-filled from lower
+        ranks, so a list may hold fewer hits than the pool allows. Raises
+        RetrievalError.
         """
         ...
 

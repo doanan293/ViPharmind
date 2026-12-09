@@ -39,6 +39,8 @@ class FakeLlm:
             "Paracetamol người lớn 500 mg mỗi 4-6 giờ [1], tối đa 4 g/ngày [1]."
         )
         self.stream_error: Exception | None = None
+        # Deltas streamed before `stream_error` is raised (0: fail before any text).
+        self.stream_error_after = 0
         self.stream_delay: float = 0.0
         self.calls: list[tuple[LlmRole, list[ChatMessage]]] = []
 
@@ -66,10 +68,12 @@ class FakeLlm:
         self.calls.append((role, list(messages)))
         if self.stream_delay:
             await asyncio.sleep(self.stream_delay)
-        if self.stream_error is not None:
+        if self.stream_error is not None and not self.stream_error_after:
             raise self.stream_error
         text = self.stream_text
-        for start in range(0, len(text), 7):
+        for count, start in enumerate(range(0, len(text), 7)):
+            if self.stream_error is not None and count == self.stream_error_after:
+                raise self.stream_error
             yield StreamDelta(text=text[start : start + 7])
         yield StreamDelta(usage=LlmUsage(prompt_tokens=800, completion_tokens=60))
 

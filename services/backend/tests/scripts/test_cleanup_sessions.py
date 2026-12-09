@@ -1,21 +1,40 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+
 import pytest
 
 import cleanup_sessions
-from pharma_agent.infra.auth.session_cleanup import AccountCleanup
+from pharma_agent.domain.account.ports import AccountCleanup
+from pharma_agent.shared.settings import Settings
+
+
+@dataclass
+class RecordingCleaner:
+    lifetimes: list[int] = field(default_factory=list)
+
+    async def clean(self, *, session_lifetime_seconds: int) -> AccountCleanup:
+        self.lifetimes.append(session_lifetime_seconds)
+        return AccountCleanup(sessions=4, codes=2, rate_limit_buckets=3)
+
+
+@dataclass(frozen=True)
+class Upkeep:
+    cleaner: RecordingCleaner
 
 
 def test_cleanup_sessions_uses_the_session_lifetime(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    calls: list[tuple[str, int]] = []
+    cleaner = RecordingCleaner()
+    dsns: list[str] = []
 
-    async def fake_cleanup(
-        conninfo: str, *, session_lifetime_seconds: int
-    ) -> AccountCleanup:
-        calls.append((conninfo, session_lifetime_seconds))
-        return AccountCleanup(sessions=4, codes=2, rate_limit_buckets=3)
+    @asynccontextmanager
+    async def fake_upkeep(settings: Settings) -> AsyncGenerator[Upkeep]:
+        dsns.append(settings.postgres.dsn)
+        yield Upkeep(cleaner)
 
-    monkeypatch.setattr(cleanup_sessions, "clean_account_tables", fake_cleanup)
+    monkeypatch.setattr(cleanup_sessions, "open_account_upkeep", fake_upkeep)
     monkeypatch.setenv("PHARMA_AUTH__SESSION_LIFETIME_SECONDS", "3600")
     monkeypatch.setenv(
         "PHARMA_POSTGRES__DSN", "postgresql+psycopg://u:p@db.example:5432/app"
@@ -26,4 +45,5 @@ def test_cleanup_sessions_uses_the_session_lifetime(
     out = capsys.readouterr().out
     assert "deleted 4 sessions older than 3600 seconds" in out
     assert "deleted 2 codes and 3 rate limit buckets" in out
-    assert calls == [("postgresql://u:p@db.example:5432/app", 3600)]
+    assert cleaner.lifetimes == [3600]
+    assert dsns == ["postgresql+psycopg://u:p@db.example:5432/app"]

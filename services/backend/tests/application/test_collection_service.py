@@ -4,10 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from pharma_agent.application.corpus.collections import (
-    CollectionService,
-    QuotaPolicy,
-)
+from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
     QuotaExceeded,
@@ -23,6 +20,7 @@ from pharma_agent.domain.corpus.models import (
     Visibility,
     collection_id_for,
 )
+from pharma_agent.domain.corpus.policy import QuotaPolicy
 from pharma_agent.domain.corpus.source import DocumentKind, SourceDocument
 from pharma_agent.domain.organizations.models import Organization
 from tests.account_fakes import START, InMemoryAccounts, MutableClock

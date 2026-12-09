@@ -7,7 +7,7 @@ from typing import override
 
 import pytest
 
-from pharma_agent.application.corpus.collections import CollectionService, QuotaPolicy
+from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.content import ContentService, DocumentInput
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
@@ -18,6 +18,7 @@ from pharma_agent.application.errors import ForbiddenRole, InvalidInput
 from pharma_agent.domain.access.models import Actor, Role
 from pharma_agent.domain.audit.models import AuditAction
 from pharma_agent.domain.corpus.models import CollectionNotFound, Visibility
+from pharma_agent.domain.corpus.policy import QuotaPolicy
 from pharma_agent.domain.corpus.source import IngestJob, JobStatus, JobStep
 from pharma_agent.domain.organizations.models import Organization
 from pharma_agent.domain.retrieval.ports import RetrievalError

@@ -156,12 +156,23 @@ class ConversationData(CamelModel):
     title: str
 
 
+class ResetData(CamelModel):
+    """Payload of a `data-reset` stream part.
+
+    The answer text streamed before it is discarded: the client shows only the text parts
+    after the last reset, which is what the server stores.
+    """
+
+    reason: Literal["error", "timeout"]
+
+
 class PharmaDataParts(CamelModel):
     """AI SDK `DataParts` of the chat stream: part `data-<field>` carries the field's payload."""
 
     phase: PhaseData
     evidence: EvidenceData
     conversation: ConversationData
+    reset: ResetData
 
 
 def source_document_part(

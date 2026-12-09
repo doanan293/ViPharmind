@@ -32,6 +32,21 @@ class LlmUsage(BaseModel):
     # Reasoning tokens inside completion_tokens, when the server reports them.
     reasoning_tokens: int = 0
 
+    @classmethod
+    def normalized(
+        cls, *, prompt: int, completion: int, total: int, reasoning: int
+    ) -> "LlmUsage":
+        """The usage of one call from the counts a server reported.
+
+        OpenAI counts reasoning tokens inside `completion`; some OpenAI-compatible
+        proxies report them only in `total`. The larger of the two bills them either way.
+        """
+        return cls(
+            prompt_tokens=prompt,
+            completion_tokens=max(completion, total - prompt),
+            reasoning_tokens=reasoning,
+        )
+
     @property
     def total_tokens(self) -> int:
         """Prompt plus completion tokens."""

@@ -6,16 +6,12 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
-    DateTime,
     Select,
-    Uuid,
     delete,
     func,
     insert,
-    literal,
     or_,
     select,
-    tuple_,
     update,
 )
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from pharma_agent.domain.account.models import AccountConflict, AccountUser
 from pharma_agent.domain.shared.transaction import Transaction
 from pharma_agent.domain.shared.unset import UNSET, QuotaChange, Unset
+from pharma_agent.infra.persistence.postgres.keyset import older_than
 from pharma_agent.infra.persistence.postgres.tables import (
     OAuthAccountTable,
     UserTable,
@@ -197,16 +194,11 @@ class PostgresAccountAdmin:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         """Read through sessions from `sessions`; writes use the caller's transaction."""
         self._sessions = sessions
+        self._accounts = PostgresAccountRepository(sessions)
 
     async def get(self, user_id: uuid.UUID) -> AccountUser | None:
-        """The account, or None if there is no such id."""
-        async with self._sessions() as session:
-            row = (
-                (await session.execute(select(UserTable).where(_user.id == user_id)))
-                .unique()
-                .scalar_one_or_none()
-            )
-        return None if row is None else _account(row)
+        """The account, or None if there is no such id (the repository's own read)."""
+        return await self._accounts.get(user_id)
 
     async def search(
         self,
@@ -233,11 +225,7 @@ class PostgresAccountAdmin:
         if cursor is not None:
             at, key = cursor
             statement = statement.where(
-                tuple_(_user.created_at, _user.id)
-                < tuple_(
-                    literal(at, DateTime(timezone=True)),
-                    literal(uuid.UUID(hex=key), Uuid()),
-                )
+                older_than(_user.created_at, _user.id, at, uuid.UUID(hex=key))
             )
         statement = statement.order_by(_user.created_at.desc(), _user.id.desc()).limit(
             limit

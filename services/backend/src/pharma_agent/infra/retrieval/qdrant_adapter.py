@@ -233,11 +233,17 @@ class QdrantHybridRetriever:
             )
         return releases
 
-    async def verify_corpus(self, *, embedding_model: str, dimension: int) -> None:
+    async def verify_corpus(
+        self, *, embedding_model: str, dimension: int
+    ) -> dict[UUID, UUID]:
         """Raise RetrievalError unless the corpus is ready to search.
 
         The collection must match the embedding settings and every scoped corpus
         collection must have a current release (spec C §9, health `corpus`).
+
+        Returns:
+            collection_id -> current release_id of the scoped collections, so a caller
+            can check that the index holds points for each.
         """
         await self.verify_collection(
             embedding_model=embedding_model, dimension=dimension
@@ -249,3 +255,4 @@ class QdrantHybridRetriever:
                 f"{len(releases)} of {len(scope)} collections in {', '.join(scope)} "
                 "have a current release"
             )
+        return releases

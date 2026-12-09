@@ -148,7 +148,12 @@ class ConversationData(StrictChunk):
     title: str
 
 
+class ResetData(StrictChunk):
+    reason: Literal["error", "timeout"]
+
+
 DATA_PAYLOADS: dict[str, type[StrictChunk]] = {
+    "data-reset": ResetData,
     "data-phase": PhaseData,
     "data-evidence": EvidenceData,
     "data-conversation": ConversationData,

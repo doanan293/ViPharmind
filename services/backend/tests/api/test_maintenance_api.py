@@ -1,5 +1,5 @@
-import psycopg
 import pytest
+from sqlalchemy.exc import UnboundExecutionError
 
 from tests.api.harness import build_harness
 
@@ -36,8 +36,9 @@ async def test_maintenance_needs_the_exact_vercel_cron_header(
     async with build_harness().client() as client:
         for headers in wrong_headers:
             assert (await client.get(URL, headers=headers)).status_code == 401
-        # Past the check, the run reaches Postgres, which this harness does not have.
-        with pytest.raises(psycopg.OperationalError):
+        # Past the check, the run reaches the session pool, which this harness leaves
+        # unbound: the cleanup goes through the pool, not a connection of its own.
+        with pytest.raises(UnboundExecutionError):
             await client.get(URL, headers={"Authorization": f"Bearer {SECRET}"})
         assert (await client.post(URL)).status_code == 405
 

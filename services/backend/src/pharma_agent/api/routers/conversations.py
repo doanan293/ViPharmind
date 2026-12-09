@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Response
+from fastapi import APIRouter, Depends, Path, Response
 
 from pharma_agent.api.dependencies import ContainerDep, UserIdDependency
+from pharma_agent.api.pagination import Cursor, PageSize, no_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import CONVERSATION_ID_PATTERN, UpdateConversationRequest
 from pharma_agent.application.conversation.service import (
@@ -12,17 +13,7 @@ from pharma_agent.application.conversation.service import (
     MessagePage,
 )
 
-MAX_PAGE_SIZE = 100
-MAX_CURSOR_LENGTH = 512
-
 ConversationId = Annotated[str, Path(pattern=CONVERSATION_ID_PATTERN)]
-Cursor = Annotated[
-    str | None,
-    Query(
-        max_length=MAX_CURSOR_LENGTH,
-        description="`next_cursor` of the previous page; omit for the first page",
-    ),
-]
 
 
 def build_conversations_router(current_user_id: UserIdDependency) -> APIRouter:
@@ -44,7 +35,7 @@ def build_conversations_router(current_user_id: UserIdDependency) -> APIRouter:
     async def list_conversations(
         user_id: UserId,
         container: ContainerDep,
-        limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 20,
+        limit: PageSize = 20,
         cursor: Cursor = None,
     ) -> ConversationPage:
         return await container.conversations.list_conversations(
@@ -62,7 +53,7 @@ def build_conversations_router(current_user_id: UserIdDependency) -> APIRouter:
         conversation_id: ConversationId,
         user_id: UserId,
         container: ContainerDep,
-        limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 30,
+        limit: PageSize = 30,
         cursor: Cursor = None,
     ) -> MessagePage:
         return await container.conversations.list_messages(
@@ -89,6 +80,6 @@ def build_conversations_router(current_user_id: UserIdDependency) -> APIRouter:
         conversation_id: ConversationId, user_id: UserId, container: ContainerDep
     ) -> Response:
         await container.conversations.delete(user_id, conversation_id)
-        return Response(status_code=204)
+        return no_content()
 
     return router

@@ -2,7 +2,6 @@
 
 import secrets
 import uuid
-from dataclasses import dataclass
 from datetime import timedelta
 
 from pydantic import BaseModel
@@ -12,6 +11,7 @@ from pharma_agent.application.corpus.errors import (
     QuotaExceeded,
     SystemCollectionReadOnly,
 )
+from pharma_agent.application.corpus.quotas import OwnerQuotas
 from pharma_agent.application.errors import (
     ForbiddenRole,
     InvalidInput,
@@ -29,6 +29,7 @@ from pharma_agent.domain.corpus.models import (
     Visibility,
     collection_id_for,
 )
+from pharma_agent.domain.corpus.policy import TITLE_MAX_LENGTH, OwnerLimits, QuotaPolicy
 from pharma_agent.domain.corpus.ports import (
     CollectionRepository,
     CorpusRepository,
@@ -39,47 +40,7 @@ from pharma_agent.domain.organizations.ports import OrganizationRepository
 from pharma_agent.domain.shared.clock import Clock
 from pharma_agent.domain.shared.transaction import TransactionFactory
 
-TITLE_MAX_LENGTH = 200
-
-
 __all__ = ["Visibility"]
-
-
-@dataclass(frozen=True)
-class QuotaPolicy:
-    """Defaults of spec §2; users and organizations may carry their own overrides."""
-
-    document_chars: int = 200_000
-    documents_per_collection: int = 100
-    user_text_bytes: int = 1_000_000
-    user_collections: int = 5
-    org_text_bytes: int = 5_000_000
-    org_collections: int = 20
-
-
-async def owner_limits(
-    owner: CollectionOwner,
-    *,
-    organizations: OrganizationRepository,
-    accounts: AccountRepository,
-    quotas: QuotaPolicy,
-) -> tuple[int, int]:
-    """(text characters, collections) for the owner, its overrides first."""
-    if owner.organization_id is not None:
-        organization = await organizations.get(owner.organization_id)
-        text = organization.text_quota_bytes if organization else None
-        count = organization.collection_quota if organization else None
-        return (
-            text if text is not None else quotas.org_text_bytes,
-            count if count is not None else quotas.org_collections,
-        )
-    user = None if owner.user_id is None else await accounts.get(owner.user_id)
-    text = None if user is None else user.text_quota_bytes
-    count = None if user is None else user.collection_quota
-    return (
-        text if text is not None else quotas.user_text_bytes,
-        count if count is not None else quotas.user_collections,
-    )
 
 
 class CollectionView(BaseModel):
@@ -145,13 +106,14 @@ class CollectionService:
         self._sources = sources
         self._collections = collections
         self._organizations = organizations
-        self._accounts = accounts
         self._corpus = corpus
         self._index = index
         self._audit = audit
         self._tx = tx
         self._clock = clock
-        self._quotas = quotas
+        self._quotas = OwnerQuotas(
+            organizations=organizations, accounts=accounts, policy=quotas
+        )
         self._access = CollectionAccess(collections, clock)
 
     # Views -------------------------------------------------------------------------
@@ -283,13 +245,8 @@ class CollectionService:
 
     # Quotas --------------------------------------------------------------------------
 
-    async def _limits(self, owner: CollectionOwner) -> tuple[int, int]:
-        return await owner_limits(
-            owner,
-            organizations=self._organizations,
-            accounts=self._accounts,
-            quotas=self._quotas,
-        )
+    async def _limits(self, owner: CollectionOwner) -> OwnerLimits:
+        return await self._quotas.limits(owner)
 
     def _owner_for(
         self, actor: Actor, owner_organization_id: uuid.UUID | None
@@ -304,14 +261,14 @@ class CollectionService:
         self, actor: Actor, *, owner_organization_id: uuid.UUID | None
     ) -> QuotaUsage:
         owner = self._owner_for(actor, owner_organization_id)
-        text_limit, count_limit = await self._limits(owner)
+        limits = await self._limits(owner)
         return QuotaUsage(
             text_used=0
             if self._sources is None
             else await self._sources.text_usage(owner),
-            text_limit=text_limit,
+            text_limit=limits.text_chars,
             collections_used=await self._collections.count_owned(owner),
-            collections_limit=count_limit,
+            collections_limit=limits.collections,
         )
 
     # Changes ------------------------------------------------------------------------
@@ -340,7 +297,7 @@ class CollectionService:
         ):
             raise ForbiddenRole("your role cannot create collections here")
         clean_title = self._title(title)
-        _, count_limit = await self._limits(owner)
+        count_limit = (await self._limits(owner)).collections
         prefix = "o" if owner.organization_id is not None else "u"
         key = f"{prefix}-{secrets.token_hex(4)}"
         # The id follows the key, as for imported bundles, so publishing upserts onto it.

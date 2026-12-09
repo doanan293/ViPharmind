@@ -150,3 +150,16 @@ def test_no_systemone() -> None:
     assert not (PACKAGE / "domain/llm/decision.py").exists()
     pyproject = (PACKAGE.parents[1] / "pyproject.toml").read_text()
     assert "typesafe" not in pyproject
+
+
+# A psycopg connection opened by hand bypasses the engine's pool, its size and its timeouts.
+DIRECT_CONNECTION = re.compile(r"\b(psycopg|AsyncConnection|Connection)\.connect\(")
+
+
+def test_no_postgres_connection_is_opened_outside_the_pool() -> None:
+    offenders = sorted(
+        str(path.relative_to(PACKAGE))
+        for path in PACKAGE.rglob("*.py")
+        if DIRECT_CONNECTION.search(path.read_text())
+    )
+    assert offenders == []

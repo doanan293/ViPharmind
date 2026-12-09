@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import override
 
-from pharma_agent.application.corpus.collections import CollectionService, QuotaPolicy
+from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.domain.access import policy
 from pharma_agent.domain.access.models import Actor
 from pharma_agent.domain.corpus.bundle import ColloquialMappingRecord, GlossaryEntry
@@ -15,6 +15,7 @@ from pharma_agent.domain.corpus.models import (
     ReleaseStatus,
     Visibility,
 )
+from pharma_agent.domain.corpus.policy import QuotaPolicy
 from pharma_agent.domain.corpus.ports import CollectionRepository
 from pharma_agent.domain.corpus.source import (
     DocumentSummary,

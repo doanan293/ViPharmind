@@ -13,7 +13,6 @@ from pharma_agent.api.auth.users import (
     SessionLogin,
 )
 from pharma_agent.api.composition.container import Container
-from pharma_agent.api.composition.maintenance import MaintenanceReport
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.account.messages import (
     Locale,
@@ -26,6 +25,7 @@ from pharma_agent.application.errors import (
     ServiceNotConfigured,
     ServiceStarting,
 )
+from pharma_agent.application.maintenance.service import MaintenanceReport
 
 UserIdDependency = Callable[..., Awaitable[str]]
 

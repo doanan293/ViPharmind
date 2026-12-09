@@ -66,7 +66,7 @@ async def test_resend_inside_the_cooldown_is_429_with_retry_after(
     assert 1 <= int(again.headers["retry-after"]) <= 60
 
 
-async def test_verify_with_a_wrong_password_is_400_and_keeps_the_code(
+async def test_verify_with_a_wrong_password_is_422_and_keeps_the_code(
     migrated_dsn: str,
 ) -> None:
     email = new_email()
@@ -77,13 +77,13 @@ async def test_verify_with_a_wrong_password_is_400_and_keeps_the_code(
             "/api/v1/auth/email/verify",
             json={"email": email, "code": code, "password": "not-the-password"},
         )
-        assert guessed.status_code == 400
+        assert guessed.status_code == 422
         assert guessed.json()["code"] == "LOGIN_BAD_CREDENTIALS"
         assert "pharma_session" not in client.cookies
         missing = await client.post(
             "/api/v1/auth/email/verify", json={"email": email, "code": code}
         )
-        assert missing.status_code == 400
+        assert missing.status_code == 422
         verified = await client.post(
             "/api/v1/auth/email/verify",
             json={"email": email, "code": code, "password": PASSWORD},
@@ -91,7 +91,7 @@ async def test_verify_with_a_wrong_password_is_400_and_keeps_the_code(
         assert verified.status_code == 204, verified.text
 
 
-async def test_wrong_code_is_400_otp_invalid(migrated_dsn: str) -> None:
+async def test_wrong_code_is_422_otp_invalid(migrated_dsn: str) -> None:
     email = new_email()
     async with postgres_app(migrated_dsn) as (client, _, outbox):
         await register(client, email)
@@ -101,7 +101,7 @@ async def test_wrong_code_is_400_otp_invalid(migrated_dsn: str) -> None:
             "/api/v1/auth/email/verify",
             json={"email": email, "code": wrong, "password": PASSWORD},
         )
-    assert response.status_code == 400 and response.json()["code"] == "OTP_INVALID"
+    assert response.status_code == 422 and response.json()["code"] == "OTP_INVALID"
 
 
 async def test_forgot_password_answers_the_same_and_reset_works(
@@ -187,7 +187,7 @@ async def test_settings_change_email_password_and_profile(migrated_dsn: str) -> 
             headers=headers,
         )
         assert (
-            wrong.status_code == 400
+            wrong.status_code == 422
             and wrong.json()["code"] == "CURRENT_PASSWORD_INVALID"
         )
         changed = await client.put(

@@ -2,6 +2,7 @@ import pytest
 
 from pharma_agent.domain.agent.budget import BudgetExhausted
 from pharma_agent.domain.agent.run import (
+    AgentRun,
     AnswerMode,
     AnswerPlan,
     ErrorCode,
@@ -232,3 +233,27 @@ def test_record_rephrase_keeps_subjects_and_falls_back_to_the_query() -> None:
     other = make_run()
     other.record_rephrase(rephrased(), now=NOW)
     assert other.subjects == [other.standalone_query]
+
+
+def judged_search_more(*, max_llm_calls: int) -> AgentRun:
+    run = make_run(max_llm_calls=max_llm_calls)
+    run.record_guard(PASS, now=NOW)
+    run.record_rephrase(None, now=NOW, skipped=True)
+    run.record_search(Q1, search_result("c1"), now=NOW)
+    run.charge(LlmUsage(prompt_tokens=10, completion_tokens=1))
+    run.record_judge(
+        JudgeOutcome.SEARCH_MORE, gaps=["liều"], reason="", confidence=0.5, now=NOW
+    )
+    return run
+
+
+def test_two_calls_left_are_too_few_to_refine_then_judge_and_answer() -> None:
+    run = judged_search_more(max_llm_calls=3)
+    assert run.calls_left == 2
+    assert run.allowed_steps() == {Step.ANSWER}
+
+
+def test_three_calls_left_are_enough_to_refine() -> None:
+    run = judged_search_more(max_llm_calls=4)
+    assert run.calls_left == 3
+    assert run.allowed_steps() == {Step.REFINE}

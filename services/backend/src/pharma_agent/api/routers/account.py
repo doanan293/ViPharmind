@@ -16,6 +16,7 @@ from pharma_agent.api.dependencies import (
     UserIdDependency,
     require_account,
 )
+from pharma_agent.api.pagination import no_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.account.service import AccountView, SessionView
 
@@ -77,11 +78,6 @@ def accepted() -> Response:
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
-def no_content() -> Response:
-    """An empty 204 No Content response."""
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
 def uid(user_id: str) -> uuid.UUID:
     """Parse a user id string into a UUID.
 
@@ -124,7 +120,7 @@ def _add_code_routes(router: APIRouter, Login: Any) -> None:
         name="auth:email.verify",
         tags=["auth"],
         response_class=Response,
-        responses=problem_responses(400, 403, 422, 429),
+        responses=problem_responses(403, 422, 429),
     )
     async def verify_email(
         body: EmailVerifyBody, container: ContainerDep, login: Login, ip: ClientIp
@@ -156,7 +152,7 @@ def _add_code_routes(router: APIRouter, Login: Any) -> None:
         name="auth:password.reset",
         tags=["auth"],
         response_class=Response,
-        responses=problem_responses(400, 422),
+        responses=problem_responses(422),
     )
     async def reset_password(
         body: PasswordResetBody, container: ContainerDep
@@ -188,7 +184,7 @@ def _add_code_routes(router: APIRouter, Login: Any) -> None:
         name="auth:phone.login",
         tags=["auth"],
         response_class=Response,
-        responses=problem_responses(400, 403, 422),
+        responses=problem_responses(403, 422),
     )
     async def phone_login(
         body: PhoneCodeBody, container: ContainerDep, login: Login
@@ -262,7 +258,7 @@ def _add_contact_routes(router: APIRouter, UserId: Any) -> None:
         "/account/email/confirm",
         name="account:email.confirm",
         tags=["account"],
-        responses=problem_responses(400, 401, 409, 422),
+        responses=problem_responses(401, 409, 422),
     )
     async def confirm_email_change(
         body: EmailCodeBody,
@@ -298,7 +294,7 @@ def _add_contact_routes(router: APIRouter, UserId: Any) -> None:
         "/account/phone/confirm",
         name="account:phone.confirm",
         tags=["account"],
-        responses=problem_responses(400, 401, 409, 422),
+        responses=problem_responses(401, 409, 422),
     )
     async def confirm_phone_change(
         body: PhoneCodeBody, user_id: UserId, container: ContainerDep
@@ -322,7 +318,7 @@ def _add_security_routes(router: APIRouter, UserId: Any) -> None:
         name="account:password.change",
         tags=["account"],
         response_class=Response,
-        responses=problem_responses(400, 401, 422, 429),
+        responses=problem_responses(401, 422, 429),
     )
     async def change_password(
         body: PasswordChangeBody,

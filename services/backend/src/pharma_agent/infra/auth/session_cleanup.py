@@ -1,66 +1,52 @@
-"""Retention for cookie sessions: fastapi-users ignores expired access tokens but never deletes them."""
+"""Retention for account tables, over the engine's pool.
 
-from dataclasses import dataclass
-
-from psycopg import AsyncConnection
-
-_DELETE_EXPIRED = """
-DELETE FROM access_tokens
-WHERE created_at < now() - make_interval(secs => %s)
+fastapi-users ignores expired access tokens but never deletes them; one-time codes and
+rate-limit buckets are useless a day after they expire.
 """
 
+from sqlalchemy import CursorResult, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-async def delete_expired_access_tokens(conninfo: str, *, lifetime_seconds: int) -> int:
-    """Delete access tokens older than `lifetime_seconds` and return how many were removed.
+from pharma_agent.domain.account.ports import AccountCleanup
 
-    `DatabaseStrategy` treats exactly these rows as expired (`created_at` before now minus
-    the lifetime), so deleting them never logs out a valid session.
-    """
-    async with (
-        await AsyncConnection.connect(conninfo) as connection,
-        connection.transaction(),
-    ):
-        cursor = await connection.execute(_DELETE_EXPIRED, (lifetime_seconds,))
-    return cursor.rowcount
-
-
-_DELETE_STALE_CODES = (
+_DELETE_EXPIRED = text(
+    "DELETE FROM access_tokens "
+    "WHERE created_at < now() - make_interval(secs => :lifetime_seconds)"
+)
+_DELETE_STALE_CODES = text(
     "DELETE FROM one_time_codes WHERE expires_at < now() - interval '1 day'"
 )
-_DELETE_STALE_BUCKETS = (
+# The longest window is one hour, so a day-old bucket never limits anything.
+_DELETE_STALE_BUCKETS = text(
     "DELETE FROM rate_limit_buckets WHERE window_start < now() - interval '1 day'"
 )
 
 
-async def delete_stale_account_rows(conninfo: str) -> tuple[int, int]:
-    """Delete codes expired over a day ago and rate-limit windows older than a day.
-
-    The longest window is one hour, so a day-old bucket never limits anything.
-    """
-    async with (
-        await AsyncConnection.connect(conninfo) as connection,
-        connection.transaction(),
-    ):
-        codes = await connection.execute(_DELETE_STALE_CODES)
-        buckets = await connection.execute(_DELETE_STALE_BUCKETS)
-    return codes.rowcount, buckets.rowcount
+def _deleted(result: object) -> int:
+    return result.rowcount if isinstance(result, CursorResult) else 0
 
 
-@dataclass(frozen=True)
-class AccountCleanup:
-    """How many sessions, one-time codes and rate-limit buckets one cleanup deleted."""
+class PostgresSessionCleaner:
+    """`SessionCleaner` over a session factory: one short transaction per run."""
 
-    sessions: int
-    codes: int
-    rate_limit_buckets: int
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+        """Run on connections from the pool behind `sessions`."""
+        self._sessions = sessions
 
+    async def clean(self, *, session_lifetime_seconds: int) -> AccountCleanup:
+        """Delete expired sessions, and codes and buckets stale for over a day.
 
-async def clean_account_tables(
-    conninfo: str, *, session_lifetime_seconds: int
-) -> AccountCleanup:
-    """Everything above in one call: `python scripts/cleanup_sessions.py` and daily maintenance."""
-    sessions = await delete_expired_access_tokens(
-        conninfo, lifetime_seconds=session_lifetime_seconds
-    )
-    codes, buckets = await delete_stale_account_rows(conninfo)
-    return AccountCleanup(sessions=sessions, codes=codes, rate_limit_buckets=buckets)
+        `DatabaseStrategy` treats exactly these access tokens as expired (`created_at`
+        before now minus the lifetime), so deleting them never logs out a valid session.
+        """
+        async with self._sessions.begin() as session:
+            sessions = await session.execute(
+                _DELETE_EXPIRED, {"lifetime_seconds": session_lifetime_seconds}
+            )
+            codes = await session.execute(_DELETE_STALE_CODES)
+            buckets = await session.execute(_DELETE_STALE_BUCKETS)
+        return AccountCleanup(
+            sessions=_deleted(sessions),
+            codes=_deleted(codes),
+            rate_limit_buckets=_deleted(buckets),
+        )

@@ -181,10 +181,6 @@ def _usage(usage: Any) -> LlmUsage:
     total = int(getattr(usage, "total_tokens", 0) or 0)
     details = getattr(usage, "completion_tokens_details", None)
     reasoning = int(getattr(details, "reasoning_tokens", 0) or 0)
-    # OpenAI counts reasoning tokens inside completion_tokens; some OpenAI-compatible
-    # proxies report them only in total_tokens. The larger value bills them either way.
-    return LlmUsage(
-        prompt_tokens=prompt,
-        completion_tokens=max(completion, total - prompt),
-        reasoning_tokens=reasoning,
+    return LlmUsage.normalized(
+        prompt=prompt, completion=completion, total=total, reasoning=reasoning
     )

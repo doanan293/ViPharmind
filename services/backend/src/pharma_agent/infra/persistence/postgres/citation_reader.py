@@ -15,18 +15,12 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
     CollectionTable,
     DocumentTable,
 )
+from pharma_agent.infra.persistence.postgres.keyset import hex_uuid
 from pharma_agent.infra.persistence.postgres.tables import (
     ConversationTable,
     MessageCitationTable,
     MessageTable,
 )
-
-
-def _uuid(value: str) -> uuid.UUID | None:
-    try:
-        return uuid.UUID(hex=value)
-    except ValueError:
-        return None
 
 
 class PostgresCitationReader:
@@ -57,7 +51,7 @@ class PostgresCitationReader:
         None also when either id is not a UUID or the message is not in one of the user's
         conversations.
         """
-        owner, key = _uuid(user_id), _uuid(message_id)
+        owner, key = hex_uuid(user_id), hex_uuid(message_id)
         if owner is None or key is None:
             return None
         link_query = (

@@ -2657,6 +2657,7 @@ dependencies = [
     { name = "qdrant-client" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "starlette-csrf" },
+    { name = "tenacity" },
     { name = "uvicorn" },
 ]
 
@@ -2684,6 +2685,7 @@ requires-dist = [
     { name = "qdrant-client", specifier = ">=1.19,<2" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.52,<2.1" },
     { name = "starlette-csrf", specifier = ">=3.0,<4" },
+    { name = "tenacity", specifier = ">=9.1,<10" },
     { name = "uvicorn", specifier = ">=0.52,<1" },
 ]
 

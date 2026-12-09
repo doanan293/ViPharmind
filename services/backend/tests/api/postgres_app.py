@@ -17,11 +17,11 @@ from pharma_agent.api.composition.collections import (
     build_content_service,
 )
 from pharma_agent.api.composition.container import Container
-from pharma_agent.api.composition.maintenance import Maintenance
 from pharma_agent.api.composition.organizations import (
     build_organization_services,
 )
 from pharma_agent.api.composition.publishing import Publishing, build_publishing
+from pharma_agent.api.composition.upkeep import build_maintenance
 from pharma_agent.application.chat.service import ChatService
 from pharma_agent.application.conversation.service import ConversationService
 from pharma_agent.application.feedback.service import FeedbackService
@@ -146,10 +146,8 @@ async def postgres_app(
             ),
             collections=collections,
             publishing=publishing,
-            maintenance=Maintenance(
-                conninfo=resolved.postgres.conninfo,
-                session_lifetime_seconds=resolved.auth.session_lifetime_seconds,
-                collections=collections,
+            maintenance=build_maintenance(
+                resolved, database.sessions, collections=collections
             ),
         )
 

@@ -5,15 +5,11 @@ from collections.abc import Collection
 from datetime import datetime
 
 from sqlalchemy import (
-    DateTime,
     Row,
-    Uuid,
     delete,
     func,
     insert,
-    literal,
     select,
-    tuple_,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -29,6 +25,7 @@ from pharma_agent.domain.shared.unset import UNSET, QuotaChange, Unset
 from pharma_agent.infra.persistence.postgres.corpus_tables import (
     CollectionTable,
 )
+from pharma_agent.infra.persistence.postgres.keyset import older_than
 from pharma_agent.infra.persistence.postgres.tables import (
     OrganizationMemberTable,
     OrganizationTable,
@@ -105,11 +102,7 @@ class PostgresOrganizationRepository:
         if cursor is not None:
             at, key = cursor
             query = query.where(
-                tuple_(_org.created_at, _org.id)
-                < tuple_(
-                    literal(at, DateTime(timezone=True)),
-                    literal(uuid.UUID(hex=key), Uuid()),
-                )
+                older_than(_org.created_at, _org.id, at, uuid.UUID(hex=key))
             )
         async with self._sessions() as session:
             rows = (await session.scalars(query.limit(limit))).all()

@@ -1,3 +1,6 @@
+import asyncio
+import time
+
 import pytest
 
 from tests.api.harness import build_harness
@@ -75,3 +78,48 @@ async def test_health_tells_the_sign_in_page_when_google_is_configured(
     async with harness.client() as client:
         body = (await client.get("/api/v1/health")).json()
     assert body["google_sign_in_enabled"] is True
+
+
+async def test_a_hanging_check_fails_within_three_seconds() -> None:
+    async def hangs() -> bool:
+        await asyncio.Event().wait()
+        return True
+
+    harness = build_harness(
+        authenticated=False,
+        health={"postgres": _up, "corpus": hangs},
+        health_reasons={"corpus": "CORPUS_NOT_READY"},
+    )
+    async with harness.client() as client:
+        started = time.monotonic()
+        response = await asyncio.wait_for(client.get("/api/v1/health"), timeout=10)
+        elapsed = time.monotonic() - started
+    assert elapsed < 3
+    assert response.status_code == 503
+    assert response.json()["checks"] == {"postgres": True, "corpus": False}
+
+
+async def test_a_second_call_within_five_seconds_reuses_the_result() -> None:
+    calls: list[str] = []
+
+    async def counted() -> bool:
+        calls.append("postgres")
+        return True
+
+    harness = build_harness(authenticated=False, health={"postgres": counted})
+    async with harness.client() as client:
+        first = await client.get("/api/v1/health")
+        second = await client.get("/api/v1/health")
+    assert first.json() == second.json()
+    assert calls == ["postgres"]
+
+
+async def test_a_check_that_raises_counts_as_down() -> None:
+    async def broken() -> bool:
+        raise ConnectionError("refused")
+
+    harness = build_harness(authenticated=False, health={"postgres": broken})
+    async with harness.client() as client:
+        response = await client.get("/api/v1/health")
+    assert response.status_code == 503
+    assert response.json()["checks"] == {"postgres": False}

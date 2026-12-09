@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import (
     AbstractAsyncContextManager,
     AsyncExitStack,
@@ -14,7 +14,7 @@ from qdrant_client import AsyncQdrantClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.api.composition.accounts import build_account_service
-from pharma_agent.api.composition.agent import Application, build_application
+from pharma_agent.api.composition.agent import build_application
 from pharma_agent.api.composition.clients import (
     open_database,
     open_email_sender,
@@ -25,12 +25,17 @@ from pharma_agent.api.composition.collections import (
     build_collection_service,
     build_content_service,
 )
-from pharma_agent.api.composition.maintenance import Maintenance
+from pharma_agent.api.composition.health import (
+    HealthCheck,
+    HealthMonitor,
+    corpus_check,
+)
 from pharma_agent.api.composition.organizations import (
     OrganizationServices,
     build_organization_services,
 )
 from pharma_agent.api.composition.publishing import Publishing, build_publishing
+from pharma_agent.api.composition.upkeep import build_maintenance
 from pharma_agent.application.access.scope_resolver import CollectionScopeResolver
 from pharma_agent.application.account.service import AccountService
 from pharma_agent.application.chat.service import ChatService, MemoryPolicy
@@ -38,12 +43,12 @@ from pharma_agent.application.conversation.service import ConversationService
 from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.content import ContentService
 from pharma_agent.application.feedback.service import FeedbackService
+from pharma_agent.application.maintenance.service import Maintenance
 from pharma_agent.application.memory.summarize import SummarizeConversation
 from pharma_agent.domain.account.ports import EmailSender, SmsSender
 from pharma_agent.domain.corpus.ports import Embedder
 from pharma_agent.domain.llm.port import LlmPort
 from pharma_agent.domain.observability.tracing import NullTracing, Tracing
-from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.domain.shared.clock import SystemClock
 from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.observability.langfuse_tracing import LangfuseTracing
@@ -64,8 +69,6 @@ from pharma_agent.infra.retrieval.qdrant_index import QdrantVectorIndex
 from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, Settings
 
 logger = logging.getLogger(__name__)
-
-HealthCheck = Callable[[], Awaitable[bool]]
 
 CORPUS_NOT_READY = "CORPUS_NOT_READY"
 # How long shutdown waits for in-process publish jobs before cancelling them.
@@ -97,24 +100,15 @@ class Container:
     password_gate: asyncio.Semaphore = field(
         default_factory=lambda: asyncio.Semaphore(MAX_CONCURRENT_HASHES)
     )
+    # Runs `health_checks` for /health with a timeout each and a short cache.
+    health: HealthMonitor = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Watch `health_checks`, including checks added after construction."""
+        self.health = HealthMonitor(self.health_checks)
 
 
 ContainerFactory = Callable[[Settings], AbstractAsyncContextManager[Container]]
-
-
-def _corpus_check(agent: Application, settings: Settings) -> HealthCheck:
-    async def check() -> bool:
-        try:
-            await agent.retrieval.retriever.verify_corpus(
-                embedding_model=settings.retrieval.embedding.model,
-                dimension=settings.retrieval.embedding.dimension,
-            )
-        except RetrievalError as exc:
-            logger.warning("corpus not ready: %s", exc)
-            return False
-        return True
-
-    return check
 
 
 @dataclass(frozen=True)
@@ -155,6 +149,16 @@ def _open_shared(
     )
 
 
+def _vector_index(settings: Settings, shared: _Shared) -> QdrantVectorIndex:
+    return QdrantVectorIndex(
+        shared.qdrant,
+        model=shared.embedder.model,
+        dimension=shared.embedder.dimension,
+        alias=settings.retrieval.qdrant_collection,
+        on_disk_vectors=settings.qdrant.on_disk_vectors,
+    )
+
+
 def _build_container(
     settings: Settings,
     shared: _Shared,
@@ -166,13 +170,7 @@ def _build_container(
     sessions, clock = shared.database.sessions, shared.clock
     repository = PostgresConversationRepository(sessions)
     feedback_repository = PostgresFeedbackRepository(sessions)
-    index = QdrantVectorIndex(
-        shared.qdrant,
-        model=shared.embedder.model,
-        dimension=shared.embedder.dimension,
-        alias=settings.retrieval.qdrant_collection,
-        on_disk_vectors=settings.qdrant.on_disk_vectors,
-    )
+    index = _vector_index(settings, shared)
     collections = build_collection_service(settings, sessions, index=index, clock=clock)
     publishing = build_publishing(
         settings, sessions, index=index, embedder=shared.embedder, clock=clock
@@ -197,11 +195,7 @@ def _build_container(
         collections=collections,
         content=build_content_service(settings, sessions, clock=clock),
         publishing=publishing,
-        maintenance=Maintenance(
-            conninfo=settings.postgres.conninfo,
-            session_lifetime_seconds=settings.auth.session_lifetime_seconds,
-            collections=collections,
-        ),
+        maintenance=build_maintenance(settings, sessions, collections=collections),
         feedback=FeedbackService(
             repository, feedback_repository, shared.tracing, clock
         ),
@@ -260,7 +254,12 @@ def _add_chat(
         every=settings.memory.summary_every_turns,
         max_chars=settings.memory.summary_max_chars,
     )
-    container.health_checks["corpus"] = _corpus_check(agent, settings)
+    container.health_checks["corpus"] = corpus_check(
+        agent.retrieval.retriever,
+        _vector_index(settings, shared),
+        embedding_model=settings.retrieval.embedding.model,
+        dimension=settings.retrieval.embedding.dimension,
+    )
     container.health_reasons["corpus"] = CORPUS_NOT_READY
 
 

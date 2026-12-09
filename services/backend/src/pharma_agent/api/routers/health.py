@@ -1,4 +1,3 @@
-import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -19,16 +18,12 @@ HEALTH_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 
 def build_health_router() -> APIRouter:
-    """Route for `/health`, which runs every dependency check."""
+    """Route for `/health`: every dependency check, each bounded, results cached briefly."""
     router = APIRouter(tags=["health"], responses=HEALTH_RESPONSES)
 
     @router.get("/health", response_model=HealthResponse)
     async def health(container: ContainerDep, request: Request) -> JSONResponse:
-        names = list(container.health_checks)
-        results = await asyncio.gather(
-            *(container.health_checks[name]() for name in names)
-        )
-        checks = dict(zip(names, results, strict=True))
+        checks = await container.health.results()
         healthy = all(checks.values())
         body = HealthResponse(
             status="ok" if healthy else "degraded",

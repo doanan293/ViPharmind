@@ -40,7 +40,8 @@ _doc = SourceDocumentTable.__table__.c
 OWNER_LOCK_PREFIX = "collection-owner"
 
 
-def _collection(row: CollectionTable) -> Collection:
+def collection_from_row(row: CollectionTable) -> Collection:
+    """The domain collection stored in `row`."""
     return Collection(
         id=row.id,
         key=row.key,
@@ -75,7 +76,8 @@ def visible_condition(actor: Actor) -> ColumnElement[bool]:
     )
 
 
-def _owned_by(owner: CollectionOwner) -> ColumnElement[bool]:
+def owned_by(owner: CollectionOwner) -> ColumnElement[bool]:
+    """Collections of exactly this owner: a user's own, or an organization's."""
     return and_(
         _c.owner_user_id.is_(None)
         if owner.user_id is None
@@ -100,7 +102,7 @@ class PostgresCollectionRepository:
         )
         async with self._sessions() as session:
             row = (await session.scalars(query)).first()
-        return None if row is None else _collection(row)
+        return None if row is None else collection_from_row(row)
 
     async def visible_for(self, actor: Actor) -> list[Collection]:
         """Every live collection the actor may see, ordered by title."""
@@ -111,13 +113,13 @@ class PostgresCollectionRepository:
         )
         async with self._sessions() as session:
             rows = (await session.scalars(query)).all()
-        return [_collection(row) for row in rows]
+        return [collection_from_row(row) for row in rows]
 
     async def count_owned(
         self, owner: CollectionOwner, tx: Transaction | None = None
     ) -> int:
         """Number of live collections `owner` has, read inside `tx` when given."""
-        query = select(func.count()).where(_c.deleted_at.is_(None), _owned_by(owner))
+        query = select(func.count()).where(_c.deleted_at.is_(None), owned_by(owner))
         if tx is not None:
             return (await session_of(tx).execute(query)).scalar_one()
         async with self._sessions() as session:

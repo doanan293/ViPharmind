@@ -2,12 +2,13 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
 )
+from pharma_agent.api.pagination import Cursor, PageSize
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.audit.service import AuditPage
@@ -24,8 +25,8 @@ def build_audit_router(current_actor: ActorDependency) -> APIRouter:
     async def my_audit(
         actor: CurrentActor,
         container: ContainerDep,
-        limit: Annotated[int, Query(ge=1, le=100)] = 50,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        limit: PageSize = 50,
+        cursor: Cursor = None,
     ) -> AuditPage:
         return await container.organizations.audit.mine(
             actor, limit=limit, cursor=cursor

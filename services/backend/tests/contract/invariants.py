@@ -28,17 +28,26 @@ def assert_stream_invariants(chunks: list[dict[str, Any]]) -> None:
     assert "error" not in types, types
     FinishMetadata.model_validate(chunks[-1]["messageMetadata"])
 
-    deltas = [chunk["delta"] for chunk in chunks if chunk["type"] == "text-delta"]
+    resets = [i for i, kind in enumerate(types) if kind == "data-reset"]
+    # The client shows only the text after the last reset; markers and sources match it.
+    shown = chunks[resets[-1] + 1 :] if resets else chunks
+    shown_types = [chunk["type"] for chunk in shown]
+    deltas = [chunk["delta"] for chunk in shown if chunk["type"] == "text-delta"]
     for delta in deltas:
         assert PARTIAL_MARKER_AT_END.search(delta) is None, f"marker split: {delta!r}"
+    assert types.count("text-start") == types.count("text-end"), types
+    for reset in resets:
+        assert types[reset - 1] == "text-end", types
     if deltas:
-        assert types.count("text-start") == 1 and types.count("text-end") == 1, types
-        last_delta = max(i for i, kind in enumerate(types) if kind == "text-delta")
-        assert types.index("text-start") < types.index(
+        assert shown_types.count("text-start") == 1, types
+        last_delta = max(
+            i for i, kind in enumerate(shown_types) if kind == "text-delta"
+        )
+        assert shown_types.index("text-start") < shown_types.index(
             "text-delta"
-        ) and last_delta < types.index("text-end"), types
+        ) and last_delta < shown_types.index("text-end"), types
     else:
-        assert "text-start" not in types and "text-end" not in types, types
+        assert "text-start" not in shown_types, types
 
     sources = [chunk for chunk in chunks if chunk["type"] == "source-document"]
     if sources:

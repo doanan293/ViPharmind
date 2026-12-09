@@ -21,6 +21,7 @@ dependencies = [
     "qdrant-client>=1.19,<2",
     "sqlalchemy[asyncio]>=2.0.52,<2.1",
     "starlette-csrf>=3.0,<4",
+    "tenacity>=9.1,<10",
     "uvicorn>=0.52,<1",
 ]
 
@@ -164,6 +165,7 @@ modules = [
     "pharma_agent.application.conversation",
     "pharma_agent.application.corpus",
     "pharma_agent.application.feedback",
+    "pharma_agent.application.maintenance",
     "pharma_agent.application.memory",
     "pharma_agent.application.organizations",
 ]
@@ -179,6 +181,7 @@ source_modules = [
     "pharma_agent.api.dependencies",
     "pharma_agent.api.errors",
     "pharma_agent.api.openapi",
+    "pharma_agent.api.pagination",
     "pharma_agent.api.problems",
     "pharma_agent.api.routers",
     "pharma_agent.api.schemas",

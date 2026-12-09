@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 
+from pharma_agent.domain.agent.run import RunStatus
 from pharma_agent.domain.conversation.models import ConversationContext, Turn
 
-EXCLUDED_STATUSES = frozenset({"blocked", "error", "timeout"})
+# Turns whose answer is a refusal or an apology carry nothing to build on.
+EXCLUDED_STATUSES = frozenset({RunStatus.BLOCKED, RunStatus.ERROR, RunStatus.TIMEOUT})
 
 
 def context_for_rephrase(

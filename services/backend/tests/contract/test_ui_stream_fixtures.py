@@ -27,6 +27,7 @@ from pharma_agent.domain.agent.schemas import (
 )
 from pharma_agent.domain.guardrail.models import LlmGuardVerdict
 from pharma_agent.domain.llm.models import LlmRole
+from pharma_agent.domain.llm.port import LlmError
 from pharma_agent.domain.retrieval.models import Hit
 from tests.api.harness import Harness, build_harness, ui_chunks
 from tests.contract.invariants import assert_stream_invariants
@@ -131,6 +132,13 @@ def timeout() -> Harness:
     return harness
 
 
+def answer_failed() -> Harness:
+    harness = completed_with_citations()
+    harness.llm.stream_error = LlmError("connection reset mid-stream")
+    harness.llm.stream_error_after = 2
+    return harness
+
+
 def no_evidence() -> Harness:
     harness = build_harness(retriever=FakeRetriever())
     script_until_answer(harness.llm)
@@ -216,6 +224,28 @@ SCENARIOS = (
         "stop",
         persisted=False,
         shape=GROUNDED_SHAPE,
+    ),
+    Scenario(
+        "answer-failed",
+        QUESTION,
+        answer_failed,
+        "error",
+        "error",
+        persisted=True,
+        shape=(
+            "start",
+            "data-conversation",
+            "data-phase",
+            "data-evidence",
+            "text-start",
+            "text-delta",
+            "text-end",
+            "data-reset",
+            "text-start",
+            "text-delta",
+            "text-end",
+            "finish",
+        ),
     ),
     Scenario(
         "no-evidence",

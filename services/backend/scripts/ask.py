@@ -70,6 +70,8 @@ def _render(event: ProgressEvent, evidence: list[dict[str, Any]]) -> None:
     elif event.type is EventType.TOKEN:
         sys.stdout.write(event.data["text"])
         sys.stdout.flush()
+    elif event.type is EventType.RESET:
+        say("\n!! Câu trả lời bị gián đoạn.", err=True)
     elif event.type is EventType.DONE and event.data.get("persisted") is False:
         say("!! Không lưu được lượt hội thoại này.", err=True)
 

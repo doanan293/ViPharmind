@@ -26,23 +26,26 @@ DONE_SENTINEL = "[DONE]"
 PHASE_PART_ID = "phase"
 EVIDENCE_PART_ID = "evidence"
 TEXT_PART_ID = "text"
+RESET_PART_TYPE = "data-reset"
 _ERROR_STATUSES = frozenset({MessageStatus.ERROR, MessageStatus.TIMEOUT})
 
 Chunk = dict[str, Any]
 
 
 class UIMessageStreamEncoder:
-    """One instance per turn; the only state is whether the text part is open."""
+    """One instance per turn; it tracks whether the text part is open and any text was sent."""
 
     def __init__(self) -> None:
-        """Start with the text part closed."""
+        """Start with the text part closed and no text sent."""
         self._text_open = False
+        self._has_text = False
 
     def encode(self, event: ProgressEvent) -> list[Chunk]:
         """Map one progress event to the stream chunks it produces, possibly none.
 
-        The text part is opened by the first non-empty token and closed before citations
-        or the finish chunk.
+        The text part is opened by the first non-empty token and closed before citations,
+        a reset or the finish chunk. A reset after some text closes that text part and sends
+        a `data-reset` part: the client shows only the text parts after the last reset.
         """
         data = event.data
         match event.type:
@@ -74,6 +77,8 @@ class UIMessageStreamEncoder:
                 ]
             case EventType.TOKEN:
                 return self._text(str(data["text"]))
+            case EventType.RESET:
+                return self._reset(str(data["reason"]))
             case EventType.CITATIONS:
                 chunks = self._close_text()
                 chunks.extend(
@@ -93,8 +98,18 @@ class UIMessageStreamEncoder:
         if not self._text_open:
             self._text_open = True
             chunks.append({"type": "text-start", "id": TEXT_PART_ID})
+        self._has_text = True
         chunks.append({"type": "text-delta", "id": TEXT_PART_ID, "delta": text})
         return chunks
+
+    def _reset(self, reason: str) -> list[Chunk]:
+        if not self._has_text:
+            return []
+        self._has_text = False
+        return [
+            *self._close_text(),
+            {"type": RESET_PART_TYPE, "data": {"reason": reason}},
+        ]
 
     def _close_text(self) -> list[Chunk]:
         if not self._text_open:

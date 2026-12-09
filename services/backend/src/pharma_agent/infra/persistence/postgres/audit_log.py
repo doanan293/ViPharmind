@@ -5,19 +5,16 @@ from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
-    DateTime,
-    Uuid,
     insert,
-    literal,
     select,
     true,
-    tuple_,
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.domain.audit.models import AuditAction, AuditEvent
 from pharma_agent.domain.audit.ports import Cursor
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.infra.persistence.postgres.keyset import older_than
 from pharma_agent.infra.persistence.postgres.tables import AuditEventTable
 from pharma_agent.infra.persistence.postgres.transaction import session_of
 
@@ -69,11 +66,7 @@ class PostgresAuditLog:
         if cursor is not None:
             at, key = cursor
             query = query.where(
-                tuple_(_event.occurred_at, _event.id)
-                < tuple_(
-                    literal(at, DateTime(timezone=True)),
-                    literal(uuid.UUID(hex=key), Uuid()),
-                )
+                older_than(_event.occurred_at, _event.id, at, uuid.UUID(hex=key))
             )
         query = query.order_by(_event.occurred_at.desc(), _event.id.desc()).limit(limit)
         async with self._sessions() as session:

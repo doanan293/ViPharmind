@@ -39,7 +39,7 @@ from pharma_agent.api.composition.container import (
     open_container,
 )
 from pharma_agent.api.composition.corpus import open_corpus_services
-from pharma_agent.infra.auth.superadmin import set_superadmin
+from pharma_agent.infra.auth.superadmin import Superadmins
 from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.persistence.postgres.alembic_config import (
     alembic_config,
@@ -233,11 +233,10 @@ def build_e2e_app(config: E2EConfig) -> FastAPI:
         return {"path": urlsplit(links[-1]).path}
 
     @app.post("/api/v1/__e2e/superadmin", status_code=204, include_in_schema=False)
-    async def grant_superadmin(body: SuperadminRequest) -> Response:
+    async def grant_superadmin(body: SuperadminRequest, request: Request) -> Response:
         """E2E only: what `python scripts/superadmin.py grant` does on a real server."""
-        if not await set_superadmin(
-            settings.postgres.conninfo, body.email, granted=True
-        ):
+        container: Container = request.app.state.container
+        if not await Superadmins(container.sessions).set(body.email, granted=True):
             raise HTTPException(status_code=404, detail="NO_ACCOUNT")
         return Response(status_code=204)
 

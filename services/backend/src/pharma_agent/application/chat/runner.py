@@ -20,7 +20,7 @@ from pharma_agent.application.chat.state import ChatTurnState
 from pharma_agent.application.progress import EventType, ProgressEvent
 from pharma_agent.domain.agent.budget import BudgetLimits
 from pharma_agent.domain.agent.prompts import fallback_text
-from pharma_agent.domain.agent.run import AgentRun, ErrorCode
+from pharma_agent.domain.agent.run import AgentRun, ErrorCode, RunStatus
 from pharma_agent.domain.conversation.models import Citation, ConversationContext
 from pharma_agent.domain.observability.tracing import (
     NullTracing,
@@ -182,6 +182,9 @@ class ChatTurnExecution:
             context_text=context_text,
         )
         if emit_text:
+            queue.put_nowait(
+                ProgressEvent.reset(timed_out=run.status is RunStatus.TIMEOUT)
+            )
             queue.put_nowait(ProgressEvent.token(answer_text))
         queue.put_nowait(_done_event(run))
         queue.put_nowait(None)

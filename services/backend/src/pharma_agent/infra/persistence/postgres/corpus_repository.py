@@ -25,9 +25,11 @@ from pharma_agent.domain.corpus.models import (
     ReleaseStats,
     ReleaseStatus,
     ReleaseSummary,
-    Visibility,
 )
 from pharma_agent.domain.retrieval.models import ColloquialMapping, TermAnnotation
+from pharma_agent.infra.persistence.postgres.collection_repository import (
+    collection_from_row,
+)
 from pharma_agent.infra.persistence.postgres.corpus_tables import (
     ChunkVersionTable,
     CollectionTable,
@@ -38,17 +40,6 @@ from pharma_agent.infra.persistence.postgres.corpus_tables import (
 from pharma_agent.infra.persistence.postgres.tables import Base, MessageCitationTable
 
 ROWS_PER_STATEMENT = 500
-
-
-def _collection(row: CollectionTable) -> Collection:
-    return Collection(
-        id=row.id,
-        key=row.key,
-        title=row.title,
-        owner_user_id=row.owner_user_id,
-        visibility=Visibility(row.visibility),
-        current_release_id=row.current_release_id,
-    )
 
 
 def _release(row: ReleaseTable) -> Release:
@@ -162,7 +153,7 @@ class PostgresCorpusRepository:
                     select(CollectionTable).where(CollectionTable.key == key)
                 )
             ).scalar_one_or_none()
-        return _collection(row) if row is not None else None
+        return collection_from_row(row) if row is not None else None
 
     async def get_release(self, release_id: uuid.UUID) -> Release | None:
         """The release with `release_id`, or None."""

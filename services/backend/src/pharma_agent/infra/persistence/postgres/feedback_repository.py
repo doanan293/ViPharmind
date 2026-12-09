@@ -6,14 +6,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.domain.feedback.models import Feedback, Rating
+from pharma_agent.infra.persistence.postgres.keyset import hex_uuid
 from pharma_agent.infra.persistence.postgres.tables import FeedbackTable
-
-
-def _uuid(value: str) -> uuid.UUID | None:
-    try:
-        return uuid.UUID(hex=value)
-    except ValueError:
-        return None
 
 
 def _feedback(row: FeedbackTable) -> Feedback:
@@ -57,7 +51,7 @@ class PostgresFeedbackRepository:
 
     async def get(self, user_id: str, message_id: str) -> Feedback | None:
         """The user's feedback on the message; None also when either id is not a UUID."""
-        owner, key = _uuid(user_id), _uuid(message_id)
+        owner, key = hex_uuid(user_id), hex_uuid(message_id)
         if owner is None or key is None:
             return None
         async with self._sessions() as session:
@@ -77,8 +71,8 @@ class PostgresFeedbackRepository:
 
         Ids that are not UUIDs are skipped.
         """
-        owner = _uuid(user_id)
-        keys = [key for value in message_ids if (key := _uuid(value)) is not None]
+        owner = hex_uuid(user_id)
+        keys = [key for value in message_ids if (key := hex_uuid(value)) is not None]
         if owner is None or not keys:
             return {}
         query = select(FeedbackTable).where(

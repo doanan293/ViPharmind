@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
@@ -225,4 +226,21 @@ class AccountAdmin(Protocol):
 
         A quota left out (UNSET) is not written.
         """
+        ...
+
+
+@dataclass(frozen=True)
+class AccountCleanup:
+    """How many sessions, one-time codes and rate-limit buckets one cleanup deleted."""
+
+    sessions: int
+    codes: int
+    rate_limit_buckets: int
+
+
+class SessionCleaner(Protocol):
+    """Deletes account rows nothing reads any more: old sessions, codes and counters."""
+
+    async def clean(self, *, session_lifetime_seconds: int) -> AccountCleanup:
+        """Delete sessions older than the lifetime, and codes and buckets over a day old."""
         ...

@@ -19,6 +19,7 @@ from pharma_agent.domain.corpus.source import (
     SourceDocument,
 )
 from pharma_agent.domain.shared.transaction import Transaction
+from pharma_agent.infra.persistence.postgres.collection_repository import owned_by
 from pharma_agent.infra.persistence.postgres.corpus_tables import (
     CollectionTable,
     ColloquialMappingTable,
@@ -240,12 +241,7 @@ class PostgresSourceRepository:
             .join(CollectionTable, _c.id == _doc.collection_id)
             .where(
                 _c.deleted_at.is_(None),
-                _c.owner_user_id.is_(None)
-                if owner.user_id is None
-                else _c.owner_user_id == owner.user_id,
-                _c.owner_organization_id.is_(None)
-                if owner.organization_id is None
-                else _c.owner_organization_id == owner.organization_id,
+                owned_by(owner),
             )
         )
         if tx is not None:

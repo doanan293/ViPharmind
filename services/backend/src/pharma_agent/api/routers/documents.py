@@ -18,6 +18,7 @@ from fastapi.routing import APIRoute
 from starlette.types import Message
 
 from pharma_agent.api.dependencies import ActorDependency, ContainerDep
+from pharma_agent.api.pagination import no_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.corpus.content import (
@@ -156,7 +157,11 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
     ) -> DocumentDetail:
         return await container.content.get_document(actor, collection_id, document_id)
 
-    @router.put("/documents/{document_id}", name="documents:update")
+    @router.put(
+        "/documents/{document_id}",
+        name="documents:update",
+        responses=problem_responses(409),
+    )
     async def update_document(
         collection_id: uuid.UUID,
         document_id: uuid.UUID,
@@ -181,7 +186,7 @@ def _add_document_routes(router: APIRouter, current_actor: ActorDependency) -> N
         container: ContainerDep,
     ) -> Response:
         await container.content.delete_document(actor, collection_id, document_id)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+        return no_content()
 
 
 def _add_vocabulary_routes(router: APIRouter, current_actor: ActorDependency) -> None:

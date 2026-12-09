@@ -8,7 +8,7 @@ from typing import override
 import pytest
 from sqlalchemy import insert, text
 
-from pharma_agent.application.corpus.collections import CollectionService, QuotaPolicy
+from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.content import ContentService, DocumentInput
 from pharma_agent.application.corpus.errors import QuotaExceeded
 from pharma_agent.domain.access.models import Actor, Role
@@ -18,6 +18,7 @@ from pharma_agent.domain.corpus.models import (
     Visibility,
     collection_id_for,
 )
+from pharma_agent.domain.corpus.policy import QuotaPolicy
 from pharma_agent.domain.corpus.source import SourceDocument
 from pharma_agent.domain.organizations.models import Organization
 from pharma_agent.domain.shared.clock import FixedClock
@@ -25,6 +26,9 @@ from pharma_agent.domain.shared.transaction import Transaction
 from pharma_agent.infra.persistence.postgres.audit_log import PostgresAuditLog
 from pharma_agent.infra.persistence.postgres.collection_repository import (
     PostgresCollectionRepository,
+)
+from pharma_agent.infra.persistence.postgres.corpus_repository import (
+    PostgresCorpusRepository,
 )
 from pharma_agent.infra.persistence.postgres.database import Database
 from pharma_agent.infra.persistence.postgres.organization_repository import (
@@ -127,6 +131,10 @@ async def test_visibility_follows_membership_and_deletion_hides(
     assert await repo.count_owned(CollectionOwner(organization_id=org.id)) == 2
     stored = await repo.get(collection_id_for("org-shared"))
     assert stored is not None and stored.owner_organization_id == org.id
+    by_key = await PostgresCorpusRepository(database.sessions).get_collection(
+        "org-shared"
+    )
+    assert by_key is not None and by_key.owner_organization_id == org.id
 
     async with tx.begin() as t:
         await repo.set_visibility(

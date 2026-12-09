@@ -1,5 +1,7 @@
 """Every error path answers with an RFC 9457 problem document (spec A §7)."""
 
+import importlib
+import pkgutil
 from typing import Any
 
 import httpx
@@ -7,8 +9,14 @@ import pytest
 from fastapi import HTTPException, Request
 from fastapi_users.router.common import ErrorCode
 
-from pharma_agent.api.errors import application_error_handler
-from pharma_agent.application.corpus.errors import DocumentKeyTaken
+from pharma_agent.api.errors import STATUS_BY_ERROR, application_error_handler
+from pharma_agent.application.account.errors import (
+    CurrentPasswordInvalid,
+    InvalidCode,
+    InvalidCredentials,
+)
+from pharma_agent.application.corpus.errors import DocumentKeyTaken, QuotaExceeded
+from pharma_agent.application.errors import ApplicationError
 from tests.api.harness import build_harness
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -162,3 +170,48 @@ async def test_a_taken_document_key_is_a_409_conflict() -> None:
     )
     assert response.status_code == 409
     assert b'"code":"DOCUMENT_KEY_CONFLICT"' in response.body
+
+
+class UnmappedError(ApplicationError):
+    code = "SOMETHING_NEW"
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "code"),
+    [
+        (InvalidCode(), 422, "OTP_INVALID"),
+        (InvalidCredentials(), 422, "LOGIN_BAD_CREDENTIALS"),
+        (CurrentPasswordInvalid(), 422, "CURRENT_PASSWORD_INVALID"),
+        (QuotaExceeded(unit="collections", used=5, limit=5), 409, "QUOTA_EXCEEDED"),
+        (UnmappedError("internal detail"), 500, "SOMETHING_NEW"),
+    ],
+)
+async def test_application_errors_map_to_their_status(
+    error: ApplicationError, status: int, code: str
+) -> None:
+    response = await application_error_handler(Request({"type": "http"}), error)
+    assert response.status_code == status
+    assert f'"code":"{code}"'.encode() in bytes(response.body)
+
+
+def application_error_classes() -> set[type[ApplicationError]]:
+    package = importlib.import_module("pharma_agent.application")
+    for module in pkgutil.walk_packages(package.__path__, "pharma_agent.application."):
+        importlib.import_module(module.name)
+    found: set[type[ApplicationError]] = set()
+    pending = list(ApplicationError.__subclasses__())
+    while pending:
+        kind = pending.pop()
+        if kind.__module__.startswith("pharma_agent.") and kind not in found:
+            found.add(kind)
+            pending.extend(kind.__subclasses__())
+    return found
+
+
+def test_every_application_error_has_a_status() -> None:
+    unmapped = sorted(
+        kind.__name__
+        for kind in application_error_classes()
+        if not any(issubclass(kind, mapped) for mapped in STATUS_BY_ERROR)
+    )
+    assert unmapped == []

@@ -6,13 +6,21 @@ function's maxDuration (300 s); collections it does not reach wait for the next 
 """
 
 from datetime import timedelta
+from typing import Protocol
 
 from pydantic import BaseModel
 
-from pharma_agent.application.corpus.collections import CollectionService
-from pharma_agent.infra.auth.session_cleanup import clean_account_tables
+from pharma_agent.domain.account.ports import SessionCleaner
 
 PURGE_BUDGET = timedelta(seconds=180)
+
+
+class DeletedCollectionPurger(Protocol):
+    """Purges soft-deleted collections; the collection service is one."""
+
+    async def purge_deleted(self, *, budget: timedelta | None = None) -> int:
+        """Purge deleted collections until `budget` is spent; return how many."""
+        ...
 
 
 class MaintenanceReport(BaseModel):
@@ -30,21 +38,21 @@ class Maintenance:
     def __init__(
         self,
         *,
-        conninfo: str,
+        cleaner: SessionCleaner,
         session_lifetime_seconds: int,
-        collections: CollectionService,
+        collections: DeletedCollectionPurger,
         purge_budget: timedelta = PURGE_BUDGET,
     ) -> None:
         """Purge collections until `purge_budget` is spent; the rest wait a day."""
-        self._conninfo = conninfo
+        self._cleaner = cleaner
         self._session_lifetime_seconds = session_lifetime_seconds
         self._collections = collections
         self._purge_budget = purge_budget
 
     async def run(self) -> MaintenanceReport:
         """Clean the account tables, then purge deleted collections in the budget."""
-        accounts = await clean_account_tables(
-            self._conninfo, session_lifetime_seconds=self._session_lifetime_seconds
+        accounts = await self._cleaner.clean(
+            session_lifetime_seconds=self._session_lifetime_seconds
         )
         purged = await self._collections.purge_deleted(budget=self._purge_budget)
         return MaintenanceReport(

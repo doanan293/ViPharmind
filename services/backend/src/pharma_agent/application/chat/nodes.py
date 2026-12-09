@@ -18,6 +18,7 @@ from pharma_agent.domain.agent.citations import (
     CitationSanitizer,
     citations_from,
 )
+from pharma_agent.domain.agent.policy import MAX_REFINE_TERM_HINTS
 from pharma_agent.domain.agent.prompts import (
     answer_messages,
     fallback_text,
@@ -25,7 +26,7 @@ from pharma_agent.domain.agent.prompts import (
     refine_messages,
     rephrase_messages,
 )
-from pharma_agent.domain.agent.run import AnswerMode, ErrorCode
+from pharma_agent.domain.agent.run import AnswerMode, ErrorCode, RunStatus
 from pharma_agent.domain.agent.schemas import (
     JudgeDecision,
     JudgeOutcome,
@@ -244,7 +245,7 @@ async def refine_node(
     try:
         result, usage = await deps.llm.structured(
             LlmRole.REFINE,
-            refine_messages(run, state.last_gaps, hints[:10]),
+            refine_messages(run, state.last_gaps, hints[:MAX_REFINE_TERM_HINTS]),
             RefineResult,
         )
         run.charge(usage)
@@ -309,5 +310,6 @@ async def fallback_node(state: ChatTurnState) -> NodeUpdate:
     if not run.is_finished:
         run.fail(ErrorCode.INTERNAL, detail="fallback reached without a recorded error")
     text = fallback_text(run.status)
+    emit(ProgressEvent.reset(timed_out=run.status is RunStatus.TIMEOUT))
     emit(ProgressEvent.token(text))
     return {"run": run, "answer_text": text, "citations": []}

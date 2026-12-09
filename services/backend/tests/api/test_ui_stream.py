@@ -261,3 +261,22 @@ async def test_sse_frames_are_data_only_and_end_with_done() -> None:
         "messageId": MESSAGE_ID,
     }
     assert 'data: {"type":"text-delta","id":"text","delta":"Liều [1]"}' in blocks
+
+
+def test_a_reset_before_any_text_sends_nothing() -> None:
+    encoder = UIMessageStreamEncoder()
+    assert encoder.encode(ProgressEvent.reset(timed_out=True)) == []
+    assert encoder.encode(ProgressEvent.token("Xin lỗi")) == [
+        {"type": "text-start", "id": "text"},
+        {"type": "text-delta", "id": "text", "delta": "Xin lỗi"},
+    ]
+
+
+def test_a_reset_after_text_closes_the_part_before_the_reset_part() -> None:
+    encoder = UIMessageStreamEncoder()
+    encoder.encode(ProgressEvent.token("Người lớn"))
+    assert encoder.encode(ProgressEvent.reset(timed_out=False)) == [
+        {"type": "text-end", "id": "text"},
+        {"type": "data-reset", "data": {"reason": "error"}},
+    ]
+    assert encoder.encode(ProgressEvent.reset(timed_out=False)) == []

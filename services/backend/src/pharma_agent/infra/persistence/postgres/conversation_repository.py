@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import DateTime, Uuid, delete, literal, select, tuple_, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.domain.conversation.models import (
@@ -17,6 +17,7 @@ from pharma_agent.infra.persistence.postgres.citation_rows import (
     citation_link_rows,
     load_citations,
 )
+from pharma_agent.infra.persistence.postgres.keyset import hex_uuid, older_than
 from pharma_agent.infra.persistence.postgres.tables import (
     ConversationTable,
     MessageTable,
@@ -25,13 +26,6 @@ from pharma_agent.infra.persistence.postgres.tables import (
 
 class ConversationRowMissing(LookupError):
     """append_turn was called for a conversation that is not in the database."""
-
-
-def _uuid(value: str) -> uuid.UUID | None:
-    try:
-        return uuid.UUID(hex=value)
-    except ValueError:
-        return None
 
 
 def _conversation(row: ConversationTable) -> Conversation:
@@ -108,7 +102,7 @@ class PostgresConversationRepository:
 
     async def get(self, user_id: str, conversation_id: str) -> Conversation | None:
         """The conversation, only when it belongs to `user_id`."""
-        owner, key = _uuid(user_id), _uuid(conversation_id)
+        owner, key = hex_uuid(user_id), hex_uuid(conversation_id)
         if owner is None or key is None:
             return None
         async with self._sessions() as session:
@@ -132,7 +126,7 @@ class PostgresConversationRepository:
 
         With a cursor, only the rows strictly after that (updated_at, id) position.
         """
-        owner = _uuid(user_id)
+        owner = hex_uuid(user_id)
         if owner is None:
             return []
         query = select(ConversationTable).where(
@@ -140,15 +134,16 @@ class PostgresConversationRepository:
         )
         if cursor is not None:
             updated_at, key = cursor
-            after = _uuid(key)
+            after = hex_uuid(key)
             if after is None:
                 return []
             # Row-value comparison matches the index (user_id, updated_at, id).
             query = query.where(
-                tuple_(ConversationTable.updated_at, ConversationTable.id)
-                < tuple_(
-                    literal(updated_at, DateTime(timezone=True)),
-                    literal(after, Uuid()),
+                older_than(
+                    ConversationTable.updated_at,
+                    ConversationTable.id,
+                    updated_at,
+                    after,
                 )
             )
         query = query.order_by(
@@ -184,7 +179,7 @@ class PostgresConversationRepository:
 
     async def delete(self, user_id: str, conversation_id: str) -> bool:
         """Delete the user's conversation and its messages; False if the user has no such one."""
-        owner, key = _uuid(user_id), _uuid(conversation_id)
+        owner, key = hex_uuid(user_id), hex_uuid(conversation_id)
         if owner is None or key is None:
             return False
         async with self._sessions.begin() as session:
@@ -232,7 +227,7 @@ class PostgresConversationRepository:
 
     async def turns_since(self, conversation_id: str, skip: int) -> list[Turn]:
         """All turns after the first `skip` turns, oldest first, without citations."""
-        key = _uuid(conversation_id)
+        key = hex_uuid(conversation_id)
         if key is None:
             return []
         query = (
@@ -256,21 +251,17 @@ class PostgresConversationRepository:
 
         Returned oldest first with their citations; ties on created_at are broken by id.
         """
-        key = _uuid(conversation_id)
+        key = hex_uuid(conversation_id)
         if key is None:
             return []
         query = select(MessageTable).where(MessageTable.conversation_id == key)
         if cursor is not None:
             created_at, message_key = cursor
-            before = _uuid(message_key)
+            before = hex_uuid(message_key)
             if before is None:
                 return []
             query = query.where(
-                tuple_(MessageTable.created_at, MessageTable.id)
-                < tuple_(
-                    literal(created_at, DateTime(timezone=True)),
-                    literal(before, Uuid()),
-                )
+                older_than(MessageTable.created_at, MessageTable.id, created_at, before)
             )
         query = query.order_by(
             MessageTable.created_at.desc(), MessageTable.id.desc()
@@ -282,7 +273,7 @@ class PostgresConversationRepository:
 
     async def get_message(self, user_id: str, message_id: str) -> Message | None:
         """A message with its citations, only if it is in one of the user's conversations."""
-        owner, key = _uuid(user_id), _uuid(message_id)
+        owner, key = hex_uuid(user_id), hex_uuid(message_id)
         if owner is None or key is None:
             return None
         query = (

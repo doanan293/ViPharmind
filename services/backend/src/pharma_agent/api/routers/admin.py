@@ -10,6 +10,7 @@ from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
 )
+from pharma_agent.api.pagination import Cursor, PageSize
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.api.schemas import CONVERSATION_ID_PATTERN
 from pharma_agent.application.access.service import Actor
@@ -25,8 +26,6 @@ from pharma_agent.application.conversation.service import ConversationPage, Mess
 from pharma_agent.application.corpus.collections import CollectionStats
 from pharma_agent.application.corpus.jobs import JobView
 
-PageSize = Annotated[int, Query(ge=1, le=100)]
-Cursor = Annotated[str | None, Query(max_length=512)]
 ConversationId = Annotated[str, Field(pattern=CONVERSATION_ID_PATTERN)]
 
 

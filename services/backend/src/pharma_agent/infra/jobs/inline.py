@@ -8,12 +8,9 @@ its first run, so a job only looks stale once its request is gone, and a later p
 takes it over.
 """
 
-import asyncio
-import logging
 import uuid
-from collections.abc import Awaitable, Callable
 
-logger = logging.getLogger(__name__)
+from pharma_agent.infra.jobs.retry import JobRun, run_with_retries
 
 
 class InlineDispatcher:
@@ -25,7 +22,7 @@ class InlineDispatcher:
 
     def __init__(
         self,
-        run: Callable[[uuid.UUID], Awaitable[object]],
+        run: JobRun,
         *,
         retry_delay_seconds: float = 2.0,
         max_runs: int = 3,
@@ -43,12 +40,10 @@ class InlineDispatcher:
 
         Failures are logged, never raised: the job records its own failure.
         """
-        for attempt in range(1, self._max_runs + 1):
-            try:
-                await self._run(job_id)
-                return
-            except Exception:
-                # The job records its own failure; the publish request still succeeds.
-                logger.exception("publish job %s failed (run %d)", job_id, attempt)
-                if attempt < self._max_runs:
-                    await asyncio.sleep(self._retry_delay * attempt)
+        # The job records its own failure; the publish request still succeeds.
+        await run_with_retries(
+            self._run,
+            job_id,
+            max_runs=self._max_runs,
+            retry_delay_seconds=self._retry_delay,
+        )

@@ -3,13 +3,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
 from pharma_agent.api.dependencies import (
     ActorDependency,
     ContainerDep,
 )
+from pharma_agent.api.pagination import no_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor
 from pharma_agent.application.corpus.collections import (
@@ -50,7 +51,12 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
     ) -> CollectionGroups:
         return await container.collections.visible(actor)
 
-    @router.post("", status_code=201, name="collections:create")
+    @router.post(
+        "",
+        status_code=201,
+        name="collections:create",
+        responses=problem_responses(409),
+    )
     async def create_collection(
         body: CreateCollection, actor: CurrentActor, container: ContainerDep
     ) -> CollectionView:
@@ -95,6 +101,6 @@ def build_collections_router(current_actor: ActorDependency) -> APIRouter:
         collection_id: uuid.UUID, actor: CurrentActor, container: ContainerDep
     ) -> Response:
         await container.collections.delete(actor, collection_id)
-        return Response(status_code=status.HTTP_204_NO_CONTENT)
+        return no_content()
 
     return router

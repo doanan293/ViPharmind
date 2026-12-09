@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 from pharma_agent.domain.retrieval.models import Hit
 from pharma_agent.domain.shared.text import make_snippet
 
+# Term hints shown per evidence line in the judge's summary view.
+MAX_TERM_HINTS_PER_LINE = 6
+
 
 class Evidence(BaseModel):
     """One chunk the agent may cite; its text is the chunk as stored (spec v2 §3.0c)."""
@@ -112,7 +115,9 @@ class EvidenceSet(BaseModel):
             line = " | ".join(part for part in parts if part)
             hints = hit.term_hints()
             if hints:
-                line += f" | gợi ý thuật ngữ: {', '.join(hints[:6])}"
+                line += (
+                    f" | gợi ý thuật ngữ: {', '.join(hints[:MAX_TERM_HINTS_PER_LINE])}"
+                )
             lines.append(line)
         return "\n".join(lines) if lines else "(không có evidence)"
 

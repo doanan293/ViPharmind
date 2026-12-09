@@ -6,12 +6,12 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from pharma_agent.application.corpus.access import CollectionAccess
-from pharma_agent.application.corpus.collections import QuotaPolicy, owner_limits
 from pharma_agent.application.corpus.errors import (
     CollectionNotFoundForActor,
     DocumentKeyTaken,
     QuotaExceeded,
 )
+from pharma_agent.application.corpus.quotas import OwnerQuotas
 from pharma_agent.application.errors import (
     InvalidInput,
     PayloadTooLarge,
@@ -31,6 +31,7 @@ from pharma_agent.domain.corpus.models import (
     CollectionNotFound,
     CollectionOwner,
 )
+from pharma_agent.domain.corpus.policy import QuotaPolicy
 from pharma_agent.domain.corpus.ports import CollectionRepository
 from pharma_agent.domain.corpus.source import (
     DocumentKeyConflict,
@@ -173,12 +174,13 @@ class ContentService:
     ) -> None:
         self._collections = collections
         self._sources = sources
-        self._organizations = organizations
-        self._accounts = accounts
         self._audit = audit
         self._tx = tx
         self._clock = clock
         self._quotas = quotas
+        self._owner_quotas = OwnerQuotas(
+            organizations=organizations, accounts=accounts, policy=quotas
+        )
         self._access = CollectionAccess(collections, clock)
 
     # Access ------------------------------------------------------------------------
@@ -229,12 +231,7 @@ class ContentService:
         if growth <= 0:
             return
         owner = self._owner(collection)
-        limit, _ = await owner_limits(
-            owner,
-            organizations=self._organizations,
-            accounts=self._accounts,
-            quotas=self._quotas,
-        )
+        limit = (await self._owner_quotas.limits(owner)).text_chars
         used = await self._sources.text_usage(owner, tx)
         if used + growth > limit:
             raise QuotaExceeded(unit="characters", used=used, limit=limit)

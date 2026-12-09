@@ -7,6 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from pharma_agent.domain.agent.actions import Action, ActionKind, ActionLog
 from pharma_agent.domain.agent.budget import BudgetExhausted, BudgetLimits, BudgetUsage
+from pharma_agent.domain.agent.policy import (
+    MAX_ERROR_DETAIL_CHARS,
+    MIN_CALLS_FOR_REFINE,
+    RESERVED_CALLS,
+)
 from pharma_agent.domain.agent.schemas import (
     Audience,
     Intent,
@@ -21,9 +26,6 @@ from pharma_agent.domain.retrieval.models import Query, QueryOrigin
 from pharma_agent.domain.retrieval.service import SearchResult
 from pharma_agent.domain.shared.errors import DomainError
 from pharma_agent.domain.shared.ids import new_id
-
-RESERVED_CALLS = 3  # judge + answer + one spare, kept free for rephrase
-MIN_CALLS_FOR_ANOTHER_STEP = 2  # the step's own LLM call + the answer call
 
 
 class EvidenceRequired(DomainError):
@@ -190,7 +192,7 @@ class AgentRun(BaseModel):
                 return frozenset({Step.ANSWER})
             can_refine = (
                 self.usage.search_rounds < self.limits.max_search_rounds
-                and self.calls_left >= MIN_CALLS_FOR_ANOTHER_STEP
+                and self.calls_left >= MIN_CALLS_FOR_REFINE
             )
             return frozenset({Step.REFINE}) if can_refine else frozenset({Step.ANSWER})
         return (
@@ -439,7 +441,7 @@ class AgentRun(BaseModel):
         self._require_running()
         self.status = RunStatus.ERROR
         self.error_code = code
-        self.error_detail = detail[:500]
+        self.error_detail = detail[:MAX_ERROR_DETAIL_CHARS]
 
     def timeout(self) -> None:
         """Finish the run as timed out.

@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, EmailStr, Field
 
 from pharma_agent.api.dependencies import (
@@ -11,6 +11,7 @@ from pharma_agent.api.dependencies import (
     ContainerDep,
     RequestLocale,
 )
+from pharma_agent.api.pagination import Cursor, PageSize, no_content
 from pharma_agent.api.problems import problem_responses
 from pharma_agent.application.access.service import Actor, Role
 from pharma_agent.application.audit.service import AuditPage
@@ -19,10 +20,6 @@ from pharma_agent.application.organizations.service import (
     MemberItem,
     OrganizationView,
 )
-
-MAX_PAGE_SIZE = 100
-Cursor = Annotated[str | None, Query(max_length=512)]
-PageSize = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
 
 
 class OrganizationName(BaseModel):
@@ -48,11 +45,6 @@ class InvitationBody(BaseModel):
 
     email: EmailStr
     role: Role = Role.MEMBER
-
-
-def no_content() -> Response:
-    """An empty 204 No Content response."""
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def build_organizations_router(current_actor: ActorDependency) -> APIRouter:

@@ -2,8 +2,9 @@
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from pharma_agent.application.corpus.collections import CollectionService, QuotaPolicy
+from pharma_agent.application.corpus.collections import CollectionService
 from pharma_agent.application.corpus.content import ContentService
+from pharma_agent.domain.corpus.policy import QuotaPolicy
 from pharma_agent.domain.corpus.ports import VectorIndex
 from pharma_agent.domain.shared.clock import Clock
 from pharma_agent.infra.persistence.postgres.account_repository import (

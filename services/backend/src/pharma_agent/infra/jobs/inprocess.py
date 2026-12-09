@@ -7,7 +7,8 @@ the inline dispatcher instead.
 import asyncio
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
+
+from pharma_agent.infra.jobs.retry import JobRun, run_with_retries
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ class InProcessDispatcher:
 
     def __init__(
         self,
-        run: Callable[[uuid.UUID], Awaitable[object]],
+        run: JobRun,
         *,
         retry_delay_seconds: float = 5.0,
         max_runs: int = 10,
@@ -43,15 +44,13 @@ class InProcessDispatcher:
         task.add_done_callback(self._tasks.discard)
 
     async def _safely(self, job_id: uuid.UUID) -> None:
-        for attempt in range(1, self._max_runs + 1):
-            try:
-                await self._run(job_id)
-                return
-            except Exception:
-                # The job records its own failure; nothing awaits this task.
-                logger.exception("publish job %s failed (run %d)", job_id, attempt)
-                if attempt < self._max_runs:
-                    await asyncio.sleep(self._retry_delay * attempt)
+        # The job records its own failure; nothing awaits this task.
+        await run_with_retries(
+            self._run,
+            job_id,
+            max_runs=self._max_runs,
+            retry_delay_seconds=self._retry_delay,
+        )
 
     @property
     def running(self) -> bool:
