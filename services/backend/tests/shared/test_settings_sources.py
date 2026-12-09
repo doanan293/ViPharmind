@@ -29,6 +29,7 @@ YAML_OWNED = [
     "auth.session_lifetime_seconds",
     "auth.code_sends_per_ip_per_hour",
     "auth.login_failures_per_window",
+    "auth.max_concurrent_hashes",
     "memory",
     "corpus",
     "jobs.max_attempts",

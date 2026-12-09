@@ -1,5 +1,7 @@
 """AccountService over Postgres and the configured email and SMS senders."""
 
+import asyncio
+
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pharma_agent.api.composition.notifications import build_email_sender
@@ -47,12 +49,13 @@ def build_account_service(
     sessions: async_sessionmaker[AsyncSession],
     *,
     clock: Clock,
+    password_gate: asyncio.Semaphore,
     email: EmailSender | None = None,
     sms: SmsSender | None = None,
 ) -> AccountService:
     """Build the AccountService over Postgres.
 
-    `email` and `sms` replace the senders built from settings; without `sms` codes go to
+    `password_gate` bounds password hashing and is shared with the auth glue. `email` and `sms` replace the senders built from settings; without `sms` codes go to
     the log.
     """
     return AccountService(
@@ -62,7 +65,7 @@ def build_account_service(
         email=email if email is not None else build_email_sender(settings.email),
         # The only SMS sender so far; PHARMA_SMS__PROVIDER=none turns phone sign-in off.
         sms=sms if sms is not None else LogSmsSender(),
-        hasher=FastapiUsersPasswordHasher(),
+        hasher=FastapiUsersPasswordHasher(password_gate),
         sessions=PostgresSessionStore(
             sessions,
             lifetime_seconds=settings.auth.session_lifetime_seconds,

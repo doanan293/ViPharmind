@@ -40,6 +40,8 @@ auth:
   code_sends_per_ip_per_hour: 20
   # Failed sign-ins per account and per client address in the 15-minute login window.
   login_failures_per_window: 10
+  # Argon2 password hashes or checks running at once; more queue.
+  max_concurrent_hashes: 4
 
 # How much conversation history a turn sees and when it is summarized.
 memory:

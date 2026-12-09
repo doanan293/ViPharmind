@@ -1,6 +1,8 @@
 """fastapi-users' Argon2 work runs in worker threads, not on the event loop."""
 
 import asyncio
+import threading
+import time
 import uuid
 from collections.abc import Callable
 from typing import Any, override
@@ -13,8 +15,14 @@ from fastapi_users.exceptions import (
     InvalidResetPasswordToken,
 )
 from fastapi_users.jwt import generate_jwt
+from fastapi_users.password import PasswordHelper
 
-from pharma_agent.api.auth.users import AppUser, UserCreate, UserManager
+from pharma_agent.api.auth.users import (
+    AppUser,
+    OffloadedPasswordHelper,
+    UserCreate,
+    UserManager,
+)
 from pharma_agent.infra.persistence.postgres.tables import UserTable
 
 SECRET = "s" * 40
@@ -66,7 +74,7 @@ class ThreadSpy:
 
 def manager() -> tuple[UserManager, MemoryUsers]:
     users = MemoryUsers()
-    return UserManager(users, SECRET), users
+    return UserManager(users, SECRET, gate=asyncio.Semaphore(2)), users
 
 
 async def registered(users_manager: UserManager) -> AppUser:
@@ -171,3 +179,51 @@ async def test_oauth_signup_hashes_its_random_password_off_the_event_loop(
 
 async def _missing(*_: object) -> None:
     return None
+
+
+class OverlapProbe:
+    """Stands in for Argon2 and records how many calls ran at the same time."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._active = 0
+        self.most_at_once = 0
+
+    def work(self) -> None:
+        with self._lock:
+            self._active += 1
+            self.most_at_once = max(self.most_at_once, self._active)
+        time.sleep(0.05)
+        with self._lock:
+            self._active -= 1
+
+
+async def test_prepared_hashes_never_exceed_the_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = OverlapProbe()
+
+    def slow_hash(_: PasswordHelper, password: str) -> str:
+        probe.work()
+        return f"h:{password}"
+
+    monkeypatch.setattr(PasswordHelper, "hash", slow_hash)
+    helper = OffloadedPasswordHelper(asyncio.Semaphore(1))
+    await asyncio.gather(*(helper.prepare_hash(f"p{i}") for i in range(4)))
+    assert probe.most_at_once == 1
+    assert helper.hash("p0") == "h:p0"
+
+
+async def test_a_wider_gate_lets_hashes_overlap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = OverlapProbe()
+
+    def slow_hash(_: PasswordHelper, password: str) -> str:
+        probe.work()
+        return f"h:{password}"
+
+    monkeypatch.setattr(PasswordHelper, "hash", slow_hash)
+    helper = OffloadedPasswordHelper(asyncio.Semaphore(4))
+    await asyncio.gather(*(helper.prepare_hash(f"p{i}") for i in range(4)))
+    assert probe.most_at_once > 1

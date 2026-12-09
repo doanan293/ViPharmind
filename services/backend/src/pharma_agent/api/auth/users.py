@@ -43,7 +43,7 @@ from pharma_agent.application.account.errors import DeliveryFailed, RateLimited
 from pharma_agent.application.account.messages import locale_from_accept_language
 from pharma_agent.application.account.passwords import password_problem
 from pharma_agent.application.account.service import AccountService
-from pharma_agent.shared.settings import AuthSettings
+from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, AuthSettings
 
 logger = logging.getLogger(__name__)
 
@@ -116,22 +116,25 @@ class OffloadedPasswordHelper(PasswordHelper):
     was not prepared still computes inline, so behaviour never changes.
     """
 
-    def __init__(self) -> None:
-        """Start with nothing prepared."""
+    def __init__(self, gate: asyncio.Semaphore) -> None:
+        """Start with nothing prepared; `gate` bounds concurrent Argon2 work."""
         super().__init__()
+        self._gate = gate
         self._hashes: dict[str, str] = {}
         self._verdicts: dict[tuple[str, str], tuple[bool, str | None]] = {}
         self._generated: list[str] = []
 
     async def prepare_hash(self, password: str) -> None:
         """Hash `password` in a thread; the next `hash(password)` returns that hash."""
-        self._hashes[password] = await asyncio.to_thread(super().hash, password)
+        async with self._gate:
+            self._hashes[password] = await asyncio.to_thread(super().hash, password)
 
     async def prepare_verify(self, password: str, hashed: str) -> None:
         """Check `password` in a thread; the next identical `verify_and_update` takes it."""
-        self._verdicts[(password, hashed)] = await asyncio.to_thread(
-            super().verify_and_update, password, hashed
-        )
+        async with self._gate:
+            self._verdicts[(password, hashed)] = await asyncio.to_thread(
+                super().verify_and_update, password, hashed
+            )
 
     async def prepare_generated(self) -> None:
         """Generate a random password and hash it in a thread, for the next `generate`."""
@@ -173,15 +176,17 @@ class UserManager(UUIDIDMixin, BaseUserManager[AppUser, uuid.UUID]):
         user_db: UserDatabase,
         secret: str,
         *,
+        gate: asyncio.Semaphore,
         account: AccountService | None = None,
         request: Request | None = None,
     ) -> None:
         """Use `secret` for reset and verification tokens.
 
+        `gate` bounds the Argon2 work, shared with every other hashing path;
         `account` adds login limits and verification emails; `request` supplies the
         client IP and locale.
         """
-        self._helper = OffloadedPasswordHelper()
+        self._helper = OffloadedPasswordHelper(gate)
         super().__init__(user_db, self._helper)
         self.reset_password_token_secret = secret
         self.verification_token_secret = secret
@@ -531,9 +536,13 @@ def build_auth(
     ) -> AsyncIterator[UserManager]:
         container = getattr(request.app.state, "container", None)
         account = getattr(container, "account", None)
+        gate = getattr(container, "password_gate", None)
         yield UserManager(
             user_db,
             secret,
+            gate=gate
+            if isinstance(gate, asyncio.Semaphore)
+            else asyncio.Semaphore(MAX_CONCURRENT_HASHES),
             account=account if isinstance(account, AccountService) else None,
             request=request,
         )

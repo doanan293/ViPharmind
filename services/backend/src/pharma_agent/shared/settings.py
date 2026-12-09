@@ -265,6 +265,10 @@ class PostgresSettings(BaseModel):
         return self.dsn.replace("postgresql+psycopg://", "postgresql://", 1)
 
 
+# Argon2 hashes or checks running at once unless configured otherwise.
+MAX_CONCURRENT_HASHES = 4
+
+
 class AuthSettings(BaseModel):
     """Sessions, secrets, Google sign-in and account rate limits.
 
@@ -285,6 +289,9 @@ class AuthSettings(BaseModel):
     code_sends_per_ip_per_hour: int = Field(default=20, ge=1)
     # Failed sign-ins per account and per client address in the login window (15 minutes).
     login_failures_per_window: int = Field(default=10, ge=1)
+    # Argon2 hashes or checks running at once. Each takes about 64 MiB and a worker thread,
+    # so a burst of sign-ins must queue instead of exhausting memory and the thread pool.
+    max_concurrent_hashes: int = Field(default=MAX_CONCURRENT_HASHES, ge=1)
 
     @field_validator("jwt_secret", "csrf_secret", "otp_secret")
     @classmethod

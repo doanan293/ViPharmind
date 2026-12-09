@@ -352,3 +352,75 @@ async def test_the_account_says_when_google_sign_in_is_configured() -> None:
     service, fakes = build_account_service(policy=policy)
     user = fakes.accounts.add(email="an@example.com", email_verified=True)
     assert (await service.get_account(user.id)).google_sign_in_enabled is True
+
+
+async def test_change_password_sweeps_a_session_stored_during_the_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    fakes.sessions.add(user.id, "current-token")
+    real_set_password = fakes.accounts.set_password
+
+    async def set_password_after_a_late_login(
+        user_id: uuid.UUID, hashed_password: str
+    ) -> None:
+        # A sign-in that checked the old password stores its session just now.
+        fakes.sessions.add(user_id, "late-token")
+        await real_set_password(user_id, hashed_password)
+
+    monkeypatch.setattr(fakes.accounts, "set_password", set_password_after_a_late_login)
+    await service.change_password(
+        user.id,
+        current_password="old-password",
+        new_password="new-password",
+        current_token="current-token",
+    )
+    assert [r.token for r in await fakes.sessions.for_user(user.id)] == [
+        "current-token"
+    ]
+
+
+async def test_reset_password_never_changes_it_while_old_sessions_survive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    fakes.sessions.add(user.id, "attacker-token")
+    await service.request_password_reset("an@example.com", locale="vi", client_ip=None)
+    code = fakes.email.last_code("an@example.com")
+
+    async def failing_delete_all(*_: object, **__: object) -> int:
+        raise RuntimeError("store down")
+
+    monkeypatch.setattr(fakes.sessions, "delete_all", failing_delete_all)
+    with pytest.raises(RuntimeError):
+        await service.reset_password("an@example.com", code, "new-password")
+    assert fakes.accounts.passwords[user.id] == "hashed:old-password"
+
+
+async def test_reset_password_sweeps_a_session_stored_during_the_reset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    await service.request_password_reset("an@example.com", locale="vi", client_ip=None)
+    code = fakes.email.last_code("an@example.com")
+    real_set_password = fakes.accounts.set_password
+
+    async def set_password_after_a_late_login(
+        user_id: uuid.UUID, hashed_password: str
+    ) -> None:
+        fakes.sessions.add(user_id, "late-token")
+        await real_set_password(user_id, hashed_password)
+
+    monkeypatch.setattr(fakes.accounts, "set_password", set_password_after_a_late_login)
+    await service.reset_password("an@example.com", code, "new-password")
+    assert await fakes.sessions.for_user(user.id) == []
+    assert fakes.accounts.passwords[user.id] == "hashed:new-password"

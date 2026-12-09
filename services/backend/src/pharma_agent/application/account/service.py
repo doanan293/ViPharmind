@@ -381,13 +381,15 @@ class AccountService:
             raise InvalidCode("the code is invalid or has expired")
         if not user.is_active:
             raise AccountDisabled("this account is disabled")
-        await self._accounts.set_password(
-            user.id, await self._hasher.hash(new_password)
-        )
+        new_hash = await self._hasher.hash(new_password)
+        # Sessions go first: if that fails the password is unchanged (the code is spent,
+        # so the user asks for another), never a new password with old sessions alive.
+        await self._sessions.delete_all(user.id)
+        await self._accounts.set_password(user.id, new_hash)
         if not user.email_verified:
             # The code reached this inbox, which proves the address.
             await self._accounts.mark_email_verified(user.id, self._clock.now())
-        await self._sessions.delete_all(user.id)
+        await self._sweep_sessions(user.id, keep=None)
 
     # Phone sign-in -----------------------------------------------------------------
 
@@ -666,6 +668,18 @@ class AccountService:
         # The current session is kept, so the user is never locked out.
         await self._sessions.delete_all(user_id, keep=current_token)
         await self._accounts.set_password(user_id, new_hash)
+        await self._sweep_sessions(user_id, keep=current_token)
+
+    async def _sweep_sessions(self, user_id: uuid.UUID, *, keep: str | None) -> None:
+        """Sign out sessions created while the password was changing, best effort.
+
+        A sign-in that checked the old password may store its session after the first
+        revocation. The password is already changed, so a failure here is only logged.
+        """
+        try:
+            await self._sessions.delete_all(user_id, keep=keep)
+        except Exception:
+            logger.exception("could not sweep sessions after a password change")
 
     async def unlink_google(self, user_id: uuid.UUID) -> AccountView:
         """Unlink the user's Google sign-in, if linked.

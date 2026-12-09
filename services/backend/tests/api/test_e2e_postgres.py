@@ -1,6 +1,7 @@
 """HTTP → cookie session → ChatService → Postgres repository, with the fake LLM/retriever
 of Plan 1."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -36,7 +37,7 @@ from pharma_agent.infra.persistence.postgres.tables import (
     FeedbackTable,
     MessageTable,
 )
-from pharma_agent.shared.settings import Settings
+from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, Settings
 from tests.api.asgi import running
 from tests.api.harness import ui_chunks
 from tests.api.postgres_app import AppOutbox, csrf_header
@@ -72,8 +73,10 @@ def _e2e_app(
         )
         clock = SystemClock()
         feedback_repository = PostgresFeedbackRepository(database.sessions)
+        gate = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
         try:
             yield Container(
+                password_gate=gate,
                 sessions=database.sessions,
                 conversations=ConversationService(
                     repo,
@@ -89,6 +92,7 @@ def _e2e_app(
                     resolved,
                     database.sessions,
                     clock=clock,
+                    password_gate=gate,
                     email=outbox.email,
                     sms=outbox.sms,
                 ),

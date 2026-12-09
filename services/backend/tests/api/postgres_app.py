@@ -1,5 +1,6 @@
 """The real app over a migrated Postgres database with only the services auth tests need."""
 
+import asyncio
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -27,7 +28,7 @@ from pharma_agent.domain.corpus.ports import VectorIndex
 from pharma_agent.domain.shared.clock import SystemClock
 from pharma_agent.infra.jobs.inprocess import InProcessDispatcher
 from pharma_agent.infra.persistence.postgres.database import Database
-from pharma_agent.shared.settings import Settings
+from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, Settings
 from tests.account_fakes import RecordingEmailSender, RecordingSmsSender
 from tests.api.asgi import running
 from tests.corpus_memory import InMemoryVectorIndex
@@ -110,7 +111,9 @@ async def postgres_app(
         collections = build_collection_service(
             resolved, database.sessions, index=vectors, clock=SystemClock()
         )
+        gate = asyncio.Semaphore(MAX_CONCURRENT_HASHES)
         yield Container(
+            password_gate=gate,
             sessions=database.sessions,
             chat=chat,
             conversations=ConversationService(
@@ -123,6 +126,7 @@ async def postgres_app(
                 resolved,
                 database.sessions,
                 clock=SystemClock(),
+                password_gate=gate,
                 email=outbox.email,
                 sms=outbox.sms,
             ),

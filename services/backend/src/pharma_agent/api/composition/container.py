@@ -1,5 +1,6 @@
 """Owns every long-lived resource of the HTTP service and wires application services."""
 
+import asyncio
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import (
@@ -56,7 +57,7 @@ from pharma_agent.infra.persistence.postgres.feedback_repository import (
 )
 from pharma_agent.infra.retrieval.qdrant_adapter import OpenAiEmbedder
 from pharma_agent.infra.retrieval.qdrant_index import QdrantVectorIndex
-from pharma_agent.shared.settings import Settings
+from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, Settings
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,10 @@ class Container:
     health_checks: dict[str, HealthCheck] = field(default_factory=dict)
     # Reason code /health reports when the named check fails.
     health_reasons: dict[str, str] = field(default_factory=dict)
+    # One gate for every Argon2 hash or check: the account service and fastapi-users.
+    password_gate: asyncio.Semaphore = field(
+        default_factory=lambda: asyncio.Semaphore(MAX_CONCURRENT_HASHES)
+    )
 
 
 ContainerFactory = Callable[[Settings], AbstractAsyncContextManager[Container]]
@@ -170,12 +175,18 @@ async def open_container(
         health_checks={"postgres": database.ping},
         organizations=organization_services,
         content=build_content_service(settings, database.sessions, clock=clock),
+        password_gate=asyncio.Semaphore(settings.auth.max_concurrent_hashes),
     )
     if settings.auth.otp_secret is None:
         logger.warning("PHARMA_AUTH__OTP_SECRET is not set: account flows are disabled")
     else:
         container.account = build_account_service(
-            settings, database.sessions, clock=clock, email=email_sender, sms=sms_sender
+            settings,
+            database.sessions,
+            clock=clock,
+            password_gate=container.password_gate,
+            email=email_sender,
+            sms=sms_sender,
         )
     try:
         async with AsyncExitStack() as stack:
