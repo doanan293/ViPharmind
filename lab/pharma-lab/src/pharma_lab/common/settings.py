@@ -103,7 +103,7 @@ class LlmSettings(BaseModel):
         api_key = override.api_key or self.default.api_key
         if not api_key:
             raise ValueError(
-                f"no api_key for LLM role {role.value}: set LAB_LLM__DEFAULT__API_KEY"
+                f"no api_key for LLM role {role.value}: set LAB_LLM__DEFAULT__API_KEY (PHARMA_* is not read here)"
             )
         model = override.model or self.default.model
         if not model:

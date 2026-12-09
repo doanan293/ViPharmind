@@ -87,6 +87,7 @@ def test_lab_settings_defaults_match_frozen_backend_values(
 
 def test_lab_settings_reads_lab_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LAB_RETRIEVAL__RRF_K", "60")
+    monkeypatch.setenv("PHARMA_RETRIEVAL__RRF_K", "7")
     monkeypatch.setenv("PHARMA_RETRIEVAL__PREFETCH_K", "7")
 
     settings = LabSettings(_env_file=None)

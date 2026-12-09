@@ -279,7 +279,7 @@ def test_latency_mode_rejects_several_configurations(tmp_path: Path) -> None:
 def test_decision_roles_in_local_env_stop_the_command(tmp_path: Path) -> None:
     env = tmp_path / ".env"
     env.write_text(
-        "LAB_LLM__DEFAULT__API_KEY=x\nLAB_LLM__DEFAULT__MODEL=m\nLAB_LLM__ROLES__GUARDRAIL__PROVIDER=systemone\n",
+        "PHARMA_LLM__DEFAULT__API_KEY=x\nPHARMA_LLM__DEFAULT__MODEL=m\nPHARMA_LLM__ROLES__GUARDRAIL__PROVIDER=systemone\n",
         encoding="utf-8",
     )
 

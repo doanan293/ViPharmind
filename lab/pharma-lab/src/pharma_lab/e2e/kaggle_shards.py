@@ -426,11 +426,12 @@ def link_tree(source: Path, target: Path) -> None:
 def check_no_decision_roles(env_file: Path) -> None:
     """A kernel cannot reach the local decision model; refuse instead of answering with
     a different one."""
-    from pharma_lab.common.settings import LabSettings, LlmEndpoint
-    from pharma_lab.models.llm.models import LlmRole
+    from pharma_agent.domain.llm.models import LlmRole
+    from pharma_agent.shared.settings import LlmEndpoint, Settings
 
     # Read the declared providers, not `resolve()`: an env file may configure no LLM.
-    llm = LabSettings(_env_file=env_file).llm
+    # Same source as the kernel env builder (PHARMA_*) until the agents move to the lab.
+    llm = Settings(_env_file=env_file).llm
     roles = [
         role
         for role in LlmRole
