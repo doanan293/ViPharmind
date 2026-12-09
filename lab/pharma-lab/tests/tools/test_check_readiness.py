@@ -1,10 +1,12 @@
 import importlib.util
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from pharma_lab.runtime.catalog import MODEL_CATALOG
+from pharma_lab.runtime.catalog import MODEL_CATALOG, ModelSpec
 
 TOOL = Path(__file__).resolve().parents[2] / "tools" / "check_readiness.py"
 _SPEC = importlib.util.spec_from_file_location("check_readiness", TOOL)
@@ -16,7 +18,7 @@ _SPEC.loader.exec_module(check_readiness)
 QWEN = MODEL_CATALOG["qwen3.5:9b-q8_0"]
 
 
-def _by_name(checks: list, name: str):
+def _by_name(checks: list[Any], name: str) -> Any:
     return next(check for check in checks if check.name == name)
 
 
@@ -68,24 +70,64 @@ def test_set_openrouter_key_is_never_printed() -> None:
     assert _by_name(checks, "OPENROUTER_API_KEY").status == "ok"
 
 
-def test_claude_code_judge_needs_claude_binary_and_token(tmp_path: Path) -> None:
+def test_claude_code_judge_is_ok_with_binary_and_no_token(tmp_path: Path) -> None:
     binary = tmp_path / "claude"
     binary.write_text("#!/bin/sh\n", "utf-8")
     binary.chmod(0o755)
-    token = "oauth-secret-token"
 
-    no_binary = check_readiness.check_keys(
-        {"PATH": "", "CLAUDE_CODE_OAUTH_TOKEN": token}
-    )
-    no_token = check_readiness.check_keys({"PATH": str(tmp_path)})
-    both = check_readiness.check_keys(
-        {"PATH": str(tmp_path), "CLAUDE_CODE_OAUTH_TOKEN": token}
-    )
+    with_binary = check_readiness.check_keys({"PATH": str(tmp_path)})
+    no_binary = check_readiness.check_keys({"PATH": ""})
 
+    assert _by_name(with_binary, "claude-code judge").status == "ok"
     assert _by_name(no_binary, "claude-code judge").status == "owner"
-    assert _by_name(no_token, "claude-code judge").status == "owner"
-    assert _by_name(both, "claude-code judge").status == "ok"
-    assert token not in repr([no_binary, no_token, both])
+    assert "not on PATH" in _by_name(no_binary, "claude-code judge").detail
+
+
+def test_kaggle_error_text_is_in_model_detail() -> None:
+    errors = {QWEN.gguf_dataset_slug: "403 Forbidden"}
+
+    checks = check_readiness.check_models([QWEN], {}, errors)
+
+    assert checks[0].status == "missing"
+    assert "403 Forbidden" in checks[0].detail
+
+
+def _fake_lister(
+    catalog: Sequence[ModelSpec], env: Mapping[str, str]
+) -> tuple[dict[str, dict[str, int]], dict[str, str]]:
+    listing: dict[str, dict[str, int]] = {}
+    for spec in catalog:
+        files = listing.setdefault(spec.gguf_dataset_slug, {})
+        files[spec.canonical_filename] = spec.byte_size
+    return listing, {}
+
+
+def test_main_exits_1_when_a_check_is_missing(tmp_path: Path) -> None:
+    code = check_readiness.main({"PATH": ""}, tmp_path, _fake_lister)
+
+    assert code == 1
+
+
+def test_main_exits_0_when_nothing_is_missing(tmp_path: Path) -> None:
+    for path in check_readiness._expected_files():
+        target = tmp_path / path.relative_to(check_readiness.DATA_DIR)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("x", "utf-8")
+    for path in check_readiness._expected_cache_dirs():
+        target = tmp_path / path.relative_to(check_readiness.DATA_DIR)
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "entry").write_text("x", "utf-8")
+    binary = tmp_path / "claude"
+    binary.write_text("#!/bin/sh\n", "utf-8")
+    binary.chmod(0o755)
+    env = {
+        "PATH": str(tmp_path),
+        "KAGGLE_ACC1_USERNAME": "user",
+        "KAGGLE_ACC1_API_TOKEN": "token",
+        "OPENROUTER_API_KEY": "key",
+    }
+
+    assert check_readiness.main(env, tmp_path, _fake_lister) == 0
 
 
 def test_parse_dataset_files_reads_name_and_size() -> None:
