@@ -121,8 +121,8 @@ dự án đồng ý). Job dài chạy trong tmux. Thứ tự: 3.1 → 3.2 → 3.
 
 ### Task 3.1: Chốt model và đường gọi sau đợt tách lab (chủ dự án quyết)
 
-- [ ] **Step 1:** Danh sách model của bài: model mở (Qwen3.5-9B), model thương mại (GPT Luna qua `--llm codex`, thay Gemini), model nặng làm trần (nếu còn; preset `opus` đã bỏ, xem có cần đưa lại qua OpenRouter không). Ghi vào spec mục 3.9.
-- [ ] **Step 2:** Giá `gpt-6-luna` trong `lab/pharma-lab/src/pharma_lab/e2e/runs/pricing.py` (hoặc khai chi phí 0 cho gói thuê bao).
+- [ ] **Step 1:** Danh sách model của bài (chủ dự án chốt 2026-12-09): model mở Qwen3.5-9B (Kaggle); model thương mại GPT Luna qua `--llm codex` (thay Gemini); **model nặng làm trần là GPT Sol** (thay Opus; preset `opus` đã bỏ). Id của Sol phải kiểm bằng `/v1/models` của proxy: lúc kiểm (2026-12-09) proxy local chỉ phục vụ `gpt-6-luna`, `gpt-5.6-luna`, `gpt-5.6-terra`, `gpt-6-chat-thinking`, chưa có Sol. Cần: id, credential `codex` có quyền model đó, giá (Step 2), và cho `--llm codex` nhận model theo `LAB_CODEX_MODEL` (đã có) để chạy Sol như một lần chạy riêng. Ghi kết quả vào spec mục 3.9.
+- [ ] **Step 2:** Giá `gpt-6-luna` và GPT Sol trong `lab/pharma-lab/src/pharma_lab/e2e/runs/pricing.py` (hoặc khai chi phí 0 cho gói thuê bao).
 - [ ] **Step 3:** Judge chính: `gemini-3.1-flash-lite` qua proxy không còn; chọn judge v2 (OpenRouter hoặc `claude-code`) sau spike 50 câu (xem kế hoạch lab-production-split, mục kiểm chưa chạy). Judge phải giữ nguyên cho mọi run của bài.
 - [ ] **Step 4:** Preset "một model cho mọi vai" (cho A2 và ReAct dùng đúng một LLM): `--llm codex` đặt đủ bảy vai vào `gpt-6-luna`; kiểm bằng test cạnh `test_llm_presets.py`.
 
@@ -133,8 +133,8 @@ dự án đồng ý). Job dài chạy trong tmux. Thứ tự: 3.1 → 3.2 → 3.
 
 ### Task 3.3: H, hiệu chuẩn Jev và chọn τ, ngưỡng guard
 
-- [ ] **Step 1:** Quyết có lấy thêm câu thiếu bằng chứng vào tập judge (hiện 35) không; nếu có: `uv run pharma-lab e2e decision-set build ...` rồi duyệt.
-- [ ] **Step 2:** `uv run pharma-lab e2e decision-set score --repeats 3` → `data/evaluation/calibration/jev.json` (AUROC kèm KTC bootstrap, ECE, Brier, độ chính xác ở 0,5 và ở τ, tỉ lệ lật khi xoay thứ tự). AUROC judge dưới 0,70 thì A2 là điểm so sánh chính, run vẫn chạy.
+- [x] **Step 1:** Chủ dự án đồng ý lấy thêm câu thiếu bằng chứng (2026-12-09). Đã dựng bằng `uv run pharma-lab e2e decision-set build --run hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0 --size 1000 --seed 1 --output data/evaluation/calibration/judge_set_1000.jsonl`: 1.000 câu ngoài golden, 871 đủ và 129 thiếu bằng chứng (nhãn từ gold, không tốn LLM). Hiệu chuẩn Jev dùng tập này thay tập 300 câu cũ (35 thiếu); tập cũ giữ để so sánh. File nằm trong `data/` (gitignored).
+- [ ] **Step 2:** `uv run pharma-lab e2e decision-set score --repeats 3 --judge-set data/evaluation/calibration/judge_set_1000.jsonl` → `data/evaluation/calibration/jev.json` (AUROC kèm KTC bootstrap, ECE, Brier, độ chính xác ở 0,5 và ở τ, tỉ lệ lật khi xoay thứ tự). AUROC judge dưới 0,70 thì A2 là điểm so sánh chính, run vẫn chạy.
 
 ### Task 3.4: Jev trong kernel Kaggle (mã còn thiếu)
 

@@ -279,8 +279,8 @@ trên tập giữ lại: 300 câu judge, 35 thiếu bằng chứng, và 300 lư�
 
 Mô hình: model mở rẻ tự host trên Kaggle (Qwen3.5-9B Q8_0, thinking tắt) và model thương mại; kiến trúc
 được kiểm trên ít nhất một model mở và một model thương mại, cộng một model nặng làm trần cho A2/A3/C
-(không quét τ trên model nặng). **Sau đợt tách lab (2026-12-09) đường gọi đã đổi:** thương mại đi qua
-`cli-proxy-api` với credential `codex` (GPT Luna, `--llm codex`); preset `gemini`/`opus` đã bỏ; Jev vẫn
+(GPT Sol, thay Opus; không quét τ trên model nặng). **Sau đợt tách lab (2026-12-09) đường gọi đã đổi:** thương mại đi qua
+`cli-proxy-api` với credential `codex` (GPT Luna, `--llm codex`); preset `gemini`/`opus` đã bỏ, model trần là GPT Sol (id và giá chưa có); Jev vẫn
 qua OpenRouter (cần credit và `--decision`, chưa có trong kernel); judge là `JudgeBackend` v2. Danh sách
 model cuối cùng của bài là quyết định mở của chủ dự án (plan, Phần 3, Task 3.1).
 
@@ -297,8 +297,8 @@ quét τ và hiệu chuẩn khoảng 12–16 USD trên OpenRouter; model mở v�
 thuê bao không tốn thêm, giá niêm yết chỉ vào bảng chi phí.
 
 Rủi ro: id Jev trên OpenRouter đổi phiên bản giữa chừng (ghi phiên bản mỗi lời gọi, dừng khi đổi);
-AUROC Jev tiếng Việt thấp (khi đó A2 là đối chứng chính và vẫn là kết quả); tập giữ lại chỉ có 35 mẫu
-thiếu bằng chứng (lấy thêm trước khi hiệu chuẩn); ReAct trên model rẻ gọi tool kém (tách lỗi harness
+AUROC Jev tiếng Việt thấp (khi đó A2 là đối chứng chính và vẫn là kết quả); tập giữ lại cũ chỉ có 35 mẫu
+thiếu bằng chứng (đã dựng `judge_set_1000.jsonl`: 1.000 câu, 129 thiếu); ReAct trên model rẻ gọi tool kém (tách lỗi harness
 khỏi lỗi model bằng bảng thất bại theo loại); evidence 60.000 ký tự phải vừa slot 32.768 token của
 Qwen3.5-9B (run thử 20 câu kiểm; nếu chạm trần thì hạ `max_evidence_chars` cho mọi cấu hình); credential
 proxy hết hạn hoặc hết quota; điều khoản Jev về công bố benchmark; golden v4 do model duyệt, dược sĩ xem
