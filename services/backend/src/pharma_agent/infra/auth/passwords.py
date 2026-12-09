@@ -4,6 +4,8 @@ import asyncio
 
 from fastapi_users.password import PasswordHelper
 
+from pharma_agent.shared.concurrency import run_gated
+
 
 class FastapiUsersPasswordHasher:
     """Hashes and verifies passwords the same way fastapi-users does at login.
@@ -19,13 +21,11 @@ class FastapiUsersPasswordHasher:
 
     async def hash(self, password: str) -> str:
         """Hash `password` for storage."""
-        async with self._gate:
-            return await asyncio.to_thread(self._helper.hash, password)
+        return await run_gated(self._gate, self._helper.hash, password)
 
     async def verify(self, password: str, hashed: str) -> bool:
         """Whether `password` matches `hashed`."""
-        async with self._gate:
-            verified, _ = await asyncio.to_thread(
-                self._helper.verify_and_update, password, hashed
-            )
+        verified, _ = await run_gated(
+            self._gate, self._helper.verify_and_update, password, hashed
+        )
         return verified

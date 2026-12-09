@@ -424,3 +424,57 @@ async def test_reset_password_sweeps_a_session_stored_during_the_reset(
     await service.reset_password("an@example.com", code, "new-password")
     assert await fakes.sessions.for_user(user.id) == []
     assert fakes.accounts.passwords[user.id] == "hashed:new-password"
+
+
+async def test_reset_password_sweeps_sessions_even_when_marking_the_email_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(email="an@example.com", password="old-password")
+    await service.request_password_reset("an@example.com", locale="vi", client_ip=None)
+    code = fakes.email.last_code("an@example.com")
+    real_set_password = fakes.accounts.set_password
+
+    async def set_password_after_a_late_login(
+        user_id: uuid.UUID, hashed_password: str
+    ) -> None:
+        fakes.sessions.add(user_id, "late-token")
+        await real_set_password(user_id, hashed_password)
+
+    async def failing_mark(*_: object, **__: object) -> None:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(fakes.accounts, "set_password", set_password_after_a_late_login)
+    monkeypatch.setattr(fakes.accounts, "mark_email_verified", failing_mark)
+    with pytest.raises(RuntimeError):
+        await service.reset_password("an@example.com", code, "new-password")
+    assert await fakes.sessions.for_user(user.id) == []
+
+
+async def test_a_failing_second_session_sweep_is_logged_and_swallowed(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    real_delete_all = fakes.sessions.delete_all
+    calls = 0
+
+    async def second_call_fails(user_id: uuid.UUID, *, keep: str | None = None) -> int:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("store down")
+        return await real_delete_all(user_id, keep=keep)
+
+    monkeypatch.setattr(fakes.sessions, "delete_all", second_call_fails)
+    with caplog.at_level("ERROR"):
+        await service.change_password(
+            user.id,
+            current_password="old-password",
+            new_password="new-password",
+            current_token=None,
+        )
+    assert fakes.accounts.passwords[user.id] == "hashed:new-password"
+    assert "could not sweep sessions" in caplog.text

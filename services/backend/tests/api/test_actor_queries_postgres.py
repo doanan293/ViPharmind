@@ -37,8 +37,10 @@ async def probe_statements(migrated_dsn: str, *, stale_session: bool) -> list[st
             async with database.engine.begin() as connection:
                 await connection.execute(
                     text(
-                        "UPDATE access_tokens SET last_used_at = now() - interval '1 day'"
-                    )
+                        "UPDATE access_tokens SET last_used_at = now() - interval '1 day' "
+                        'WHERE user_id = (SELECT id FROM "user" WHERE email = :email)'
+                    ),
+                    {"email": email},
                 )
         statements: list[str] = []
 

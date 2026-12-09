@@ -385,11 +385,13 @@ class AccountService:
         # Sessions go first: if that fails the password is unchanged (the code is spent,
         # so the user asks for another), never a new password with old sessions alive.
         await self._sessions.delete_all(user.id)
-        await self._accounts.set_password(user.id, new_hash)
-        if not user.email_verified:
-            # The code reached this inbox, which proves the address.
-            await self._accounts.mark_email_verified(user.id, self._clock.now())
-        await self._sweep_sessions(user.id, keep=None)
+        try:
+            await self._accounts.set_password(user.id, new_hash)
+            if not user.email_verified:
+                # The code reached this inbox, which proves the address.
+                await self._accounts.mark_email_verified(user.id, self._clock.now())
+        finally:
+            await self._sweep_sessions(user.id, keep=None)
 
     # Phone sign-in -----------------------------------------------------------------
 

@@ -43,7 +43,8 @@ from pharma_agent.application.account.errors import DeliveryFailed, RateLimited
 from pharma_agent.application.account.messages import locale_from_accept_language
 from pharma_agent.application.account.passwords import password_problem
 from pharma_agent.application.account.service import AccountService
-from pharma_agent.shared.settings import MAX_CONCURRENT_HASHES, AuthSettings
+from pharma_agent.shared.concurrency import run_gated
+from pharma_agent.shared.settings import AuthSettings
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,18 @@ class UserCreate(schemas.BaseUserCreate):
     display_name: str = ""
 
 
+def _password_gate(container: object) -> asyncio.Semaphore:
+    """The container's gate on concurrent password hashing.
+
+    Raises:
+        RuntimeError: If the app has no container yet, so nothing bounds the hashing.
+    """
+    gate = getattr(container, "password_gate", None)
+    if not isinstance(gate, asyncio.Semaphore):
+        raise RuntimeError("the container has no password gate: the app is not started")
+    return gate
+
+
 def _client_ip(request: Request | None) -> str | None:
     return None if request is None else request_client_ip(request)
 
@@ -126,15 +139,13 @@ class OffloadedPasswordHelper(PasswordHelper):
 
     async def prepare_hash(self, password: str) -> None:
         """Hash `password` in a thread; the next `hash(password)` returns that hash."""
-        async with self._gate:
-            self._hashes[password] = await asyncio.to_thread(super().hash, password)
+        self._hashes[password] = await run_gated(self._gate, super().hash, password)
 
     async def prepare_verify(self, password: str, hashed: str) -> None:
         """Check `password` in a thread; the next identical `verify_and_update` takes it."""
-        async with self._gate:
-            self._verdicts[(password, hashed)] = await asyncio.to_thread(
-                super().verify_and_update, password, hashed
-            )
+        self._verdicts[(password, hashed)] = await run_gated(
+            self._gate, super().verify_and_update, password, hashed
+        )
 
     async def prepare_generated(self) -> None:
         """Generate a random password and hash it in a thread, for the next `generate`."""
@@ -536,13 +547,11 @@ def build_auth(
     ) -> AsyncIterator[UserManager]:
         container = getattr(request.app.state, "container", None)
         account = getattr(container, "account", None)
-        gate = getattr(container, "password_gate", None)
+        gate = _password_gate(container)
         yield UserManager(
             user_db,
             secret,
-            gate=gate
-            if isinstance(gate, asyncio.Semaphore)
-            else asyncio.Semaphore(MAX_CONCURRENT_HASHES),
+            gate=gate,
             account=account if isinstance(account, AccountService) else None,
             request=request,
         )
