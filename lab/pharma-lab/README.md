@@ -12,10 +12,10 @@ cd lab/pharma-lab
 
 | Trường hợp | Workflow |
 | --- | --- |
-| Build ở local, Kaggle GPU embed bundle và chấm rerank | [Local + Kaggle GPU](docs/guides/workflow-local-kaggle.md) |
-| Không dùng Kaggle; mọi model chạy local | [Local CPU-only](docs/guides/workflow-local-only.md) |
-| Đánh giá retrieval (dựng lại số liệu luận văn) | [Evaluation](docs/guides/evaluation.md) |
-| Đánh giá end-to-end agent trên bộ golden | [E2E evaluation](docs/guides/e2e-evaluation.md) |
+| Build ở local, Kaggle GPU embed bundle và chấm rerank | [Local + Kaggle GPU (phụ lục K)](../../docs/superpowers/specs/2026-11-15-kaggle-runs-design.md) |
+| Không dùng Kaggle; mọi model chạy local | [Local CPU-only (phụ lục L)](../../docs/superpowers/specs/2026-11-15-kaggle-runs-design.md) |
+| Đánh giá retrieval (dựng lại số liệu luận văn) | [Evaluation (phụ lục E)](../../docs/superpowers/specs/2026-11-15-evaluation-design.md) |
+| Đánh giá end-to-end agent trên bộ golden | [E2E evaluation (phụ lục F)](../../docs/superpowers/specs/2026-11-15-evaluation-design.md) |
 
 Kiểm máy đã đủ dữ liệu, model và khoá chưa: `uv run python tools/check_readiness.py` (từ `lab/pharma-lab/`).
 
@@ -62,7 +62,7 @@ pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rera
 
 Git chỉ giữ file nhỏ; phần còn lại nằm trong archive Kaggle, xem [data/README.md](data/README.md).
 
-Chính sách bàn giao và artifact: [Downstream](docs/guides/downstream.md).
+Chính sách bàn giao và artifact: [Downstream (phụ lục I)](../../docs/superpowers/specs/2026-11-15-evaluation-design.md).
 
 ## Cấu trúc project
 
@@ -94,7 +94,7 @@ chạy `uv run lint-imports`):
 
 ## CLI
 
-Entrypoint duy nhất là `uv run pharma-lab`. Xem [CLI reference](docs/guides/cli-reference.md); `uv run pharma-lab COMMAND --help` cho default thực tế.
+Entrypoint duy nhất là `uv run pharma-lab`. Xem [CLI reference (phụ lục H)](../../docs/superpowers/specs/2026-11-15-evaluation-design.md); `uv run pharma-lab COMMAND --help` cho default thực tế.
 
 ## Kiểm tra
 

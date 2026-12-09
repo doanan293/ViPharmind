@@ -214,7 +214,7 @@ def _reranker(
     )
 
 
-# Published Q8_0 GGUFs, pinned by Hugging Face commit and sha256 (docs/guides/evaluation.md).
+# Published Q8_0 GGUFs, pinned by Hugging Face commit and sha256 (docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục E)).
 # Q8_0 halves the weights of F16 at near-identical quality, and decoding on a T4 is bound by
 # memory bandwidth, so every model fits one T4 and runs as one replica per GPU.
 EMBEDDING_MODELS = {
@@ -268,7 +268,7 @@ EMBEDDING_MODELS = {
 
 RERANKER_MODELS = {
     # The Qwen3 files carry the Vietnamese medical rerank instruction; the instruction
-    # decision and the derivation are in docs/guides/evaluation.md.
+    # decision and the derivation are in docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục E).
     "qwen3-reranker:0.6b-q8_0": _reranker(
         "qwen3-reranker:0.6b-q8_0",
         "qwen3-reranker-0.6b-q8_0-vimed.gguf",

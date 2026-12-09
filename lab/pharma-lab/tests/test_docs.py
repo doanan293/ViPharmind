@@ -1,5 +1,6 @@
 import re
 import shlex
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -7,8 +8,19 @@ from typer.testing import CliRunner
 from pharma_lab.cli.app import app
 from pharma_lab.common.config.paths import PROJECT_ROOT
 
-GUIDES = PROJECT_ROOT / "docs" / "guides"
-DOCS = (PROJECT_ROOT / "README.md", *sorted(GUIDES.glob("*.md")))
+SPECS = PROJECT_ROOT.parents[1] / "docs" / "superpowers" / "specs"
+EVALUATION_SPEC = SPECS / "2026-11-15-evaluation-design.md"
+KAGGLE_SPEC = SPECS / "2026-11-15-kaggle-runs-design.md"
+DOCS = (PROJECT_ROOT / "README.md", EVALUATION_SPEC, KAGGLE_SPEC)
+# The how-to guides are the appendices of these specs; the design text before them keeps
+# the history of removed commands.
+GUIDES_FROM = {EVALUATION_SPEC: "## Phụ lục E.", KAGGLE_SPEC: "## Phụ lục K."}
+
+
+def _guide_text(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    marker = GUIDES_FROM.get(path)
+    return text[text.index(marker) :] if marker else text
 
 
 def _code_lines(text: str) -> list[str]:
@@ -32,7 +44,7 @@ def _code_lines(text: str) -> list[str]:
 def _seed_commands() -> list[tuple[str, list[str]]]:
     commands: list[tuple[str, list[str]]] = []
     for doc in DOCS:
-        for line in _code_lines(doc.read_text(encoding="utf-8")):
+        for line in _code_lines(_guide_text(doc)):
             if line.startswith("uv run pharma-lab "):
                 commands.append((doc.name, shlex.split(line, comments=True)[3:]))
     return commands
@@ -45,10 +57,6 @@ def test_documented_seed_commands_parse(doc: str, args: list[str]) -> None:
     assert result.exit_code == 0, (doc, args, result.output)
 
 
-def _guide(name: str) -> str:
-    return (GUIDES / name).read_text(encoding="utf-8")
-
-
 def test_guides_do_not_mention_removed_serve_commands() -> None:
     removed = re.compile(
         r"llm-server|rerank-server|embed-server|cloudflared|trycloudflare", re.I
@@ -57,7 +65,7 @@ def test_guides_do_not_mention_removed_serve_commands() -> None:
     found = [
         f"{doc.name}:{number}"
         for doc in DOCS
-        for number, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1)
+        for number, line in enumerate(_guide_text(doc).splitlines(), 1)
         if removed.search(line)
     ]
 
@@ -77,7 +85,7 @@ def test_guides_do_not_describe_the_old_single_job_run() -> None:
         f"{doc.name}: {phrase}"
         for doc in DOCS
         for phrase in stale
-        if phrase in doc.read_text(encoding="utf-8")
+        if phrase in _guide_text(doc)
     ]
 
     assert found == []
@@ -87,7 +95,7 @@ def test_guides_do_not_describe_the_old_single_job_run() -> None:
     ("guide", "needles"),
     [
         (
-            "e2e-evaluation.md",
+            EVALUATION_SPEC,
             (
                 "e2e status",
                 "--drain",
@@ -99,16 +107,16 @@ def test_guides_do_not_describe_the_old_single_job_run() -> None:
                 "kaggle status",
             ),
         ),
-        ("workflow-local-kaggle.md", ("kaggle status", "--parallel", "--drain")),
+        (KAGGLE_SPEC, ("kaggle status", "--parallel", "--drain")),
         (
-            "cli-reference.md",
+            EVALUATION_SPEC,
             ("e2e status", "kaggle status", "--parallel", "--drain", "--llm"),
         ),
     ],
 )
 def test_guides_document_the_resumable_kaggle_workflow(
-    guide: str, needles: tuple[str, ...]
+    guide: Path, needles: tuple[str, ...]
 ) -> None:
-    text = _guide(guide)
+    text = _guide_text(guide)
 
     assert [needle for needle in needles if needle not in text] == []

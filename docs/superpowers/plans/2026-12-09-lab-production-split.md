@@ -44,7 +44,7 @@ Luật kiến trúc chung: `docs/engineering-guide.md`. Spec/plan đã xong và 
 **Kiểm chưa chạy được (cần stack hoặc run)**
 - [ ] Import thử `corpus.py import lab/pharma-lab/data/corpus/formulary --collection formulary --publish` vào stack local có release v1: mong đợi `to_embed 0` và cùng tập chunk id; import vào Qdrant trống không gọi endpoint embedding (với vector 8b).
 - [ ] Frontend Playwright e2e (`npm run test:e2e` cần stack), build Docker image frontend (`devops/docker/frontend.Dockerfile`).
-- [ ] Spike judge `claude-code` 50 câu: cần một run mới có answers (run `e2e-smoke-react` dùng golden không còn lưu). Lệnh và bảng đo ở `lab/pharma-lab/docs/guides/judge-spike.md`. Sau spike: viết lại prompt judge v2 theo `docs/prompting-instruction.md`.
+- [ ] Spike judge `claude-code` 50 câu: cần một run mới có answers (run `e2e-smoke-react` dùng golden không còn lưu). Lệnh và bảng đo ở `docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục J)`. Sau spike: viết lại prompt judge v2 theo `docs/prompting-instruction.md`.
 
 **Việc nhỏ đã hoãn** (code backend/frontend/runbook): xem `plans/2026-11-15-product.md`.
 

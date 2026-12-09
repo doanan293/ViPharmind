@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download the GGUF files that devops/compose/compose.local-models.yaml and lab/pharma-lab/demo/demo_stack.sh load, pinned
-# to the Hugging Face commit and sha256 in lab/pharma-lab/docs/guides/evaluation.md section 5.
+# to the Hugging Face commit and sha256 in docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục E) section 5.
 #
 #   devops/fetch-models.sh                 every model below (about 9.2 GB)
 #   devops/fetch-models.sh embedding-4b    only the named models

@@ -60,7 +60,7 @@ interface gọi model.
 - **Judge v2:** giao diện `JudgeBackend` (`openai-compatible` | `claude-code`); mỗi lượt ghi token, chi phí,
   giây (`judge-usage.jsonl`). `claude-code` chạy `claude -p` trong thư mục trống, tắt công cụ, bỏ cài đặt
   user và MCP, token lấy từ `CLAUDE_CODE_OAUTH_TOKEN` / `.env` / token mặc định của alias `claude-token`
-  (`~/.config/claude/`). Chạy thử 50 câu trước khi dùng cho cả ma trận (`lab/pharma-lab/docs/guides/judge-spike.md`).
+  (`~/.config/claude/`). Chạy thử 50 câu trước khi dùng cho cả ma trận (`docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục J)`).
   Rủi ro đã nêu: golden v4 do Claude duyệt nên bài phải ghi thiên vị tự ưu ái vào phần hạn chế.
 - **Quota Kaggle:** 3 tài khoản `acc1`–`acc3`, 30 giờ mỗi tài khoản (đặt lại 2026-12-12).
 

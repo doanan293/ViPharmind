@@ -95,7 +95,7 @@ Chuẩn bị một lần trên máy mới:
 Embedding và reranker chạy bằng llama.cpp trên máy thay cho OpenRouter, cần file GGUF trong
 `ai-models/gguf`. `devops/fetch-models.sh` tải đúng các file compose và `lab/pharma-lab/demo/demo_stack.sh` dùng
 (embedding 4B, reranker 0.6B và 4B bản `-vimed`) theo repo, commit và sha256 ở
-`lab/pharma-lab/docs/guides/evaluation.md` mục 5, và kiểm sha256 sau khi tải; `devops/fetch-models.sh
+`docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục E)` mục 5, và kiểm sha256 sau khi tải; `devops/fetch-models.sh
 reranker-0.6b` chỉ tải một model.
 
 ```bash

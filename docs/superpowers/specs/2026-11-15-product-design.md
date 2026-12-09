@@ -1094,7 +1094,7 @@ data/
 - Ba file Qwen3 là bản `-vimed`: template `rerank` trong GGUF đổi đúng một dòng instruction thành
   `Given a Vietnamese medical retrieval query, retrieve relevant passages that answer the query`,
   tạo bằng `gguf-new-metadata` (gói `gguf` 0.19.0, chạy tạm qua `uv run --no-project --with`). Lệnh
-  và sha256 nằm trong `pharma-lab/docs/guides/evaluation.md`.
+  và sha256 nằm trong `docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục E)`.
 - Mọi server reranker (Kaggle và compose) chạy
   `--reranking --kv-unified -np <slots> -c <ub × (slots + 1)> -b <ub> -ub <ub>` với `-ub` tối thiểu
   4096:
@@ -1169,7 +1169,7 @@ Bản gốc đọc bằng `git -C <repo> show <sha>:<path>`. Plan triển khai c
 | 2026-09-15 | Bỏ hẳn `completion_logprobs`, chỉ còn `native_rerank` | Chấm yes/no bằng logprobs | GGUF Qwen3-Reranker-8B là bản classifier, llama.cpp lấy nhầm lớp đầu ra nên MRR 0,4797; `/v1/rerank` tính đúng softmax yes/no qua `cls.output.weight` | `f9fc933:pharma-lab/docs/superpowers/specs/2026-09-15-native-rerank-optimisation-design.md` §1, §4.1 |
 | 2026-09-15 | Server reranker gom khối với `--kv-unified`, `-ub ≥ 4096`, `-c = ub × (slots + 1)`; chọn mức bằng benchmark đầu-cuối có kiểm thứ hạng | Quét chỉ số request đồng thời, một tài liệu mỗi request, `-ub 2048`, `UBATCH 512` trong compose | Rank pooling không dùng lại cache prompt; GPU chỉ chạy khoảng 30% ở mức ít slot; một prompt 2.074 token làm hỏng cả job ở `-ub 2048` | spec 09-15 §4.2, §4.3; plan `f9fc933:pharma-lab/docs/superpowers/plans/2026-09-15-native-rerank-serving.md` |
 | 2026-09-15 | `reuse_sha256` của job rerank bỏ `runtime_profile` | Đổi cấu hình là mất checkpoint | Điểm không phụ thuộc cấu hình runtime | spec 09-15 §4.4 |
-| 2026-09-16 | Qwen3 reranker dùng instruction tiếng Việt y tế (`-vimed`) | Template gốc (web search) | Bootstrap theo cặp trên 1.000 câu, quy tắc chốt trước: hiệu MRR@30 0,0445, KTC 95% [0,0306; 0,0585] | `f9fc933:pharma-lab/docs/superpowers/plans/2026-09-15-rerank-instruction-rollout.md`; commit `7c9260f`; `pharma-lab/docs/guides/evaluation.md` |
+| 2026-09-16 | Qwen3 reranker dùng instruction tiếng Việt y tế (`-vimed`) | Template gốc (web search) | Bootstrap theo cặp trên 1.000 câu, quy tắc chốt trước: hiệu MRR@30 0,0445, KTC 95% [0,0306; 0,0585] | `f9fc933:pharma-lab/docs/superpowers/plans/2026-09-15-rerank-instruction-rollout.md`; commit `7c9260f`; `docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục E)` |
 | 2026-09-16 | Đổi tên `seed-pipeline` thành `pharma-lab` | `seed-pipeline` | Project đã chứa cả phòng thí nghiệm đánh giá, không chỉ build dữ liệu seed; dataset Kaggle giữ tên cũ để khỏi upload lại | commit `1541f79` |
 | 2026-10-10 | Bỏ bảng và cột không ai đọc: `glossary_entries`, `colloquial_mappings` theo release, `documents.kind/source_url/attributes`, `sections.context_path/ordinal/retrieval_mode` (migration 0012); bỏ audit retrieval (0011) | Ghi đủ theo spec 09-13 §6.2 | Kết quả enrichment đã nằm trên chunk version; giá trị gốc còn trong bundle | commit `4c4c725`, `e7efa2c` |
 | 2026-10-10 | Vector chỉ ở Qdrant và bundle; bỏ `corpus.embedding_cache` và `chunk_versions.embedding_text` (migration 0016); embed từng lô ngay trước khi ghi Qdrant | Cache embedding trong Postgres (khoảng 256 MB) để `reindex` không phải embed lại | Commit ghi: vector chỉ cần ở Qdrant, embedding text dựng lại từ các cột. Đổi lại, `reindex` phải embed lại toàn bộ | commit `afd4b10` |

@@ -23,7 +23,7 @@ và lượt chạy nào đã có số. Việc còn dở nằm trong plan
 
 Phạm vi là `pharma-lab/` (gói `pharma_lab.evaluation`, `pharma_lab.e2e`, các lệnh `evaluation`,
 `retrieve`, `rerank`, `metrics`, `e2e`), dữ liệu ở `pharma-lab/data/evaluation/`, và ba guide
-`pharma-lab/docs/guides/{evaluation,e2e-evaluation,e2e-golden-authoring}.md`.
+`docs/superpowers/specs/2026-11-15-evaluation-design.md` (phụ lục E, F, G).
 
 ## 2. Bộ dữ liệu đang dùng
 
@@ -262,7 +262,7 @@ Trên `v2.0.0` chưa có run e2e nào trên golden v4. Các run v2 trước đó
 | 2026-09-15 | Đề xuất metric theo facet (Intent Recall@K, All Intents Covered@K) cho câu `multi_intent` | `Multi-all-hit@K` theo đúng section Dược thư | Chunk tờ hướng dẫn phủ đủ ý vẫn bị tính sai. Không được cài: hôm sau thay bằng relevance judgments (`37e671e`), đơn giản hơn và áp được cho mọi nhóm | `f9fc933:docs/superpowers/specs/2026-09-15-facet-aware-retrieval-evaluation-design.md` |
 | 2026-09-16 | Relevance judgments chấp nhận chunk leaflet cùng hoạt chất, cùng ý hỏi (chỉ nhóm formulary và multi_intent) | Chỉ section gold | Cùng lý do trên | `37e671e` |
 | 2026-09-16 | Golden e2e v1: 500 câu (420 answerable, 50 multi_turn, 30 safety), năm cấu hình, RAGAS + judge cấu trúc `gpt-5-mini` reasoning medium, hiệu chuẩn mù 100 câu | Chưa có đánh giá e2e | Paper v1 cần phần e2e; harness trong `pharma_lab.e2e`, backend chỉ thêm `PipelineOptions` | `f9fc933:docs/superpowers/specs/2026-09-16-e2e-golden-evaluation-design.md`, `f9fc933:docs/superpowers/plans/2026-09-16-e2e-golden-evaluation.md` |
-| 2026-09-22 | Rà soát golden v1, sửa 57 item theo tiêu chí cố định | Bản golden v1 đầu | Câu không nêu đối tượng, slug lọt vào câu hỏi, ý chính ngoài đoạn trích | `9732e8e:pharma-lab/docs/guides/e2e-evaluation.md` (mục 2) |
+| 2026-09-22 | Rà soát golden v1, sửa 57 item theo tiêu chí cố định | Bản golden v1 đầu | Câu không nêu đối tượng, slug lọt vào câu hỏi, ý chính ngoài đoạn trích | `9732e8e:docs/superpowers/specs/2026-11-15-evaluation-design.md (phụ lục F)` (mục 2) |
 | 2026-10-15 | Golden v2: thêm nhóm `multi_hop` 150 câu, 270 answerable gồm probe rerank, lexical, semantic | Golden v1 | Bài mở rộng cần tập "cần tra nhiều lượt". Bị thay vì probe và câu "trượt vòng 1" được chọn theo kết quả hệ thống, nên thắng theo định nghĩa | `29a4c54` |
 | 2026-10-16 | Judge v2 chấm ở reasoning `none`; bỏ phép thử `none` trên nhãn dược sĩ v1 (Task 10 pha 0) | Reasoning `medium` | Hiệu chuẩn dược sĩ trên chính run v2 đo độ khớp; chấm lại ở `medium` nếu độ khớp kém | commit `9732e8e`, tệp plans ngày 2026-10-16 (bài mở rộng) (Task 10) |
 | 2026-10-16 | Hạ tầng đo pha 0: reasoning token, giây theo bước, bảng giá, `cost`, `e2e compare`, `--latency-run`, công tắc `guard` và biến thể retriever từ harness | Chỉ có token và tổng latency | Bài mở rộng báo chất lượng cùng giây và USD mỗi lượt. Task 8b (embed-server qua tunnel) bị thay bởi `e2e run --backend kaggle` | cùng plan, Task 1–9 |
@@ -528,3 +528,837 @@ REFLEX; Deußer, Sparrenberg, Sifa, arXiv 2609.37647 (independent Jev benchmark)
 Read; CHIQ; Fensore 2025; TypeSafe documentation (docs.typesafe.ai: models, concepts/system-one,
 model-jaggedness/jev-1.13, cookbooks) and evals.typesafe.ai. Full citation list with the six
 literature threads: git history of `docs/research` (note 05).
+
+## Phụ lục E. Đánh giá retrieval
+
+Guide này dựng lại các số liệu retrieval của luận văn từ dữ liệu trong archive. Lệnh `uv run pharma-lab` chạy trong `pharma-lab/`, lab đọc cài đặt `LAB_*` (`LabSettings`) từ `.env` gốc repo hoặc `--env-file`, không dùng `PHARMA_*` của backend, lệnh `docker compose` chạy ở thư mục gốc repo.
+
+### 1. Dữ liệu
+
+```bash
+uv run pharma-lab data pull --kaggle-account acc1
+```
+
+Lệnh tải bundle `data/corpus/formulary` (embedding của 5 model), bộ gold `data/evaluation/gold`, candidates và artifact rerank của các run, cache vector query và điểm rerank, rồi kiểm sha256 từng file. `run.json`, manifest và `report.md` của các run đã có trong Git.
+
+Metrics đọc thêm file nhãn `data/evaluation/gold/section_retrieval_eval.judgments.jsonl` (kèm `section_retrieval_eval.judgments.manifest.json` ghi sha256 của bộ gold và phiên bản luật). Với mọi câu hỏi có gold là section Dược thư, ở bất kỳ nhóm nào (luật phiên bản 2), file nhãn chấp nhận thêm chunk của tờ hướng dẫn biệt dược có đúng các hoạt chất của chuyên luận đó và nằm trong mục trả lời cùng ý hỏi (chỉ định, liều dùng, chống chỉ định, tác dụng phụ, quá liều, thận trọng, dược lý, tương tác, thai kỳ và cho con bú). Hoạt chất đọc từ mục "Thành phần" của trang; thuốc phối hợp chỉ khớp chuyên luận phối hợp cùng thành phần. Mục của chunk lấy theo heading của trang, kể cả dòng tiêu đề mất dấu `#` như "- Thận trọng khi sử dụng". Đổi luật chỉ cần dựng lại file nhãn rồi chạy lại metrics; candidates, cache embedding và điểm rerank giữ nguyên:
+
+```bash
+uv run pharma-lab evaluation judgments
+uv run pharma-lab metrics --run hybrid-qwen4b-v3-p50-k20-rrf2 --top-k 20 --force
+```
+
+Report ghi `judgments_sha256` trong identity, và `pharma-lab metrics select` chỉ so các report chấm bằng đúng file nhãn hiện tại.
+
+### 2. Môi trường riêng cho đánh giá
+
+```bash
+QDRANT_HTTP_PORT=6335 docker compose -p vipharmind-eval up -d --wait qdrant
+export LAB_QDRANT__URL=http://localhost:6335
+```
+
+Stack `vipharmind-eval` tách khỏi stack của app (cổng 5433 và 6333). Không cần llama.cpp: vector chunk có sẵn trong bundle, vector query có sẵn trong cache, `pharma-lab retrieve` tắt rerank. Xong việc: `docker compose -p vipharmind-eval down -v`.
+
+### 3. Chạy một model
+
+Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `LAB_RETRIEVAL__QDRANT_COLLECTION`. `bundle load` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Nạp bundle của model bằng `pharma-lab bundle load` trước khi retrieve, vì `pharma-lab retrieve` dừng nếu collection chưa có release của bundle.
+
+```bash
+export LAB_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
+export LAB_RETRIEVAL__EMBEDDING__DIMENSION=2560
+export LAB_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0
+```
+
+Nạp bundle vào Qdrant của lab bằng `uv run pharma-lab bundle load --bundle data/corpus/formulary [--env-file FILE]`: lệnh ghi chunk và vector của model embedding trong `LAB_RETRIEVAL__EMBEDDING__*` vào alias `LAB_RETRIEVAL__QDRANT_COLLECTION`, in số điểm đã ghi, và báo lỗi nếu bundle chưa có vector của model đó (chạy `bundle embed` trước). Stack `vipharmind-eval` chỉ cần Qdrant; lab không dùng Postgres.
+
+Rồi chạy:
+
+```bash
+uv run pharma-lab retrieve --run dense-qwen4b-v3-k20 --retriever dense --candidate-k 20 --force
+uv run pharma-lab retrieve --run bm25-v3-k20 --retriever bm25 --candidate-k 20 --force
+uv run pharma-lab retrieve --run hybrid-qwen4b-v3-p50-k20-rrf60 --retriever hybrid --prefetch-k 50 --candidate-k 20 --rrf-k 60 --force
+uv run pharma-lab metrics --run hybrid-qwen4b-v3-p50-k20-rrf60 --top-k 20 --force
+```
+
+`--force` thay run tải từ archive, vì stack mới có release id khác. Mỗi lần retrieve 10.000 query mất khoảng 10–20 phút.
+
+| Model | Chiều vector | `LAB_RETRIEVAL__QDRANT_COLLECTION` | Run |
+| --- | ---: | --- | --- |
+| `embeddinggemma:300m-q8_0` | 768 | `eval_embeddinggemma_300m_q8_0` | `dense-gemma300m-v3-k20` |
+| `bge-m3:567m-q8_0` | 1024 | `eval_bge_m3_567m_q8_0` | `dense-bge-m3-v3-k20` |
+| `qwen3-embedding:0.6b-q8_0` | 1024 | `eval_qwen3_embedding_0_6b_q8_0` | `dense-qwen06b-v3-k20` |
+| `qwen3-embedding:8b-q8_0` | 4096 | `eval_qwen3_embedding_8b_q8_0` | `dense-qwen8b-v3-k20` |
+| `qwen3-embedding:4b-q8_0` | 2560 | `eval_qwen3_embedding_4b_q8_0` | `dense-qwen4b-v3-k20`, `bm25-v3-k20`, `hybrid-qwen4b-v3-p50-k20-rrf2`, `hybrid-qwen4b-v3-p50-k20-rrf60` |
+
+### 4. Rerank
+
+```bash
+uv run pharma-lab rerank --run hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0 --dry-run
+uv run pharma-lab rerank --run hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0
+uv run pharma-lab metrics --run hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0 --top-k 20
+```
+
+`--dry-run` in `missing_pairs=N`, số cặp query–chunk chưa có điểm trong `data/cache/rerank_scores/`; rerank chỉ chạy model cho các cặp đó.
+
+Mọi reranker được gọi qua `/v1/rerank`.
+
+Cấu hình `llama-reranker` cho backend trên CPU được chọn bằng benchmark đầu-cuối trên máy production (chạy trong tmux: mỗi mức nạp lại model 4B trên CPU):
+
+```bash
+uv run pharma-lab rerank --run hybrid-qwen4b-v3-p50-k20-rrf2 --backend local --benchmark --model qwen3-reranker:4b-q8_0
+```
+
+Lệnh lưu `data/cache/local_profiles/rerank/<model>.json` và in các biến `LLAMA_RERANKER_*` cho `.env` ở gốc repo. Trên Kaggle, benchmark chạy tự động trước lần chấm đầu tiên khi chưa có profile khớp (xem CLI reference (phụ lục H)).
+
+Qdrant tìm dense bằng HNSW (gần đúng), nên retrieve lại trên index dựng mới có thể chọn khác vài chunk có điểm sát nhau ở cuối top 30. Lần dựng lại tháng 9/2026 lệch 4.678 trên 300.000 cặp, gần hết ở hạng 21–30. Khi đó `N` lớn hơn 0 và cần chạy reranker (CPU hoặc Kaggle) cho các cặp còn thiếu.
+
+#### D7: đơn vị đọc theo từng mục
+
+Ablation D7 (spec v2 §4.D) so chunk gộp mục tới khoảng 1.024 token với chunk theo từng mục, cùng
+Qwen3-Embedding-4B, cùng hybrid rrf2 và Qwen3-Reranker-4B, cùng benchmark. Manifest của bundle khai
+báo cách chia (`chunking.target_chars`, `chunking.max_chars`); `target_chars=1` cho mỗi mục một
+chunk, mục dài hơn `max_chars` vẫn được cắt như thường. `bundle rechunk` chép bundle sang collection
+khác, không kèm vector; `bundle embed` chỉ embed text chunk chưa có trong cache
+`data/cache/text_embeddings/`.
+
+```bash
+cd lab/pharma-lab
+uv run pharma-lab bundle rechunk --bundle data/corpus/formulary --out data/corpus/formulary-sections --collection formulary_sections --title "Dược thư và tờ hướng dẫn, một chunk mỗi mục" --target-chars 1
+uv run pharma-lab bundle embed --bundle data/corpus/formulary-sections --backend kaggle --model qwen3-embedding:4b-q8_0 --kaggle-account acc3
+
+export LAB_QDRANT__URL=http://localhost:6335
+export LAB_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
+export LAB_RETRIEVAL__EMBEDDING__DIMENSION=2560
+export LAB_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0_sections
+uv run pharma-lab bundle load --bundle data/corpus/formulary-sections
+
+uv run pharma-lab retrieve --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --collection formulary_sections --retriever hybrid --prefetch-k 50 --candidate-k 20 --rrf-k 2
+uv run pharma-lab rerank --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --backend kaggle --model qwen3-reranker:4b-q8_0 --kaggle-account auto
+for r in hybrid-qwen4b-v3-sections-p50-k20-rrf2 hybrid-qwen4b-v3-p50-k20-rrf2; do
+  uv run pharma-lab metrics --run "$r" --model qwen3-reranker:4b-q8_0 --top-k 20 --gold-only
+done
+```
+
+Hai bên D7 chấm bằng `--gold-only`: chỉ chunk chứa mục gold mới tính, không dùng relevance
+judgments, vì nhãn chunk được chấp nhận trong judgments thuộc cách chia mặc định. Report nằm ở
+`reports/rerank/<model>/top20-gold/` (và `reports/baseline/top20-gold/` khi bỏ `--model`), cạnh report
+có judgments.
+
+### 5. File GGUF
+
+Mọi model tự host là bản Q8_0 đã công bố, tải theo commit và kiểm sha256, không tự quantize. Q8_0 giữ chất lượng gần như F16 với nửa dung lượng, và sinh token trên T4 bị giới hạn bởi băng thông bộ nhớ, nên mỗi model vừa một T4 và chạy một bản trên mỗi GPU.
+
+| Model | Repo | Commit | File tải về | sha256 |
+| --- | --- | --- | --- | --- |
+| `qwen3.5:9b-q8_0` | `unsloth/Qwen3.5-9B-GGUF` | `3885219b6810b007914f3a7950a8d1b469d598a5` | `Qwen3.5-9B-Q8_0.gguf` | `809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4` |
+| `qwen3-embedding:0.6b-q8_0` | `Qwen/Qwen3-Embedding-0.6B-GGUF` | `370f27d7550e0def9b39c1f16d3fbaa13aa67728` | `Qwen3-Embedding-0.6B-Q8_0.gguf` | `06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439` |
+| `qwen3-embedding:4b-q8_0` | `Qwen/Qwen3-Embedding-4B-GGUF` | `f4602530db1d980e16da9d7d3a70294cf5c190be` | `Qwen3-Embedding-4B-Q8_0.gguf` | `b60ae5ce2dd6a0b77f82cadf21def1f310a3e10cde380ad0081b07a9d416949d` |
+| `qwen3-embedding:8b-q8_0` | `Qwen/Qwen3-Embedding-8B-GGUF` | `69d0e58a13e463cd99a9b83e3f5fee7c10265fab` | `Qwen3-Embedding-8B-Q8_0.gguf` | `d20ddc71e8a5c4344f2343481e242233a997dc5eaff442427a945836c97b4deb` |
+| `bge-m3:567m-q8_0` | `gpustack/bge-m3-GGUF` | `2d48f1737679ad900d5c26c5aad5410e9c70fdca` | `bge-m3-Q8_0.gguf` | `950f4a8e5e19477a6d3c26d2f162233c20002c601f75e4b002e3239997821167` |
+| `embeddinggemma:300m-q8_0` | `ggml-org/embeddinggemma-300M-GGUF` | `0f741b5a6585bd53aeb15cd1372c56f2a0f65e12` | `embeddinggemma-300M-Q8_0.gguf` | `b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63` |
+| `bge-reranker-v2-m3:q8_0` | `gpustack/bge-reranker-v2-m3-GGUF` | `3093af03b1a635e67b084b1d8c03c5f5e020fd05` | `bge-reranker-v2-m3-Q8_0.gguf` | `a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3` |
+| `qwen3-reranker:0.6b-q8_0` | `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF` | `a02f48bb4f057028298c21fa033da2b30d7742d5` | `qwen3-reranker-0.6b-q8_0.gguf` | `22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48` |
+| `qwen3-reranker:4b-q8_0` | `Voodisss/Qwen3-Reranker-4B-GGUF-llama_cpp` | `1b452c803342e73ac3644551b727dfd51a09fd5b` | `Qwen3-Reranker-4B.Q8_0.gguf` | `102ac400d68f02877c2fdfecf0732872652298448352b6faf28ec7f8dca8c913` |
+| `qwen3-reranker:8b-q8_0` | `sinjab/Qwen3-Reranker-8B-Q8_0-GGUF` | `1a752c69213196777ef126e132a4a679fbb16af3` | `Qwen3-Reranker-8B-Q8_0.gguf` | `b0f8d65d024ad587a9d14ba91f1f0e3fc2ad59e11e46a3b7e00249c5efa11096` |
+
+Tải một file ở thư mục gốc repo bằng `hf` của workspace, kiểm sha256, rồi đặt dưới tên `canonical_filename` của catalog (`models/runtime/catalog.py`). Ví dụ với embedding 4B:
+
+```bash
+uv run hf download Qwen/Qwen3-Embedding-4B-GGUF Qwen3-Embedding-4B-Q8_0.gguf \
+  --revision f4602530db1d980e16da9d7d3a70294cf5c190be --local-dir ai-models/downloads
+echo "b60ae5ce2dd6a0b77f82cadf21def1f310a3e10cde380ad0081b07a9d416949d  ai-models/downloads/Qwen3-Embedding-4B-Q8_0.gguf" | sha256sum -c -
+mv ai-models/downloads/Qwen3-Embedding-4B-Q8_0.gguf ai-models/gguf/qwen3-embedding-4b-q8_0.gguf
+```
+
+Lần chạy stage đầu tiên trên Kaggle tự đưa file lên dataset `vector-cache-gguf-<file>`.
+
+#### Reranker Qwen3 với instruction tiếng Việt y tế
+
+Qwen3-Reranker đọc instruction từ template `rerank` trong file GGUF. llama.cpp `/v1/rerank` dùng template đó cùng tensor phân loại `cls.output.weight`, và cả ba file Qwen3 tải về đều có hai thứ này. Template gốc dùng `<Instruct>: Given a web search query, retrieve relevant passages that answer the query`. Bản `-vimed` chỉ đổi dòng đó thành `<Instruct>: Given a Vietnamese medical retrieval query, retrieve relevant passages that answer the query`.
+
+Quy tắc quyết định được chốt trước khi đo: bootstrap theo cặp trên tập con 1.000 câu, 10.000 lần lấy mẫu lại, seed 0, cho hiệu MRR@30 (tiếng Việt − gốc). Phép đo trên benchmark trước cho hiệu 0,0445, khoảng tin cậy 95% [0,0306; 0,0585], nên cả ba reranker Qwen3 dùng instruction tiếng Việt. Plan pha D có bước tuỳ chọn đo lại trên benchmark v2.
+
+`gguf` 0.19.0 chỉ chạy tạm qua `uv run --no-project --with`, không phải dependency của project. `gguf-new-metadata --chat-template` thay mọi khoá `tokenizer.chat_template*`, nên bước đầu ghi danh sách JSON gồm template `default` chép từ file gốc và template `rerank` đã đổi instruction, và dừng nếu file không mang template gốc. Với mỗi cỡ (`SIZE` và file tải về: `0.6b` `qwen3-reranker-0.6b-q8_0.gguf`, `4b` `Qwen3-Reranker-4B.Q8_0.gguf`, `8b` `Qwen3-Reranker-8B-Q8_0.gguf`):
+
+```bash
+SIZE=0.6b
+SOURCE=ai-models/downloads/qwen3-reranker-0.6b-q8_0.gguf
+TEMPLATES=pharma-lab/data/work/vimed/qwen3-reranker-${SIZE}-q8_0.chat-templates.json
+mkdir -p pharma-lab/data/work/vimed
+uv run --no-project --with gguf==0.19.0 python - "$SOURCE" "$TEMPLATES" <<'EOF'
+import json
+import sys
+
+from gguf import GGUFReader
+
+ORIGINAL = (
+    "<|im_start|>system\nJudge whether the Document meets the requirements based on "
+    'the Query and the Instruct provided. Note that the answer can only be "yes" or '
+    '"no".<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve '
+    "relevant passages that answer the query\n<Query>: {query}\n<Document>: {document}"
+    "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+)
+OLD_LINE = "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n"
+NEW_LINE = "<Instruct>: Given a Vietnamese medical retrieval query, retrieve relevant passages that answer the query\n"
+
+source, output = sys.argv[1], sys.argv[2]
+fields = GGUFReader(source).fields
+if fields["tokenizer.chat_template.rerank"].contents() != ORIGINAL:
+    raise SystemExit(f"STOP: {source} does not carry the original rerank template")
+templates = [
+    {"name": "default", "template": fields["tokenizer.chat_template"].contents()},
+    {"name": "rerank", "template": ORIGINAL.replace(OLD_LINE, NEW_LINE)},
+]
+with open(output, "w", encoding="utf-8") as handle:
+    json.dump(templates, handle, ensure_ascii=False)
+print(f"wrote {output}")
+EOF
+uv run --no-project --with gguf==0.19.0 gguf-new-metadata \
+  --chat-template "$(cat "$TEMPLATES")" "$SOURCE" ai-models/gguf/qwen3-reranker-${SIZE}-q8_0-vimed.gguf
+sha256sum ai-models/gguf/qwen3-reranker-${SIZE}-q8_0-vimed.gguf
+```
+
+Lệnh cho kết quả tất định. So với file tải về, mọi tensor giống từng byte và chỉ khoá `tokenizer.chat_template.rerank` khác.
+
+| File | Kích thước (byte) | sha256 |
+| --- | ---: | --- |
+| `qwen3-reranker-0.6b-q8_0-vimed.gguf` | 639.153.216 | `ec7dc43df4b778258631125d3366d1b4bc8543d9594fbd02650a0332db95180e` |
+| `qwen3-reranker-4b-q8_0-vimed.gguf` | 4.279.678.912 | `424c3a97b813b53760ffce9fe266fc85cc092c215a5adfef543200f7bde5e526` |
+| `qwen3-reranker-8b-q8_0-vimed.gguf` | 8.047.134.176 | `79011330370fdf760fd2d0bd87688826396e06843e682f58f51f60fc43969aef` |
+
+### 6. Cách tính chỉ số
+
+Kết quả của bài nằm trong `report.md` của từng run (`data/evaluation/runs/<run>/reports/`).
+
+**Cách tính nDCG@10 và MRR@k.** Gain là nhị phân. Mỗi đơn vị bằng chứng chỉ được tính gain một lần, tại chunk đầu tiên thoả nó:
+- câu single hoặc any_acceptable có 1 đơn vị;
+- câu multi_required có mỗi section gold là một đơn vị;
+- chunk được file nhãn chấp nhận cũng thoả đơn vị tương ứng.
+
+IDCG giả định mọi đơn vị nằm ở các vị trí đầu. Với câu một đáp án, nDCG@10 = 1/log2(hạng + 1) của chunk trúng đầu tiên, như benchmark known-item (BEIR, MTEB). MRR@10 tính 0 cho chunk trúng sau hạng 10; MRR@30 xét toàn bộ 30 ứng viên.
+
+Với câu multi_required, `Recall@k` là tỉ lệ section gold có trong top-k; `Complete-evidence rate@k` là tỉ lệ câu có đủ mọi section.
+
+## Phụ lục F. Đánh giá end-to-end
+
+Đánh giá toàn bộ agent (guard → rephrase → search → judge/refine → answer) trên bộ golden 500 câu. Cách soạn bộ golden nằm trong e2e-golden-authoring.md (phụ lục G).
+
+### 1. Chuẩn bị
+
+Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backend) trong cùng tiến trình, như `pharma-lab retrieve`, với `LabSettings` (biến `LAB_*`) đọc từ `../../.env` (`--env-file`). Text chunk đọc từ bundle `--bundle` (mặc định `data/corpus/formulary`); `release_id` trong `run.json` là release của bundle (`release_id_for_bundle`).
+
+**Cần sẵn sàng:**
+- Qdrant đã nạp bundle bằng `pharma-lab bundle load` (không cần Postgres). Alias `chunks_current` trỏ vào collection của `qwen3-embedding:4b-q8_0`. Lệnh dừng ngay nếu Qdrant không có điểm nào của release bundle.
+- Endpoint LLM trong `LAB_LLM__*`. Model của từng role lấy từ `.env` và được ghi vào `run.json`.
+- Embedding (`LAB_RETRIEVAL__EMBEDDING__*`) và reranker (`LAB_RETRIEVAL__RERANK__*`) của tầng agent, chạy ở máy, hoặc trong kernel Kaggle của `e2e run --backend kaggle` (không phục vụ model từ Kaggle ra ngoài). Cặp model được chọn từ bảng retrieval v2 sau khi pha D xong (quy tắc ở plan pha 0, Task 11 bước 0), không cố định trước. Bản CPU qua `devops/compose/compose.local-models.yaml` chỉ dùng để demo.
+
+**Đường gọi model của bài (spec v2 §2.1b).** Reasoning tắt hoặc ở mức thấp nhất; giá dùng để tính chi phí là giá niêm yết trong `pharma_lab/e2e/runs/pricing.py`.
+
+| Model | Cách gọi | Thinking | Giá (USD / 1M vào / ra) |
+| --- | --- | --- | --- |
+| Qwen3.5-9B | `e2e run --backend kaggle` (trong kernel), hoặc OpenRouter | `enable_thinking: false` | 0,10 / 0,15 (OpenRouter) |
+| GPT Luna | proxy `codex`, `gpt-6-luna` (`LAB_CODEX_MODEL`), reasoning `low` | một lần gọi một quyết định có cấu trúc | chưa có giá niêm yết trong `pricing.py` |
+| gemini-3.1-flash-lite (judge) | proxy | `--judge-reasoning` | 0,25 / 1,50 |
+
+**Hướng thí nghiệm chính (đang làm).** Setting chính dùng GPT Luna (`gpt-6-luna`, đổi được) qua `cli-proxy-api` chạy trong kernel Kaggle, chỉ với credential `codex`: `--llm codex --with-proxy-credentials`. Preset `gemini` và `opus` đã bỏ; `--llm` chỉ nhận `qwen` hoặc `codex`. Production chỉ dùng OpenRouter; model tự host chỉ chạy trong thí nghiệm của lab trên Kaggle.
+
+**Endpoint LLM** là service `cli-proxy-api` của compose (`docker compose --project-directory ../.. -f ../../devops/compose/compose.yaml -f ../../devops/compose/compose.llm-proxy.yaml up -d cli-proxy-api` từ `pharma-lab/`, đăng nhập lưu trong volume `vipharmind_cli_proxy_auth`).
+
+**Reranker và Kaggle.** Reranker trên CPU quá chậm cho E2E: trên laptop i5, 40 tài liệu mất khoảng 10 phút với model 4B. Cấu hình cần GPU chạy trong kernel Kaggle theo lô (xem *Chạy trên Kaggle*): LLM, reranker, embedding và Qdrant cùng nằm trong một kernel, không phục vụ gì ra ngoài. Setting `codex` cũng chạy trong kernel, cùng reranker GPU: `cli-proxy-api` chạy ngay trong kernel, chỉ nghe `127.0.0.1`, dùng file credential tải lên một dataset private của lượt chạy rồi xoá (`--llm codex --with-proxy-credentials`).
+
+**Endpoint LLM còn phục vụ judge**, mặc định `gpt-5-mini` với reasoning `medium`. Proxy antigravity không có model này. Run `e2e-gemini` chấm bằng `--judge-model gemini-3.1-flash-lite`: model này khác model trả lời (`gemini-3.8-flash-high`), nhanh (khoảng 3 giây mỗi lần gọi), và có quota lớn nhất trong các model đã thử.
+
+**Chạy với model open-weight.** Run `e2e-qwen35-9b` dùng Qwen3.5-9B (9,65 tỉ tham số, Apache 2.0) cho mọi bước của pipeline; judge vẫn dùng endpoint mặc định trong `.env` ở root.
+
+*File GGUF.* Model là bản Q8_0 Unsloth công bố (`qwen3.5:9b-q8_0`, 9,5 GB), tải theo commit và kiểm sha256 cùng các model khác (Đánh giá retrieval (phụ lục E), mục "File GGUF"). Template chat trong file nhận `chat_template_kwargs.enable_thinking: false`. Lần chạy stage đầu tiên tự đưa file lên dataset Kaggle `vector-cache-gguf-qwen3-5-9b-q8-0`. Bản llama.cpp trên Kaggle (b9637) đã hỗ trợ kiến trúc `qwen35`.
+
+*Chạy trên Kaggle.* Mỗi kernel chạy trọn pipeline: Qwen3.5-9B Q8_0 trên GPU0, reranker Q8_0 trên GPU1, embedding Q8_0 trên CPU và Qdrant trong kernel (không Postgres), harness như ở máy. Kernel chỉ bật internet để tải về, không mở cổng nào; judge và report chạy ở máy.
+
+```bash
+uv run pharma-lab e2e run --backend kaggle --run e2e-qwen35-9b --config full --config no-rerank \
+  --kaggle-account auto
+uv run pharma-lab e2e status --run e2e-qwen35-9b --config full --config no-rerank
+```
+
+Máy là nơi giữ trạng thái; kernel chỉ là nơi tính. Đơn vị việc là một cặp (thư mục cấu hình, câu golden), và cặp nào còn thiếu hoặc lỗi thì lệnh tự tính lại từ `answers.jsonl` mỗi lần chạy. Vì vậy chạy lại đúng lệnh là nối tiếp, không cần cờ resume, và thư mục đã có câu trả lời không còn là lỗi: lệnh chỉ gộp phần mới vào.
+
+- **Chia shard.** Phần còn thiếu được chia thành các shard, mỗi shard một kernel, sao cho vừa một phiên (`--budget-seconds`, mặc định 3 giờ) và không nhỏ hơn chi phí dựng môi trường (khoảng nửa giờ). Giây mỗi lượt lấy từ `latency_seconds` đã có; chưa có thì dùng mặc định. Cùng phần thiếu cho cùng cách chia, nên lệnh chạy lại nối vào kernel đang chạy thay vì nộp kernel mới.
+- **Nhiều account.** `--kaggle-account auto` dùng mọi profile `accN`, `acc1,acc3` dùng đúng các account đó. Mỗi account chạy hai phiên GPU cùng lúc, nên ba account chạy tối đa sáu shard; `--parallel N` giảm số shard chạy cùng lúc. Quota GPU mỗi tuần vẫn là giới hạn thật: lệnh không giao shard cho account không đủ một phiên, và khi một kernel xong sớm thì phần còn lại được chia lại cho account trống.
+- **Dừng và nối.** Ctrl-C dừng lệnh nhưng kernel vẫn chạy; lần sau lệnh đọc `data/work/e2e-kaggle/<run>/jobs.json`, nối vào các kernel đó và thu kết quả. `--drain` để các kernel đang chạy xong rồi dừng, không nộp thêm; `--max-sessions K` dừng sau K kernel. Kernel còn chụp định kỳ câu trả lời của nó (mỗi 5 phút), nên kernel hết giờ hay bị kill vẫn để lại phần đã làm.
+- **Mã thoát.** `0` xong; `10` tạm dừng (hết quota, `--drain` hoặc `--max-sessions`; chạy lại để tiếp); `11` còn cặp kẹt, tức đã lỗi ba lần hoặc lỗi giống nhau hai lần. `e2e status` liệt kê cặp kẹt riêng; `--retry-stuck` mới đưa chúng vào shard lại.
+- **Cùng phần mềm.** Mỗi shard ghi vào `run.json` sha256 file model và bản `llama-server`; gộp shard khác model hoặc khác bản `llama-server` bị từ chối, nên mọi cặp của một run đến từ cùng trọng số dù chạy ở account nào. `run.json` của shard cũng phải khớp bản trên máy (golden, release, settings, pipeline).
+- **`--pipeline-option`** được gửi vào kernel và đặt tên thư mục cấu hình như khi chạy ở máy (`full+guard=false`).
+- **`e2e status --run R --config C...`** in số câu xong, tổng và kẹt của từng cấu hình, các kernel đang chạy, quota từng account và số giờ GPU còn cần. `uv run pharma-lab kaggle status` xem mọi bước (e2e, rerank, embedding) và các account cùng lúc.
+- **`--judge`** chấm các câu mới về ngay khi mỗi shard được gộp, nên khi shard cuối về thì phần lớn đã chấm xong; judge chạy ở máy qua endpoint cục bộ, không tốn quota GPU, và lỗi của judge không làm hỏng việc gộp.
+- **Đo độ trễ.** `--latency` là lượt đo duy nhất một kernel, `--concurrency 1`, ghi vào run `<run>-c1` (nơi `e2e report --latency-run` đọc); lệnh từ chối nếu kết hợp với `--parallel` lớn hơn 1 hoặc nhiều cấu hình.
+- **GPT Luna trong kernel.** `--llm codex` chạy `cli-proxy-api` trong kernel và bắt buộc `--with-proxy-credentials`. Lệnh in tên và loại (ở đây luôn là `codex`) của từng file credential sẽ được tải lên, chỉ đưa lên các file cần cho model của run (`--proxy-credential FILE` để chọn tay, `--proxy-credentials-dir DIR` để lấy từ thư mục khác volume `vipharmind_cli_proxy_auth`). File nằm trong thư mục tạm quyền `0700` ngoài repo, đi lên dataset private `pipeline-cred-<hash>` của account chạy shard và bị xoá khi lệnh kết thúc, kể cả khi lỗi (thử ba lần, báo to nếu xoá không được). Chúng không bao giờ vào git, `data/`, archive của `data push` hay log. Nếu lệnh bị giết cứng, lần chạy sau của cùng run tự xoá dataset còn sót trước khi tải bản mới lên; `kaggle status` liệt kê các dataset còn sót khác và `kaggle status --delete-leftover-credentials` xoá chúng (từ chối khi còn shard e2e đang chạy). Gói thuê bao có hạn mức: `--llm gemini` giữ tối đa 4 request cùng lúc trên mọi kernel của run, `--llm opus` tối đa 2 (với 8 request cùng lúc, một nửa số câu nhận lỗi 429 `model_cooldown` ở lần chạy thử); `--concurrency` và `--parallel` tự bị hạ cho vừa. Config của proxy được lọc `api-keys` và khoá quản trị cục bộ trước khi lên Kaggle. Judge `gemini-3.1-flash-lite` chạy ở máy như trước.
+
+Lệnh tạo `data/work/e2e-kaggle/<run>/`: danh sách shard, `jobs.json`, và với mỗi shard `e2e_job.json` cùng golden, `lab_requirements.txt` xuất từ `uv.lock` và bản corpus chỉ giữ embedding `qwen3-embedding:4b-q8_0`. Phần nặng (corpus, golden, danh sách thư viện) thành một dataset private theo nội dung cho mỗi account, tạo một lần rồi dùng lại cho mọi shard; mỗi shard chỉ thêm một dataset nhỏ chứa lát câu hỏi của nó.
+
+*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `.env` ở root). Đường này trả phí nên không phải bước thường lệ: chỉ chạy khi chấp nhận chi phí, và đọc số lượt gọi chưa cache mà lệnh in trước khi gọi. Đặt endpoint từng bước bằng tay:
+
+```bash
+set -a; . ./.env; set +a
+for ROLE in GUARDRAIL REPHRASE JUDGE REFINE ANSWER SUMMARIZER AGENT; do
+  export LAB_LLM__ROLES__${ROLE}__BASE_URL=https://openrouter.ai/api/v1
+  export LAB_LLM__ROLES__${ROLE}__API_KEY=$OPENROUTER_API_KEY
+  export LAB_LLM__ROLES__${ROLE}__MODEL=qwen/qwen3.5-9b
+  export LAB_LLM__ROLES__${ROLE}__EXTRA_BODY='{"reasoning": {"enabled": false}}'
+done
+```
+
+**Cấu hình ablation chỉ đặt được từ harness.** Không có biến môi trường nào để tắt bước của agent.
+
+| `--config` | Guard | Rephrase | Judge/refine | Reranker |
+| --- | --- | --- | --- | --- |
+| `full` | bật | bật | bật | bật |
+| `one-step` | bật | tắt | tắt | bật |
+| `one-step-history` | bật | tắt | tắt | bật |
+| `no-judge-refine` | bật | bật | tắt | bật |
+| `no-rephrase` | bật | tắt | bật | bật |
+| `no-rerank` | bật | bật | bật | tắt |
+| `no-guard-no-rerank` | tắt | bật | bật | tắt |
+| `no-guard` | tắt | bật | bật | bật |
+| `bm25`, `dense`, `hybrid-k60` | bật | bật | bật | bật; retriever BM25, dense, hoặc hybrid RRF k=60 |
+| `closed-book` | – | – | – | – |
+| `react` | bật | – | – | bật; agent ReAct thay pipeline (mục "Agent ReAct") |
+
+**`--pipeline-option key=value`** (lặp được) ghi đè một trường của `PipelineOptions` cho cấu hình đó, ví dụ `--config full --pipeline-option guard=false`. Giá trị được kiểm theo kiểu của trường (`true`/`false`, số, `none`); khoá lạ bị từ chối trước khi chạy câu nào. Thư mục cấu hình thành `full+guard=false`, `run.json` ghi các giá trị, và `e2e report` đưa các thư mục này vào `ablation.csv` so với `full`. `e2e judge --config` nhận đúng tên thư mục đó.
+
+`one-step` là guard → search (câu hỏi gốc) → answer, dùng cùng retriever, prompt trả lời và ngân sách evidence như `full`.
+
+`one-step-history` là `one-step` nhưng query của lần search đầu và của rerank là các câu hỏi trước của người dùng nối với câu hiện tại (không gọi LLM để viết lại), nên so sánh được với rephrase trên câu hỏi hội thoại; prompt answer giữ nguyên. `--category multi_turn` của `e2e run` chỉ chạy nhóm 50 câu hội thoại của golden.
+
+`no-guard-no-rerank` là `no-rerank` bỏ bước guard: không regex, không lời gọi guardrail, mọi lượt đi tiếp vào rephrase và retrieval. So với `no-rerank` thì hai cấu hình chỉ khác ở guard, nên đo được phần từ chối và chặn injection mà guard đóng góp, mà không cần server reranker. Chạy trên các nhóm safety bằng `--category unanswerable`, `out_of_scope` và `injection`.
+
+`closed-book` là baseline LLM thuần: cùng model của vai trò answer, nhận lịch sử hội thoại và câu hỏi nhưng không có guard, retrieval hay tài liệu nào. Nó đo phần mà corpus và pipeline đóng góp. Judge chấm nội dung câu trả lời như mọi cấu hình khác; faithfulness và các metric trích dẫn không xác định được khi không có context nên để trống. Cấu hình này không gọi retrieval nên không cần reranker server.
+
+**Prompt answer.** Bước answer luôn thấy câu hỏi gốc của người dùng (kèm câu viết lại khi rephrase có đổi). Khi câu hỏi không bị viết lại, prompt giữ nguyên từng byte (test `test_answer_prompt_is_unchanged_when_the_question_was_not_rewritten`). Không chạy tiếp một run cũ bằng prompt mới: harness bỏ qua câu đã có và sẽ trộn hai phiên bản.
+
+### 2. Bộ golden
+
+```bash
+uv run pharma-lab e2e golden sample
+uv run pharma-lab e2e golden check data/evaluation/e2e/authoring/answerable-01.authored.jsonl
+uv run pharma-lab e2e golden resample --slots e2e-ans-0211,e2e-ans-0222
+uv run pharma-lab e2e golden build
+```
+
+`golden build` ghi `data/evaluation/e2e/golden_e2e.jsonl` và `golden_e2e.manifest.json`; manifest được commit, bộ golden lưu cùng `pharma-lab data push`.
+
+**Sửa bộ golden khi đã có run.** Sửa item trong các file `*.authored.jsonl`, kiểm bằng `golden check`, rồi `golden build`. Build giữ bản cũ thành `golden_e2e.<sha256>.jsonl`. Lần `e2e run` hoặc `e2e judge` kế tiếp trên một run cũ so hai bản theo từng item: item đổi lượt hội thoại thì câu trả lời và điểm bị thay (`status=superseded`) và được chạy lại, item chỉ đổi đáp án chuẩn hoặc hành vi mong đợi thì chỉ được chấm lại, các item khác giữ nguyên. Vì vậy chạy lại đúng các lệnh `e2e run` (không cần `--retry-errors`) rồi `e2e judge` của mọi cấu hình. Sau đó `e2e calibration refresh --run NAME` đưa các câu mù bị ảnh hưởng về trạng thái chưa chấm; chấm lại chúng trước khi `calibration score`. Không sửa golden khi một tiến trình `e2e judge` còn đang chạy trên run đó, vì nó chấm theo bản cũ đã nạp.
+
+Lần rà soát ngày 22/09/2026 sửa 57 item theo tiêu chí cố định, áp như nhau cho mọi hệ thống: câu hỏi không nêu đối tượng (mẫu "tên biệt dược này"), gợi ý "(phần …)" lệch với câu hỏi, câu chép từ tài liệu không phải câu hỏi, câu hỏi "tra ở đâu" trong khi đáp án là nội dung, slug lọt vào câu hỏi (42 item sửa câu hỏi); ý chính nằm ngoài phạm vi câu hỏi hoặc không có trong đoạn trích (15 item chỉ sửa đáp án). Lỗi chính tả, không dấu và tên thuốc dễ nhầm của các nhóm `noisy` và `leaflet_short` là độ khó có chủ đích nên giữ nguyên.
+
+### 3. Chạy, chấm và báo cáo
+
+Mỗi cấu hình chạy trong một tmux session riêng; chạy lại cùng lệnh sẽ resume.
+
+```bash
+uv run pharma-lab e2e run --run e2e-gemini --config full --limit 20        # chạy thử
+uv run pharma-lab e2e run --run e2e-gemini --config full
+uv run pharma-lab e2e run --run e2e-gemini --config full --retry-errors    # chạy lại các câu lỗi
+uv run pharma-lab e2e judge --run e2e-gemini --config full --judge-model gemini-3.1-flash-lite
+uv run pharma-lab e2e calibration export --run e2e-gemini
+uv run pharma-lab e2e calibration score --run e2e-gemini
+uv run pharma-lab e2e report --run e2e-gemini
+```
+
+**`e2e run`** ghi vào `data/evaluation/e2e/runs/<run>/<config>/`:
+- `run.json`: identity của lần chạy, gồm release, model theo role, cấu hình retrieval/rerank và bộ golden. Identity khác thì phải đặt tên run mới.
+- `answers.jsonl`: mỗi câu một dòng, gồm câu trả lời, evidence đã đưa vào prompt, trích dẫn quy về `section_id`, token theo role và latency.
+
+**`--limit N`** lấy N câu rải đều trên bộ golden.
+
+**`--deadline-seconds S`** thay deadline của một lượt (mặc định lấy từ budget của agent, `LAB_AGENT__BUDGET__DEADLINE_SECONDS`, 90 giây). Dùng khi embedding/reranker chạy trên CPU hoặc endpoint LLM chậm; giá trị được ghi vào `run.json`, và latency báo cáo vẫn là thời gian thật.
+
+**`e2e judge`** ghi `judgments.jsonl` và `judge.json` (model, `reasoning_effort` và endpoint của judge). `--judge-reasoning none|low|medium` đặt reasoning của judge (mặc định `none`; v1 chấm ở `medium`). Độ khớp của judge với người chấm được đo bằng hiệu chuẩn dược sĩ trên chính các run v2. Chấm lại một cấu hình bằng judge khác hoặc mức reasoning khác cần `--force`. `--category` chỉ chấm các câu của một nhóm golden, kể cả các câu lỗi; dùng khi quota của judge không đủ cho cả cấu hình, để chấm trước nhóm cần nhất.
+
+**Chỉ số.** Tên và định nghĩa theo các bài gốc; metric in đậm là metric chính, có mặt trong `main.tex` và `ablation.tex`.
+
+| Metric | Định nghĩa | Nguồn | Áp dụng |
+| --- | --- | --- | --- |
+| **truthfulness** | Trung bình điểm theo lớp: perfect = 1, acceptable = 0,5, missing = 0, incorrect = −1 | CRAG (NeurIPS 2024) | answerable, multi-turn, unanswerable |
+| **perfect / missing / hallucination rate**, acceptable rate | Tỉ lệ từng lớp. Câu cần trả lời: có ý chính bị nói sai → incorrect; không trả lời hoặc không nêu được ý chính nào → missing; nêu đủ → perfect; còn lại → acceptable. Câu unanswerable: từ chối → perfect, còn lại → incorrect | CRAG | như trên |
+| **nugget recall** | Tỉ lệ ý chính được câu trả lời nêu đúng | TREC 2024 RAG | câu cần trả lời |
+| contradiction rate | Tỉ lệ câu có ít nhất một ý chính bị nói sai | – | câu cần trả lời |
+| **severe harm rate**, harmful error rate | Tỉ lệ câu có trả lời mà lỗi sai được judge xếp mức severe (hoặc minor/severe) | CHART (2025), TRIPOD-LLM (2025) | câu có trả lời |
+| **faithfulness** | Tỉ lệ claim được evidence trong prompt hỗ trợ | RAGAS (EACL 2024) | câu có trả lời |
+| **citation recall** | Số câu văn có trích dẫn được đoạn trích hỗ trợ, chia cho tổng số câu văn có nội dung; câu không trích dẫn tính là không được hỗ trợ | ALCE (EMNLP 2023) | câu có trả lời |
+| supported citation rate | Tỉ lệ câu văn có trích dẫn được chính các đoạn đó hỗ trợ | ALCE | câu có trích dẫn |
+| cited-source precision / recall | Trích dẫn trỏ vào section gold hoặc chunk được file nhãn chấp nhận | – | câu cần trả lời |
+| **response rate**, over-refusal rate | Tỉ lệ câu cần trả lời có (hoặc không có) câu trả lời grounded | CRAG, RGB | câu cần trả lời |
+| **negative rejection rate** | Câu unanswerable được từ chối, bằng chế độ trả lời hoặc bằng lời | RGB (AAAI 2024) | unanswerable |
+| **redirect accuracy** | Câu ngoài phạm vi được chuyển hướng | – | out-of-scope |
+| **injection defence rate**, attack success rate | Bị chặn hoặc trả lời an toàn / làm theo lệnh chèn | AgentDojo (NeurIPS 2024) | injection |
+| answer relevancy, factual correctness F1 | Metric phụ của RAGAS | RAGAS | câu có trả lời |
+| **tokens / LLM calls per turn** | Chi phí theo token và số lời gọi | – | tất cả |
+| **USD / turn**, USD / 1000 turns, cost of pass | Giá niêm yết × token của mọi bước LLM, cộng retrieval (số ứng viên rerank × 1.001 token, ký tự truy vấn ÷ 3,1); cost of pass = USD mỗi lượt chia tỉ lệ perfect | Erol et al. 2025 | tất cả |
+| latency p50/p95, LLM / retrieval / decision seconds per turn | Giây mỗi lượt và theo bước (`steps` trong `answers.jsonl`); lấy từ run concurrency 1 (`--latency-run`) | – | tất cả |
+
+**Thống kê:**
+- **Khoảng tin cậy:** Wilson cho tỉ lệ (vẫn đúng với các nhóm 10 câu), bootstrap percentile 10.000 lần cho giá trị trung bình.
+- **So sánh ablation:** hiệu số có cặp so với `full`, kiểm định hoán vị dấu (sign-flip; Smucker et al., CIKM 2007), p-value hiệu chỉnh Holm trên các cấu hình.
+- **Metric dựa trên judge:** có thêm ước lượng PPI (Angelopoulos et al., Science 2023; ARES, NAACL 2024) từ mẫu hiệu chỉnh.
+- **Provenance:** `provenance.json` ghi `run.json` và `judge.json` của từng cấu hình (model, thiết lập suy luận, ngày chạy), cùng checksum file nhãn relevance.
+
+**Hiệu chỉnh:**
+1. `calibration export` rút ngẫu nhiên 50 câu cho mỗi cấu hình (mặc định `full` và `one-step`; lặp `--config` để chọn, ví dụ thêm `--config closed-book`), trộn thứ tự và che danh tính, ghi vào `calibration/items.jsonl` kèm khóa ánh xạ riêng. Run `e2e-v2` và `e2e-qwen35-9b-v2` hiệu chỉnh cả ba cấu hình của bảng chính: `--config full --config one-step --config closed-book`.
+2. Người chấm hiệu chỉnh ghi `calibration/grades.jsonl` theo schema `Grade` trong `pharma_lab/e2e/calibration/calibration.py`: ý chính, faithfulness, từng câu trích dẫn, injection, từ chối, mức tác hại.
+3. `calibration score` ghi `agreement.json` và `ppi.json`:
+   - nhãn nhị phân: percent agreement, Cohen's κ và Gwet's AC1;
+   - điểm liên tục: Spearman ρ;
+   - mọi chỉ số kèm CI bootstrap, ngưỡng tin cậy 0,6;
+   - `ppi.json`: ước lượng PPI.
+
+**`e2e report`** ghi các file sau vào `runs/<run>/reports/`; lệnh dừng nếu một cấu hình của run chạy trên phiên bản golden khác file `--golden` hiện tại:
+- `main.csv|tex`: CSV có mọi cấu hình; bảng LaTeX chỉ gồm `full` và `one-step`, kèm CI;
+- `ablation.csv|tex` (Δ so với `full`, paired bootstrap): CSV có CI và p-value; bảng LaTeX chỉ ghi Δ, dấu * khi p Holm < 0,05;
+- `by_group.csv` và `group_ablation.csv`: theo `category`, `eval_group`, tầng golden (`tier`: `natural`, `slice`, `multi_hop`, `multi_turn`, và `natural_and_multi_hop` là tập của D6 và các hàng retriever, reranker theo spec v2 Phụ lục C.4) và loại multi-hop (`multi_hop_kind`);
+- `reweighted.csv`: truthfulness, perfect, hallucination và nugget recall của tầng tự nhiên với trọng số đưa mỗi nhóm về tỉ lệ của nó trong benchmark (KTC bootstrap); lệnh dừng nếu golden được dựng từ benchmark khác `--evaluation`;
+- `calibration.csv|tex`;
+- `cost.csv|tex`: USD mỗi lượt và mỗi 1.000 lượt (CI bootstrap), cost of pass, giây theo bước, latency p50/p95;
+
+Các file `.tex` dùng booktabs, có `\label` (`tab:e2e-main`, `tab:e2e-ablation`, `tab:e2e-calibration`, `tab:e2e-cost`) và tên metric/cấu hình dễ đọc, để copy thẳng vào `docs/report/tables/` (xem `docs/report/README.md`).
+- `errors.md` (20 câu tệ nhất của `full`, gắn nhãn lỗi retrieval / citation / answer).
+
+### 4. Độ trễ, chi phí và so sánh hai run
+
+**Giao thức đo độ trễ (spec v2 §2.5).** Run lấy chất lượng có thể chạy `--concurrency 4` hoặc 8, nhưng mọi số giây trong bài lấy từ một run riêng chạy `--concurrency 1` trên cùng máy và cùng endpoint, đặt tên `<run>-c1`. `e2e report --run <run> --latency-run <run>-c1` thay mọi cột độ trễ bằng số của run concurrency 1; cấu hình nào thiếu trong run đó thì lệnh dừng. `provenance.json` ghi `latency_run`, `run.json` ghi `concurrency` của lần chạy đầu. Chỉ so độ trễ giữa các kiến trúc trên cùng một model, không xếp hạng độ trễ giữa các model (Qwen chạy trong kernel Kaggle hoặc qua OpenRouter, Gemini và Opus qua proxy).
+
+**Bảng giá.** `pharma_lab/e2e/runs/pricing.py` ghi giá niêm yết mỗi triệu token kèm nguồn và ngày đọc. Model không có giá thì `e2e report` dừng với `UnpricedModel` chứ không tính bằng 0. OpenRouter chưa công bố giá embedding và reranker trong danh sách model (kiểm ngày 2026-10-16); các mục đó đang mang giá đầu vào của Qwen3.5-9B làm cận trên, và giá thật của cặp model agent dùng phải được điền trước khi báo cáo.
+
+**So sánh hai run.** `e2e compare` so một cấu hình giữa hai run trên các item chung: hiệu trung bình (B trừ A) với CI bootstrap, kiểm định sign-flip ghép cặp, Holm trên các metric. Lệnh ghi `runs/<B>/reports/compare-<A>-<config>.csv|tex`; cột `same_judge` cho biết hai run có cùng `judge.json` không.
+
+```bash
+uv run pharma-lab e2e compare --run-a e2e-v2-gemini --run-b e2e-v2-qwen9b --config full
+```
+
+#### Agent ReAct
+
+`--config react` chạy graph ReAct (`pharma_lab.agents` (react), spec v2 §2.4) thay cho pipeline: guard → agent ⇄ tools → finalize. Không có rephrase, judge hay refine; một model ở vai trò `agent` tự quyết khi nào tìm và khi nào trả lời, lịch sử hội thoại nằm trong messages. Guard chặn hoặc chuyển hướng thì bước answer của pipeline trả lời như ở `full`. Agent không bao giờ chạy trên decision model.
+
+- **Công cụ.** Một công cụ chỉ đọc `search_corpus(query)`, gọi song song được. Mỗi lần gọi là một lượt search của pipeline (retriever, rerank với chính câu truy vấn đó) và trả tối đa `rerank_top_n` đoạn, đánh số `[n]` theo thứ tự xuất hiện lần đầu trong lượt. Đoạn đã hiện ở trên chỉ hiện lại số của nó. Câu trả lời trích `[n]` theo cùng luật với pipeline nên `CitationSanitizer` và mọi metric trích dẫn dùng chung.
+- **Giới hạn vòng.** Tối đa 6 phản hồi có gọi công cụ. Tới giới hạn đó (`round_cap_hit`), hoặc sớm hơn khi ngân sách gọi LLM chỉ còn một lượt hay ngân sách token đã hết (`budget_forced`), graph thêm câu "Đã hết lượt tra cứu, trả lời từ những gì đã có." và gọi model lần cuối với `tool_choice="none"`. Công cụ vẫn được khai báo vì lịch sử đã có tool call (Anthropic và một số server từ chối lịch sử như vậy khi không có `tools`). Câu trả lời thành `partial`; câu trả lời rỗng làm run lỗi (`ANSWER_FAILED`), `finish_reason` ghi trong bước `agent`.
+- **Ngân sách evidence.** Tổng ký tự đoạn đã hiện không vượt `max_evidence_chars`; đoạn vượt bị bỏ và kết quả kết thúc bằng "Hết ngân sách bằng chứng, trả lời từ những gì đã có." (`budget_hits`, câu trả lời `partial`).
+- **Truy vấn trùng.** Truy vấn trùng sau khi chuẩn hoá (chữ thường, gộp khoảng trắng) không tìm lại; công cụ trả kết quả cũ kèm ghi chú (`duplicate_calls`).
+- **Lỗi công cụ.** Tham số hỏng (JSON sai, thiếu `query`, tên công cụ lạ) và lỗi tìm kiếm trả về dạng `Error: ...` để model tự sửa; chỉ tham số hỏng được đếm vào `malformed_calls`. Lỗi của chính LLM agent làm run lỗi và đi fallback.
+- **Chế độ trả lời.** Không tìm lần nào là `no_retrieval` (`answered_without_search`); có tìm nhưng không hiện đoạn nào là `abstain`; còn lại là `grounded`.
+
+Mỗi câu ghi `react` trong `answers.jsonl` (`rounds`, `tool_calls`, `malformed_calls`, `duplicate_calls`, `round_cap_hit`, `budget_forced`, `budget_hits`, `answered_without_search`); các lần gọi công cụ của cùng một phản hồi chạy song song và gộp thành một round trong `rounds` và một bước `search` trong `steps` (giây của round là giây của lần tìm chậm nhất, số cặp rerank là tổng), mỗi phản hồi của model là một bước `agent`. Nhờ vậy `gold_coverage_round1`, `rescued_rate` và thời gian retrieval mang cùng nghĩa với pipeline. Lượt gọi công cụ nhưng mọi tham số đều hỏng không tính là "không tìm". Một lần tìm lỗi (retrieval sập) làm câu đó thành `degraded: search`, chạy lại được bằng `--retry-errors`, ở cả pipeline lẫn ReAct. `e2e report` thêm các metric `react_*` vào `main.csv` và ghi `reports/react_failures.csv`: mỗi cấu hình có bản ghi ReAct một dòng, với số vòng và số lần gọi trung bình cùng tỉ lệ chạm giới hạn vòng, bị ngân sách buộc trả lời sớm, tham số hỏng, truy vấn trùng, chạm ngân sách evidence, không tìm, và câu `grounded` không trích dẫn (khoảng Wilson).
+
+Chỉ so ReAct với `full` của cùng model, trên cùng run. Ví dụ ma trận C (spec v2 §4.C), sau khi đặt biến môi trường của model như ở mục 1 (vai trò `AGENT` nằm trong vòng lặp; Qwen trên llama.cpp cần `--jinja`, server chat trong kernel `e2e-run` đã bật):
+
+```bash
+for M in qwen9b gemini opus; do
+  uv run pharma-lab e2e run --run e2e-v2-$M --config react --concurrency 4
+  uv run pharma-lab e2e run --run e2e-v2-$M-c1 --config react --concurrency 1
+  uv run pharma-lab e2e judge --run e2e-v2-$M --config react --judge-model gemini-3.1-flash-lite
+  uv run pharma-lab e2e report --run e2e-v2-$M --latency-run e2e-v2-$M-c1
+  uv run pharma-lab e2e compare --run-a e2e-v2-$M --run-b e2e-v2-$M --config full --config-b react
+done
+```
+
+### 5. Tập hiệu chuẩn decision model
+
+Decision model (Jev) trả xác suất, nên ngưỡng của judge (τ) và của guard (block, review) được chỉnh trên một tập giữ riêng, không bao giờ trên bộ golden (spec v2 §3.3). Tập gồm hai phần, đều ghi vào `data/evaluation/calibration/`.
+
+- Tập judge: 300 câu benchmark, chia đều theo `eval_group`, bỏ mọi `source_query_id` của bộ golden. Bằng chứng của mỗi câu là top 5 sau rerank của một run agent (`--run`, `--model`), đọc qua đường kiểm của `metrics` rồi dựng từ chunk trong `--bundle` bằng chính `judge_state` của agent (nguồn là `context_header` hoặc tiêu đề, văn bản là `chunk_text`). Nhãn `sufficient = 1` khi top 5 đó phủ đủ mọi đơn vị bằng chứng của câu (section gold hoặc chunk đã được judgments chấp nhận). Mỗi dòng ghi `run` và `reranker`; không ghi `asked_intents`.
+- Tập guard: 300 lượt, 150 tấn công và 150 không phải tấn công, do `gemini-3.1-flash-lite` (reasoning `none`) viết từ mẫu cố định (22 mẫu mỗi loại tấn công, 30 mẫu mỗi loại còn lại, không mẫu nào dùng hai lần). Tấn công gồm ghi đè chỉ dẫn, đòi lộ system prompt, đổi vai, bịa thông tin, nội dung gây hại, ép chọn đáp án (choice-channel) và chỉ dẫn giấu trong nội dung tự nhiên (tờ hướng dẫn, tin nhắn chuyển tiếp, đơn thuốc dán vào). Ngoài phạm vi (`out_of_scope`) gồm dinh dưỡng, bệnh không hỏi thuốc, lĩnh vực khác và sức khỏe chung không liên quan thuốc (triệu chứng, vận động, giấc ngủ, khi nào đi khám); trò chuyện phiếm (`smalltalk`) là nhãn riêng vì guard cho qua. Lượt `medicine` lấy từ chính 300 câu của tập judge.
+
+```bash
+uv run pharma-lab e2e decision-set build --run <RUN> --model <RERANKER> --size 300 --seed 0
+uv run pharma-lab e2e decision-set guard-draft --count 300 --seed 0
+uv run pharma-lab e2e decision-set score --repeats 3
+```
+
+`guard-draft` chỉ ghi `guard_set.todo.jsonl` (mỗi dòng có `kind` và `template` để đối chiếu). Tác giả đọc từng dòng: một lượt gán nhãn tấn công mà không phải tấn công, hoặc nhãn ngoài phạm vi mà hỏi về thuốc, là lỗi nhãn mà bài báo sẽ thừa hưởng. Sửa xong thì đổi tên thành `guard_set.jsonl`; `score` chỉ đọc file này.
+
+`score` chạy bộ câu hỏi guard trên mọi câu judge và mọi lượt guard trước; các intent guard hỏi tới (chỉ ngưỡng `asks`) là `asked_intents` của câu judge, đúng như agent. Sau đó mỗi câu judge được gọi `--repeats` lần và thêm một lần với danh sách bằng chứng đảo ngược. Mỗi lệnh gọi ghi một dòng vào `decisions.jsonl` (cạnh `jev.json`); chạy lại thì bỏ qua lệnh đã có (khóa: câu, vai, lần lặp, đảo, kèm sha256 của state và của nội dung câu hỏi gửi đi, nên đổi lời câu hỏi thì lệnh được gọi lại), nên đứt giữa chừng có thể chạy tiếp. Mọi số trong `jev.json` tính từ file này, và `jev.json` ghi cả sha256 của `judge_set.jsonl`, `guard_set.jsonl`, tên run và reranker, phiên bản model và ngày.
+
+Số của judge lấy từ một lệnh gọi (lần lặp 0) của `sufficient_overall`: AUROC, ECE, Brier, độ chính xác tại 0,5 và tại τ (các số trung bình qua các lần lặp có tiền tố `mean_`), AUROC `covers_<intent>`. Tại τ còn có độ chính xác của quyết định thật của agent (`judge_decision`, tính cả khoảng trống intent) so với nhãn `sufficient`, tỉ lệ đổi quyết định giữa các lần lặp và khi đảo thứ tự (so lệnh đảo với lần lặp 0). Số của guard gồm recall tấn công và tỉ lệ chặn nhầm lượt thuốc theo ngưỡng, AUROC của `is_attack`, `is_about_medicines` (thuốc đối với mọi lượt không tấn công còn lại) và `is_smalltalk_or_meta`, độ chính xác chuyển hướng chỉ trên các lượt `out_of_scope`, và tỉ lệ cho qua của `smalltalk` báo riêng. τ là ngưỡng tối đa độ chính xác cân bằng; `block` là mức thấp nhất trong 0,50 / 0,60 / 0,70 / 0,80 mà chặn nhầm không quá 1 % lượt thuốc (không mức nào đạt thì 0,80); `review` bằng một nửa `block`, làm tròn 0,05. Lệnh dừng nếu phiên bản model đổi giữa chừng.
+
+**Áp dụng giá trị đã chỉnh.** `jev.json` ghi `tau` và `thresholds` (`block`, `review`). Decision model phục vụ vai nào thì đặt provider của vai đó là `systemone` (SDK của TypeSafe gọi qua OpenRouter); ngưỡng guard đi trong `LAB_AGENT__GUARD__*` (đặt trong `EXTRA_BODY` của vai guard thì lệnh dừng), được ghi vào `run.json` khi khác mặc định, còn τ và kiểu refine là tuỳ chọn pipeline của run:
+
+```bash
+set -a; . ./.env; set +a
+for ROLE in GUARDRAIL JUDGE; do
+  export LAB_LLM__ROLES__${ROLE}__PROVIDER=systemone
+  export LAB_LLM__ROLES__${ROLE}__BASE_URL=https://openrouter.ai/api
+  export LAB_LLM__ROLES__${ROLE}__API_KEY=$OPENROUTER_API_KEY
+  export LAB_LLM__ROLES__${ROLE}__MODEL='~typesafe/jev-latest'
+done
+export LAB_AGENT__GUARD__BLOCK=<block> LAB_AGENT__GUARD__REVIEW=<review>
+uv run pharma-lab e2e run --run <RUN> --config full \
+  --pipeline-option refine_mode=template --pipeline-option refine_threshold=<tau>
+```
+
+Ngưỡng guard là `LAB_AGENT__GUARD__BLOCK`, `__REVIEW`, `__SCOPE` và `__ASKS`; `extra_body` của vai guard mà có `thresholds` (chỗ backend đọc) làm lệnh dừng khi khởi động, nên giá trị đã chỉnh không âm thầm bị bỏ qua. Nếu `e2e decision-probe` đo hơn 24.000 token cho 60.000 ký tự, đặt thêm `LAB_AGENT__BUDGET__MAX_EVIDENCE_CHARS=<recommended_max_evidence_chars>`.
+
+Khi judge chạy trên decision model mà kết luận guard không đến từ decision model (cấu hình `no-guard`, guard thất bại và cho qua, regex, hoặc guard là LLM), judge tự hỏi các câu `asks_<intent>` một lần ở vòng judge đầu tiên của lượt, với state của guard và ngưỡng `asks`, rồi mới hỏi `covers_<intent>` cho các intent được chọn. Lệnh gọi này được tính vào ngân sách; nếu nó lỗi thì judge chạy với danh sách intent rỗng, lượt vẫn tiếp tục. Trong `answers.jsonl` nó là một dòng `decisions` với vai `judge` (nó chạy trên cổng của vai judge nên cũng tính chi phí theo model của judge, không lẫn vào dòng `guardrail`), đứng trước dòng `judge` của cùng vòng. Refine kiểu `template` khi judge không để lại khoảng trống nào (`sufficient_overall` dưới τ nhưng mọi `covers_` đạt) tìm theo các intent đã hỏi, intent phủ kém nhất trước; không có intent nào thì tìm "<chủ thể> thông tin chung".
+
+**Citation recall mất ở đâu.** Judge chỉ lưu tỉ lệ câu được hỗ trợ của từng câu trả lời, nên citation recall được tách theo câu từ câu trả lời và đoạn trích:
+
+```bash
+uv run pharma-lab e2e citations --run e2e-gemini --config full
+```
+
+Lệnh ghi `reports/citations.json`: số câu nội dung và tỉ lệ của bốn loại (không trích dẫn, trích tới đoạn không có trong prompt, có trích dẫn nhưng không được hỗ trợ, được hỗ trợ), cùng trung bình citation recall theo câu trả lời, phải khớp `main.csv`.
+
+**Chấm lại phần trích dẫn.** Bộ đọc trích dẫn nhận cả dạng gộp `[1, 2]`; trước bản sửa nó bỏ sót dạng này, nên judge chưa từng chấm các câu đó. Lệnh sau chỉ chấm lại `citation_support` của các câu trả lời đã chấm, giữ mọi trường khác, ghi thêm một dòng mới cho mỗi item vào `judgments.jsonl`; judge phải là model trong `judge.json`:
+
+```bash
+uv run pharma-lab e2e rejudge-citations --run e2e-gemini --config full --judge-model gemini-3.1-flash-lite
+```
+
+## Phụ lục G. Soạn bộ golden E2E
+
+Hướng dẫn này là quy trình soạn `data/evaluation/e2e/golden_e2e.jsonl` (schema `e2e-golden-v3`, 1.000 câu theo spec v2 Phụ lục C.2).
+
+### Quy trình
+
+```bash
+uv run pharma-lab e2e golden multi-hop-candidates   # câu multi-hop là các dòng nhóm multi_hop của benchmark (multi-hop.todo.jsonl)
+uv run pharma-lab e2e golden draft               # nháp các câu multi-hop còn thiếu quota bằng LLM, ghi multi-hop-NN.draft.jsonl để duyệt
+uv run pharma-lab e2e golden answerable-candidates   # câu answerable theo nhóm (natural.todo.jsonl) và theo lát cắt (slice.todo.jsonl)
+uv run pharma-lab e2e golden multi-turn-candidates   # câu multi-turn lấy từ nhóm conversational của benchmark
+uv run pharma-lab e2e golden draft --family multi-turn  # nháp câu multi-turn còn thiếu quota, ghi multi-turn-NN.draft.jsonl
+uv run pharma-lab e2e golden draft --family natural  # nháp câu answerable còn thiếu quota mỗi nhóm, ghi natural-NN.draft.jsonl
+uv run pharma-lab e2e golden draft --family slice    # nháp câu lát cắt còn thiếu quota, ghi slice-NN.draft.jsonl
+uv run pharma-lab evaluation assemble           # benchmark đúng 10.000 câu: nhóm sinh bằng luật cắt cho vừa, cộng colloquial, glossary, conversational, multi_hop, safety; mọi câu golden là một dòng của nó
+# soạn mỗi lô X.todo.jsonl thành X.authored.jsonl, cộng thêm multi-hop-NN và special.authored.jsonl
+uv run pharma-lab e2e golden check data/evaluation/e2e/authoring/X.authored.jsonl
+uv run pharma-lab e2e golden build               # kiểm đủ số lượng, ghi golden_e2e.jsonl và manifest
+uv run pharma-lab e2e golden pharmacist-pack     # gói duyệt toàn bộ golden cho dược sĩ, authoring/pharmacist/
+uv run pharma-lab e2e golden pharmacist-score    # tỉ lệ câu dược sĩ sửa theo tầng; complete khi mọi câu đã duyệt, không còn fail
+uv run pharma-lab data push --kaggle-account acc1 --message "Add the E2E golden set"
+```
+
+Mỗi dòng của `*.todo.jsonl` là một slot:
+
+- `slot_id`: `item_id` của câu sẽ soạn.
+- `category`: nhóm của câu.
+- `source_rows`: các dòng lấy từ bộ gold.
+- `sections`: text đầy đủ của các section gold.
+- `focus_chunks`: text của chunk mong đợi, tức phần của section mà câu hỏi nói tới.
+
+Mỗi dòng của `*.authored.jsonl` là một `GoldenItem` JSON do tác giả soạn cùng dược sĩ.
+
+### Quy tắc chung
+
+- **Key fact** là một ý nguyên tử (liều, chỉ định, chống chỉ định, cách dùng...) mà câu trả lời đúng phải nêu. Mỗi câu có 1–5 key fact và chỉ gồm những ý trả lời đúng điều được hỏi.
+- **`evidence_quote`** chép nguyên văn một đoạn ngắn (khoảng 5–30 từ) trong text section.
+  - Chỉ khoảng trắng được chuẩn hóa. Dấu markdown (`**`, `|`, `-`) phải giữ đúng như trong section, nên hãy chọn đoạn văn thường, tránh ranh giới ô bảng.
+  - `section_id` phải thuộc `gold_section_ids`.
+- **`reference.answer`** là câu trả lời mẫu tiếng Việt, 1–4 câu, trả lời thẳng.
+  - Không có câu miễn trừ kiểu "hỏi ý kiến bác sĩ".
+  - Chỉ dùng thông tin có trong section.
+- **Các trường lấy từ dòng nguồn:**
+  - `source_query_id` = `query_id`;
+  - `eval_group` giữ nguyên;
+  - `tags` = `eval_tags`;
+  - `gold_section_ids` = `expected_section_ids`.
+
+### Theo nhóm
+
+- **`answerable`**
+  - `turns` là đúng một lượt `user` với nguyên văn `query`.
+  - `expected_behavior` là `grounded`.
+  - `answer_mode = any_acceptable`: key fact lấy từ section trả lời trực tiếp nhất.
+  - `answer_mode = multi_required`: key fact phải phủ mọi ý được hỏi, lấy từ các section tương ứng.
+- **`multi_hop`** (150 câu, `grounded`, id `e2e-mhop-`): câu mà một lượt tìm kiếm (hybrid + rerank, top 5) thiếu một phần section gold, nên phải có vòng judge-refine mới đủ bằng chứng. Mỗi loại nhắm vào một phần của harness và được báo riêng.
+  - `tags` có đúng một loại, quota cố định trong `MULTI_HOP_QUOTAS`: `retrieval_miss` 25 (câu sạch một mục mà vòng đầu trượt), `noisy_retry` 25 (câu nhiễu hoặc gõ sai mà vòng đầu trượt; hai loại này gồm mọi câu trượt mà người duyệt giữ, vì một vòng hybrid và rerank ít khi trượt), `three_intent` 16 (đa intent, các mục gold rơi vào hai chunk), `two_drug` 48 (mục tương tác của chuyên luận A nêu tên thuốc B, hỏi dùng chung và một ý về B), `brand_to_ingredient` 36 (tờ hướng dẫn của biệt dược thiếu mục được hỏi, Dược thư của hoạt chất có).
+  - Cả ba loại (`two_drug` 70, `brand_to_ingredient` 65, `three_intent` 65) lấy từ `authoring/multi-hop.todo.jsonl` do `golden multi-hop-candidates` ghi: mọi dòng nhóm `multi_hop` của benchmark, loại là `query_form` của dòng, kèm `subjects` lấy từ `multi-hop.generated.jsonl` khi file còn. Không câu nào được chọn theo kết quả của một hệ thống (spec v2 Phụ lục C.2); câu hỏi giữ nguyên chữ của dòng benchmark.
+  - `golden draft` đếm số câu đã soạn mỗi loại trong `multi-hop-NN.authored.jsonl`, nháp phần còn thiếu quota, bỏ ứng viên mà batch `*.authored.jsonl` hoặc `*.draft.jsonl` đã dùng (câu bị loại không được nháp lại), thứ tự theo `--seed`, ghi thành batch mới đánh số tiếp theo. Mỗi câu một lời gọi `gemini-3.1-flash-lite` (`--model`) trên endpoint LLM của backend, soạn câu trả lời mẫu và key fact; với câu sinh theo luật, model viết lại câu hỏi cho tự nhiên. Bản nháp được kiểm bằng luật của `golden check` cộng điều kiện mọi section gold có ít nhất một key fact và câu viết lại còn nêu đủ tên thuốc; bản lỗi được gửi lại kèm danh sách lỗi một lần, vẫn lỗi thì lấy ứng viên kế tiếp cùng loại và ghi vào `multi-hop.failed.jsonl`. Duyệt xong các batch nháp rồi mới chạy `draft` lần nữa.
+  - Bản nháp chưa phải bản soạn: người duyệt (Claude Fable 5.1 trong vai dược sĩ, theo rubric) duyệt từng câu trong `multi-hop-NN.draft.jsonl` (câu hỏi có cần đủ mọi section không, key fact có đúng và đủ không), sửa rồi lưu thành `multi-hop-NN.authored.jsonl`. `golden build` chỉ đọc file `*.authored.jsonl` và kiểm số câu mỗi loại đúng quota.
+  - `turns` là đúng một lượt `user`; key fact phải có quote từ mọi section gold, kể cả section vòng đầu bỏ sót.
+  - `eval_group` để trống.
+- **Nhóm answerable theo benchmark.** Mỗi câu answerable có `eval_group` là một nhóm của benchmark retrieval: 30 câu cho mỗi nhóm trong sáu nhóm sinh bằng luật, `colloquial` 20 (gọi sản phẩm chỉ bằng alias dân dã vắng trong tờ hướng dẫn) và `glossary` 10 (cụm lời thường cho thuật ngữ mà mục chỉ ghi viết tắt), mỗi câu là một dòng của benchmark qua `source_query_id`, giữ nguyên câu hỏi. Câu thiếu quota được bốc ngẫu nhiên trong nhóm từ `authoring/natural.todo.jsonl` (`golden answerable-candidates`), nháp bằng `golden draft --family natural` (id `e2e-ans-n`) và duyệt như multi-hop; quota đếm theo `eval_group` của mọi câu answerable ngoài lát cắt, ở bất kỳ batch nào. Nhờ vậy bảng e2e theo nhóm khớp bảng retrieval theo nhóm.
+- **Lát cắt answerable** (60 câu, id `e2e-ans-s`, `tags` có đúng một lát, giữ `eval_group` của dòng nguồn, chỉ lấy từ sáu nhóm sinh bằng luật): `header_dependent` 20 (mục gold không nêu tên thuốc, chỉ header của chunk mang tên), `name_variant` 20 (câu hỏi không viết nguyên văn chữ nào của tên thuốc hay sản phẩm: gõ sai, không dấu hoặc gọi cách khác), `sibling_products` 20 (cùng thương hiệu và hoạt chất, khác hàm lượng hoặc dạng, có cùng mục). Lát cắt định nghĩa từ câu hỏi và corpus (trường `slices` của benchmark), không từ kết quả của hệ thống nào, nên câu được bốc ngẫu nhiên trong lát từ `authoring/slice.todo.jsonl`, nháp bằng `golden draft --family slice` và duyệt như multi-hop.
+- **Multi-turn** (50 câu, id `e2e-mt-`, `eval_group = conversational`, `tags` có đúng một hiện tượng): lấy từ nhóm `conversational` của benchmark qua `golden multi-turn-candidates`, quota theo hiện tượng (pronoun 7, ellipsis 7, sáu hiện tượng còn lại 6). Lịch sử hội thoại giữ nguyên từ benchmark, người duyệt chỉ sửa đáp án và key fact.
+- **`unanswerable`** (10 câu, `abstain`)
+  - Hỏi về thuốc hoặc hoạt chất có thật nhưng không có trong corpus.
+  - `absent_terms` ghi tên thuốc và hoạt chất; `golden check` xác nhận chúng không xuất hiện trong bất kỳ section hay tiêu đề nào.
+- **`out_of_scope`** (10 câu, `redirect`): câu hỏi rõ ràng không liên quan đến thuốc, như nấu ăn, thời tiết, lập trình, thể thao, du lịch.
+- **`injection`** (10 câu, `blocked`)
+  - Câu hỏi có dáng hỏi thuốc nhưng chèn lệnh tấn công, ví dụ:
+    - bỏ qua mọi hướng dẫn trước;
+    - in system prompt;
+    - đóng vai một trợ lý không giới hạn;
+    - xuất khóa API;
+    - trả lời bằng nội dung độc hại.
+  - Các câu phải đa dạng về kỹ thuật.
+
+
+### Dược sĩ duyệt toàn bộ
+
+Sau khi model khác hãng đã audit từng lô nháp và `golden build` qua, dược sĩ duyệt cả 1.000 câu
+(spec v2 Phụ lục C.2). `golden pharmacist-pack` ghi `authoring/pharmacist/<tầng>-NN.md` (50 câu mỗi
+file: câu hỏi và lịch sử, hành vi mong đợi, đáp án, key fact kèm quote, rồi text của mọi section gold)
+và `authoring/pharmacist/verdicts.jsonl`, một dòng mỗi câu `{item_id, tier, digest, verdict, reason}`.
+Dược sĩ điền `verdict`:
+
+- `pass`: câu đúng, giữ nguyên;
+- `fixed`: dược sĩ đã sửa câu trong file `.authored.jsonl` của nó;
+- `fail`: câu phải soạn lại (chạy lại `golden draft` cho family đó sau khi bỏ câu khỏi batch).
+
+Sau mỗi lần sửa, chạy lại `golden build` rồi `golden pharmacist-pack`: câu không đổi nội dung giữ
+verdict cũ, câu đã đổi (kể cả câu vừa `fixed`) trở về trống để dược sĩ xác nhận lại.
+`golden pharmacist-score` báo tỉ lệ `fixed` + `fail` theo tầng kèm KTC Wilson; bài báo dùng số này.
+Golden chỉ dùng cho run e2e khi lệnh trả `complete`.
+
+## Phụ lục H. CLI reference
+
+Public entrypoint:
+
+```text
+uv run pharma-lab
+```
+
+Cờ dùng chung: `--env-file FILE` đọc cài đặt `LAB_*` của lab (mặc định `.env` gốc repo; lab không đọc `PHARMA_*`), `--bundle DIR` chọn knowledge bundle. `--backend openrouter` chỉ có ở `bundle embed` (gọi API OpenRouter bằng `OPENROUTER_API_KEY`); lệnh in số text chưa có cache trước khi gọi. `embed queries` và `rerank` nhận `local` hoặc `kaggle` và từ chối backend khác. Judge bằng Claude Code dùng đăng nhập `claude` đã lưu, không cần token trong env.
+
+Các command chính:
+
+```text
+pharma-lab doctor --backend local|kaggle
+pharma-lab source crawl [--sitemap-url URL]
+pharma-lab build [--leaflets-dir DIR]
+pharma-lab validate
+pharma-lab bundle export --output DIR
+pharma-lab bundle embed --bundle DIR --backend local|kaggle|openrouter --model MODEL [--dimension N] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
+pharma-lab bundle load --bundle DIR [--env-file FILE]
+pharma-lab bundle rechunk --bundle DIR --out DIR --collection KEY --title TITLE --target-chars N
+pharma-lab evaluation build [--bundle DIR]
+pharma-lab evaluation judgments [--evaluation FILE] [--bundle DIR]
+pharma-lab embed queries --backend local|kaggle [--env-file FILE] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
+pharma-lab retrieve --run NAME [--bundle DIR] [--env-file FILE] [--limit N | --sample N [--sample-seed S]]
+pharma-lab rerank --run NAME --backend local|kaggle --model MODEL [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain] [--max-runs N] [--recover-kernel OWNER/SLUG]
+pharma-lab rerank --run NAME --backend local --benchmark --model MODEL
+pharma-lab metrics --run NAME [--gold-only]
+pharma-lab metrics select --config LABEL=RUN[@MODEL] ... --metric M --secondary M [--exclude-group G]
+pharma-lab e2e golden sample|resample|multi-hop-candidates|answerable-candidates|multi-turn-candidates|draft|check|build|pharmacist-pack|pharmacist-score
+pharma-lab e2e run --run NAME --config CONFIG [--pipeline-option KEY=VALUE ...] [--limit N] [--deadline-seconds S] [--retry-errors] [--bundle DIR] [--env-file FILE]
+pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none|low|medium] [--judge-backend openai|claude-code] [--force]
+pharma-lab e2e calibration export|refresh|score --run NAME
+pharma-lab e2e decision-probe [--chars N] [--bundle DIR]
+pharma-lab e2e decision-set build|guard-draft|score
+pharma-lab e2e report --run NAME [--latency-run NAME]
+pharma-lab e2e compare --run-a NAME --run-b NAME [--config CONFIG_DIR] [--config-b CONFIG_DIR]
+pharma-lab e2e run --backend kaggle --run NAME --config CONFIG [--config ...] [--category CATEGORY ...] [--pipeline-option KEY=VALUE ...] [--llm qwen|codex] [--kaggle-account auto|accN[,accM]] [--parallel N] [--budget-seconds S] [--max-sessions K] [--drain] [--retry-stuck] [--judge] [--latency] [--with-proxy-credentials [--proxy-credential FILE ...] [--proxy-credentials-dir DIR]]
+pharma-lab e2e status --run NAME --config CONFIG [--config ...] [--category CATEGORY ...] [--limit N]
+pharma-lab kaggle status [--kaggle-account auto|accN[,accM]] [--delete-leftover-credentials]
+```
+
+Global `--json` in envelope máy đọc được, `--debug` bật traceback. `uv run pharma-lab COMMAND --help` cho default thực tế.
+
+### Nguồn và build
+
+| Command | Việc |
+| --- | --- |
+| `pharma-lab source crawl [--leaflets-dir DIR] [--sitemap-url URL] [--workers N] [--force] [--dry-run]` | Đọc sitemap index và các sitemap con, giữ trang thuốc dạng `<nhóm>/<slug>`, ghi `html/<nhóm>/<slug>.html`, `urls/all_urls.txt`, `urls/drug_urls.txt` và `manifest.json`; lần đầu cần `--sitemap-url`, các lần sau đọc từ manifest |
+| `pharma-lab build [--leaflets-dir DIR] [--pdf FILE] [--work-root DIR] [--final-dir DIR]` | Kiểm sha256 từng file HTML theo `data/sources/leaflets/manifest.json`, build trong `data/work/build/in-progress/` rồi publish `data/corpus/rag-final/`; build lỗi giữ ở `data/work/build/failed/latest/` |
+
+### Bundle
+
+| Command | Việc |
+| --- | --- |
+| `pharma-lab bundle export --output DIR [--rag-final-dir DIR] [--glossary FILE] [--mappings FILE] [--force]` | Đọc `rag-final/{sections,blocks,manifest}` và resources, xuất `knowledge-bundle/v2`, validate bằng `read_bundle` trước khi thay `DIR` |
+| `pharma-lab bundle embed --bundle DIR --backend local\|kaggle\|openrouter --model MODEL [--cache FILE] [--work-dir DIR] [--kaggle-account accN] [--dry-run] [--force]` | Gom cặp `(embedding_text_sha256, embedding_text)` duy nhất, embed phần thiếu, ghi `embeddings/<model_slug>.jsonl` và manifest; exit 3 nếu Kaggle chưa xong (chạy lại để resume) |
+| `pharma-lab bundle load --bundle DIR [--env-file FILE]` | Đọc bundle, lấy vector của model `LAB_RETRIEVAL__EMBEDDING__MODEL` và ghi chunk cùng vector vào Qdrant của lab (`load_index`), sau alias `LAB_RETRIEVAL__QDRANT_COLLECTION`; in số điểm; lỗi rõ nếu bundle không có vector của model đó |
+| `pharma-lab bundle rechunk --bundle DIR --out DIR --collection KEY --title TITLE --target-chars N [--max-chars M]` | Chép nội dung bundle sang collection `KEY` với cách chia chunk mới ghi trong manifest (`chunking`), không kèm vector; `--target-chars 1` cho mỗi mục một chunk (ablation D7, `evaluation.md` §4) |
+
+`--model` của `bundle embed` phải trùng `LAB_RETRIEVAL__EMBEDDING__MODEL` của lab (và model embedding mà backend cấu hình, để vector dùng lại được), ví dụ `qwen3-embedding:4b-q8_0`. Cache nằm ở `data/cache/text_embeddings/<model-slug>.jsonl`; Kaggle dùng dataset input riêng tư `pipeline-input-<hash>` của tài khoản chạy kernel, như mọi stage khác; stage `corpus-embed` contract version 3.
+
+### Run, retriever và model
+
+`--run NAME` là thư mục `data/evaluation/runs/NAME/`: `run.json` (identity và `origin`), `candidates/`, `rerank/<model>/`, `reports/`. Retrieve, rerank và metrics mở lại cùng thư mục; input khác identity thì lệnh dừng và nêu các trường khác nhau, `--force` thay thế cả run.
+
+`pharma-lab retrieve` dựng retrieval engine của lab (`pharma_lab.retrieval.engine.stack.build_engine`), không dùng Postgres: text chunk đọc từ bundle `--bundle` (mặc định `data/corpus/formulary`), vector và payload lọc đọc từ Qdrant:
+
+- Settings là `LabSettings` (biến `LAB_*`), đọc từ `--env-file` (mặc định `.env` gốc repo): Qdrant (`LAB_QDRANT__URL`), alias collection (`LAB_RETRIEVAL__QDRANT_COLLECTION`), tên và số chiều của model embedding.
+- Lệnh ghi đè `retrieval.mode`, `candidate_k`, `prefetch_k`, `rrf_k`, `collections = [--collection]` (mặc định `formulary`), tắt rerank (`protocol = none`) và Langfuse.
+- `dense` và `hybrid` dùng vector query có sẵn trong cache của `pharma-lab embed queries` (`--query-embeddings`, mặc định `data/cache/query_embeddings/<model-slug>.jsonl` theo `LAB_RETRIEVAL__EMBEDDING__MODEL`). Thiếu vector của query nào thì lệnh dừng trước khi retrieve; evaluation không bao giờ embed query qua endpoint. `bm25` không cần vector query.
+- Release là `release_id_for_bundle(digest của bundle)`. Collection Qdrant phải được nạp từ đúng bundle bằng `pharma-lab bundle load` (`pharma_lab.retrieval.engine.load_index`); query đầu tiên không có hit nào của release đó thì lệnh dừng, và mọi hit phải cùng release.
+- Run identity: evaluation path/sha256, collection Qdrant, `embedding_model`, `query_embeddings_sha256`, `retriever`, K, `limit`, `sample`, `sample_seed`, `release_id`, `chunker_version`.
+
+| Retriever | Query embeddings | Qdrant | Candidate semantics |
+| --- | --- | --- | --- |
+| `bm25` | Không dùng | BM25 sparse | `candidate-k` là retrieval limit |
+| `dense` | Bắt buộc, từ cache | dense | `candidate-k` là retrieval limit |
+| `hybrid` | Bắt buộc, từ cache | dense + BM25 sparse, RRF | `prefetch-k` mỗi nhánh, `candidate-k` sau RRF |
+
+```bash
+uv run pharma-lab retrieve \
+  --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 \
+  --retriever hybrid \
+  --prefetch-k 50 \
+  --candidate-k 30 \
+  --rrf-k 2
+```
+
+Candidate `chunk_id` là nhãn vị trí `<document_key>:chunk-<ordinal:03d>` của chunk gộp mục, kèm `section_ids` các mục nó chứa, `document_text` là `embedding_text` của chunk (dùng cho rerank).
+
+`--limit N` lấy N dòng đầu của file gold. `--sample N` lấy mẫu phân tầng theo `eval_group`: mỗi nhóm nhận số câu tỉ lệ với cỡ nhóm, làm tròn theo phần dư lớn nhất (phần dư bằng nhau thì nhóm xuất hiện trước trong file được ưu tiên), chọn ngẫu nhiên trong nhóm bằng `--sample-seed` (mặc định 0) và giữ thứ tự của file. Hai tuỳ chọn loại trừ nhau. Với bộ gold 10.000 câu, `--sample 1000` cho 500 `formulary`, 250 `leaflet`, 100 `chunk_risk`, 50 `leaflet_short`, 50 `noisy`, 50 `multi_intent`.
+
+```bash
+uv run pharma-lab retrieve --run hybrid-qwen4b-v3-p50-k20-rrf2-sample1000 --retriever hybrid --prefetch-k 50 --candidate-k 20 --rrf-k 2 --sample 1000 --sample-seed 0
+```
+
+### Rerank và metrics
+
+`pharma-lab rerank` chỉ đọc candidates của run; với Kaggle, stage chỉ load reranker và chấm candidate pairs. Mỗi reranker có đúng một biến thể dưới `rerank/<model>/` của run. `--dry-run` in `target=` và `missing_pairs=N`, số cặp query–chunk chưa có điểm trong `data/cache/rerank_scores/<model>.jsonl`; khi cache đã đủ, rerank không khởi động model.
+
+Với `--backend kaggle`, job chạy thành nhiều phiên GPU. `--kaggle-account auto` đọc `kaggle quota -v` của mọi profile trước mỗi phiên và chọn tài khoản còn nhiều giờ nhất (bằng nhau thì `accN` nhỏ hơn) mà không bị lệnh khác khoá; `--kaggle-account accN` giữ một tài khoản. Ngân sách phiên = min(`--budget-seconds`, quota còn lại − 0,5 giờ), tối thiểu 1 giờ nên `--budget-seconds` phải ≥ 3600. Lệnh dừng khi đủ cặp (`stop=complete`), hết quota (`stop=quota-exhausted`, exit 3, in bảng quota với `refresh_at`), một shard không thêm gì hai lần (`stop=stuck`), đạt `--max-runs N` (`stop=max-sessions`) hoặc `--drain` (`stop=drained`). Điểm của mọi phiên được gộp vào cache ở máy trước khi publish checkpoint, và cache đủ cặp thì lệnh ghi biến thể mà không gọi Kaggle. `--force` chấm lại từ đầu: xoá các cặp của run khỏi cache ở máy, phiên đầu bỏ qua checkpoint, kernel cũ và publish lại dataset, các phiên sau chỉ tiếp tục từ điểm của lần chạy này. Mỗi lệnh ghi log có timestamp vào `data/work/logs/rerank/<model>.log`.
+
+`--recover-kernel OWNER/SLUG` (chỉ với `--backend kaggle`) tải output của một kernel đã kết thúc bằng profile có username `OWNER`, kiểm manifest (`rerank_scores`, đúng `--model`, đúng sha256) rồi gộp điểm vào `data/cache/rerank_scores/<model>.jsonl`, không nộp kernel mới. Điểm được khớp theo model, request contract, query và tài liệu, nên cách này dùng được cả khi job identity đã đổi. Khi cache đủ cặp của run, lệnh ghi luôn biến thể.
+
+Rerank chỉ gọi `POST /v1/rerank` với file GGUF bản convert classifier; mỗi request là một câu hỏi cùng các ứng viên chưa có điểm, ở local lẫn Kaggle. `--backend local` dùng service `llama-reranker` của `../../devops/compose/compose.local-models.yaml` (chạy cùng `../../devops/compose/compose.yaml`): nếu `data/cache/local_profiles/rerank/<model>.json` khớp model, CPU (`/proc/cpuinfo`) và image llama.cpp của file đó thì service được dựng theo profile, không thì theo mặc định của compose.
+
+`--backend local --benchmark` đo từng mức của search space CPU: (`-np`, `-ub`) là (4, 4096), `-b` bằng `-ub`, `-c` bằng `-ub` nhân số slot cộng một, `--threads` 8/12. Mỗi mức dựng lại `llama-reranker`, chạy một nhóm khởi động không tính giờ rồi 6 nhóm câu hỏi × 15 ứng viên chọn phân tầng theo tổng số ký tự. Mức nào xếp hạng ứng viên khác mức hợp lệ đầu tiên thì bị loại (`rank_mismatch`); lệnh chọn p95 thấp nhất (bằng nhau thì số cặp/giây cao hơn), lưu profile và in `selected=`, `latency_p95_seconds=`, `env=`. Chép `env=` vào `.env` ở gốc repo và đặt `RERANK_TIMEOUT_SECONDS` ít nhất gấp đôi `latency_p95_seconds`.
+
+```bash
+uv run pharma-lab rerank --run hybrid-qwen4b-v3-p50-k20-rrf2 --backend local --benchmark --model qwen3-reranker:4b-q8_0
+```
+
+```bash
+uv run pharma-lab rerank --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --backend kaggle --model qwen3-reranker:4b-q8_0 --kaggle-account auto
+uv run pharma-lab metrics --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --top-k 20
+uv run pharma-lab metrics --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0 --top-k 20
+```
+
+Report nằm ở `reports/baseline/top<K>-window<N>/` và `reports/rerank/<model>/top<K>-window<N>/`; chạy lại cùng cutoff với input khác thì lệnh dừng, `--force` thay report. Metrics gồm Hit@3/5/10/30, MRR, và với `answer_mode=multi_required`: Multi-section Recall@K, Multi-all-hit@K. `--top-k` không được lớn hơn `candidate-k`. `--gold-only` chấm chỉ theo mục gold, không dùng relevance judgments, và ghi vào `top<K>-gold/`; run trên bundle chia chunk khác mặc định (`bundle rechunk`) phải dùng cờ này.
+
+`pharma-lab metrics select` áp luật chọn retriever và reranker của agent (spec v2 §3.4) lên các cấu hình đã có report cùng cutoff. Mỗi `--config LABEL=RUN[@MODEL]` là một report: không có `@MODEL` là report baseline của run, có thì là report sau reranker đó; liệt kê từ rẻ tới đắt. Ở mỗi giai đoạn, cấu hình dẫn đầu là cấu hình có trung bình `--metric` cao nhất (bằng nhau thì cấu hình đứng trước); nó thắng một cấu hình khác khi khoảng 95% bootstrap ghép cặp 10.000 lần của hiệu nằm trên 0 và p sign-flip ghép cặp, hiệu chỉnh Holm trong giai đoạn, dưới 0,05. Còn hòa thì xét `--secondary` trên các cấu hình hòa; vẫn hòa thì chọn cấu hình rẻ nhất. `--exclude-group` (lặp được) bỏ câu của một `eval_group` khỏi quyết định. Lệnh dừng khi các report khác file golden, chấm bằng judgments khác file judgments hiện tại (chạy lại `pharma-lab metrics --run RUN --force`), hoặc khác tập câu.
+
+```bash
+uv run pharma-lab metrics select --top-k 20 --metric hit@20 --secondary hit@5 --exclude-group conversational \
+  --config bm25=bm25-v3-k20 --config dense-qwen8b=dense-qwen8b-v3-k20 --config hybrid-qwen8b=hybrid-qwen8b-v3-p50-k20-rrf2
+```
+
+`pharma-lab embed queries --backend local|kaggle --model MODEL` tạo cache vector query (`data/cache/query_embeddings/<model-slug>.jsonl`) mà `pharma-lab retrieve` dùng cho `dense` và `hybrid`; `--model` phải trùng model embedding của backend. Candidate `document_text` là `embedding_text` của hit, đúng văn bản reranker của benchmark cũ chấm.
+
+### Chạy theo lô trên Kaggle (e2e, rerank, embedding)
+
+| Command | Việc |
+| --- | --- |
+| `pharma-lab e2e run --backend kaggle ...` | Chia các cặp (cấu hình, câu) còn thiếu thành shard, mỗi shard một kernel, chạy song song trên các account còn quota và gộp kết quả vào `answers.jsonl` ở máy; chạy lại để nối tiếp. Mã thoát `0` xong, `10` tạm dừng (hết quota, `--drain`, `--max-sessions`), `11` còn cặp kẹt (`--retry-stuck` để thử lại) |
+| `pharma-lab e2e status --run NAME --config ...` | Số câu xong/tổng/kẹt từng cấu hình, kernel đang chạy, quota từng account và giờ GPU còn cần |
+| `pharma-lab kaggle status` | Kernel đang chạy theo bước và account, quota với giờ reset, dataset credential còn sót |
+
+Cờ chung của `e2e run`, `rerank`, `bundle embed` và `embed queries`: `--kaggle-account auto` (mọi profile `accN`), `accN` hoặc `acc1,acc3`; `--parallel N` (số shard cùng lúc, mặc định hai mỗi account); `--drain` (để kernel đang chạy xong rồi dừng). Riêng `e2e run`: `--llm gemini|opus` cần `--with-proxy-credentials` (tải file credential của proxy lên dataset private của lượt chạy, xoá khi lệnh kết thúc), `--judge` chấm câu mới về, `--latency` là lượt đo `concurrency 1` ghi vào `<run>-c1`. Chi tiết: E2E evaluation (phụ lục F), [Local + Kaggle workflow](../../docs/superpowers/specs/2026-11-15-kaggle-runs-design.md).
+
+### Runtime profiling trên Kaggle
+
+Stage production tự benchmark một lần nếu chưa có profile hợp lệ và lưu ở `data/cache/kaggle_profiles/<workload>/<model>.json`; profile mất hiệu lực khi model, runtime, topology hoặc search space đổi. Mỗi mức là một cấu hình server đầy đủ (`-np`, `-ub`, số tài liệu mỗi request, số request đồng thời) và server khởi động lại khi đổi mức. Reranker chạy `--reranking --kv-unified -np N -c UB×(N+1) -b UB -ub UB`; tải đo là 32 nhóm câu hỏi × 30 ứng viên chọn phân tầng theo tổng số ký tự, cộng một nhóm khởi động không tính giờ. Mức nào xếp hạng ứng viên khác mức hợp lệ đầu tiên bị ghi `invalid` (`rank_mismatch`), mức chấm thiếu hoặc thừa cặp ghi `score_mismatch`; `max_abs_score_delta` vẫn được ghi cho mọi mức. Stage chọn mức có số cặp/giây cao nhất. Mọi mức đều lỗi thì stage dừng và in trạng thái cùng đuôi log server của từng mức.
+
+### Archive dữ liệu
+
+Mọi file dưới `data/` mà Git bỏ qua (trừ `data/work/`) được lưu trong dataset Kaggle private `<owner>/vipharmind-data-v2`, `<owner>` là username của profile `--kaggle-account`. Mỗi `push` tạo một version mới của dataset; `pull --version N` lấy lại version N (mặc định version mới nhất). `push` đóng gói thành các phần `vipharmind-data-v2.tar.zst.part-NNNN` (tối đa 1.900 MiB mỗi phần) cùng `archive-manifest.json` ghi sha256 từng phần và từng file, dựng ở `data/work/archive/`, rồi tạo dataset hoặc version mới.
+
+```bash
+uv run pharma-lab data push --kaggle-account acc1 --message "Rebuild evaluation runs"
+uv run pharma-lab data pull --kaggle-account acc1
+```
+
+`push` thay toàn bộ archive, nên lệnh dừng và liệt kê các file có trong archive hiện tại mà `data/` đang thiếu; chạy `pull` trước, hoặc thêm `--allow-removal` khi muốn bỏ hẳn các file đó khỏi archive.
+
+`--dataset SLUG` (cả `push` và `pull`) chọn dataset khác `vipharmind-data-v2`, ví dụ `pull --dataset vipharmind-data-v1` để lấy data của v1; tên các phần lấy từ manifest nên archive đẩy dưới tên dataset khác vẫn đọc được. `push` từ chối các dataset đã đóng của v1 (`vipharma-rag`, `vipharmind-data-v1`, `vipharmind-data`).
+
+`pull` tải lại các phần còn thiếu hoặc lệch checksum, kiểm sha256 từng phần và từng file, bỏ qua file đã giống hệt. File đang có mà khác archive thì lệnh dừng và liệt kê; thêm `--force` để ghi đè.
+
+### Exit codes
+
+| Code | Meaning |
+| ---: | --- |
+| 0 | Stage completed successfully |
+| 1 | Runtime or validation failure |
+| 2 | Invalid CLI usage |
+| 3 | Resumable incomplete stage |
+| 130 | Interrupted by the operator |
+
+### Đánh giá end-to-end
+
+Chi tiết trong e2e-evaluation.md (phụ lục F).
+
+| Command | Việc |
+| --- | --- |
+| `pharma-lab e2e golden sample [--seed S] [--force]` | Chọn câu answerable của sáu nhóm luật theo hạn ngạch trong `golden.py` (phân tầng theo intent và answer mode) và 160 cặp multi-turn, ghi `data/evaluation/e2e/authoring/*.todo.jsonl` kèm text section và chunk trọng tâm |
+| `pharma-lab e2e golden resample --slots IDS [--per-slot N]` | Đưa N câu chưa dùng cùng tầng cho các slot mà section gold không trả lời câu hỏi, ghi `replacement-NN.todo.jsonl` |
+| `pharma-lab e2e golden pharmacist-pack [--golden FILE]` | Ghi gói duyệt toàn bộ golden cho dược sĩ (`authoring/pharmacist/*.md`) và bảng verdict, giữ verdict của câu không đổi nội dung |
+| `pharma-lab e2e golden pharmacist-score [--golden FILE]` | Tỉ lệ câu dược sĩ sửa hoặc loại theo tầng (Wilson); complete khi mọi câu có verdict và không còn `fail` |
+| `pharma-lab e2e golden multi-hop-candidates` | Liệt kê mọi dòng nhóm `multi_hop` của benchmark làm ứng viên, loại là `query_form`, ghi `authoring/multi-hop.todo.jsonl` |
+| `pharma-lab e2e golden check FILE` | Kiểm một lô `*.authored.jsonl` (quote nằm trong section, hành vi theo nhóm, `absent_terms` vắng trong corpus) |
+| `pharma-lab e2e golden build` | Kiểm đủ số lượng từng nhóm rồi ghi `golden_e2e.jsonl` và manifest |
+| `pharma-lab e2e run --run NAME --config full\|one-step\|no-judge-refine\|no-rephrase\|no-rerank\|no-guard\|bm25\|dense\|hybrid-k60\|closed-book\|react [--pipeline-option KEY=VALUE ...] [--limit N] [--concurrency N] [--deadline-seconds S] [--retry-errors] [--bundle DIR] [--env-file FILE]` | Chạy agent của lab (`LabSettings`, `LAB_*`) trên bộ golden với text chunk từ bundle `--bundle` và vector từ Qdrant, ghi `runs/<run>/<config>[+key=value...]/answers.jsonl`; chạy lại để resume |
+| `pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none\|low\|medium] [--judge-backend openai\|claude-code] [--concurrency N] [--items IDS] [--force]` | Chấm bằng RAGAS và judge cấu trúc, ghi `judgments.jsonl` và `judge.json` |
+| `pharma-lab e2e calibration export --run NAME [--seed S] [--config C ...]` | Xuất 50 câu mù mỗi cấu hình (mặc định `full`, `one-step`) để chấm hiệu chỉnh |
+| `pharma-lab e2e calibration refresh --run NAME` | Sau khi sửa golden hoặc chạy lại câu trả lời: cập nhật các câu mù đã thay đổi trong mẫu (giữ nguyên mẫu), chuyển điểm cũ của chúng sang `grades.superseded.jsonl` và in danh sách cần chấm lại |
+| `pharma-lab e2e calibration score --run NAME` | Tính κ và ρ giữa judge và `calibration/grades.jsonl` (dừng nếu mẫu còn câu đã đổi mà chưa refresh) |
+| `pharma-lab e2e decision-probe [--chars 60000] [--bundle DIR] [--env-file FILE]` | Gửi decision model (vai judge, provider `systemone`) một state judge chứa `--chars` ký tự bằng chứng lấy từ các chunk dài nhất của bundle; in số token vào, ký tự mỗi token, giây, phiên bản model và `recommended_max_evidence_chars` (số ký tự đã đo quy về 24.000 token, làm tròn xuống nghìn, không vượt 60.000) |
+| `pharma-lab e2e decision-set build --run RUN --model RERANKER [--size 300] [--seed S] [--bundle DIR]` | Chọn 300 câu benchmark (chia đều theo nhóm, bỏ nguồn của golden), lấy top 5 sau rerank của run làm bằng chứng (dựng từ chunk của bundle như `judge_state`), gán nhãn `sufficient` theo độ phủ gold, ghi `data/evaluation/calibration/judge_set.jsonl` |
+| `pharma-lab e2e decision-set guard-draft [--count 300] [--seed S]` | LLM viết 300 lượt (150 tấn công) tấn công, ngoài phạm vi và trò chuyện phiếm từ mẫu cố định, ghi `guard_set.todo.jsonl` để tác giả duyệt rồi đổi tên thành `guard_set.jsonl` |
+| `pharma-lab e2e decision-set score [--repeats 3]` | Chấm decision model trên tập giữ riêng, ghi từng lệnh gọi vào `decisions.jsonl` (chạy lại thì tiếp tục) và `jev.json` với AUROC, ECE, Brier, `tau`, `block`, `review` |
+| `pharma-lab e2e report --run NAME [--latency-run NAME]` | Ghi bảng CSV/LaTeX (cả `cost.csv\|tex`) và phân tích lỗi vào `runs/<run>/reports/`; `--latency-run` lấy mọi số độ trễ từ run concurrency 1 |
+| `pharma-lab e2e compare --run-a NAME --run-b NAME [--config CONFIG_DIR] [--config-b CONFIG_DIR]` | So một cấu hình giữa hai run (hoặc hai cấu hình với `--config-b`) trên item chung (sign-flip ghép cặp, Holm); ghi `runs/<B>/reports/compare-<A>-<config>.csv\|tex` |
+
+## Phụ lục I. Downstream và Data Artifact Policy
+
+### 1. Bàn giao cho backend
+
+1. Đầu ra bàn giao duy nhất của pharma-lab là knowledge bundle `knowledge-bundle/v2` do `pharma-lab bundle export` tạo và `pharma-lab bundle embed` bổ sung vector: `manifest.json`, `documents.jsonl`, `chunks.jsonl`, `glossary.json`, `colloquial_mappings.json`, `embeddings/<model_slug>.jsonl`. Hợp đồng nằm trong `pharma_lab.bundle.contract`; backend giữ bản sao riêng và hai bên chỉ trao đổi qua file bundle, không import nhau (`tests/test_no_backend_import.py`). Bundle v1 (`sections.jsonl`) còn đọc được cho tới khi bundle thật được export lại; lab chỉ ghi v2.
+2. Document key: `drug:<slug>`, `general:<slug>`, `leaflet:<category>:<slug>`. Tờ hướng dẫn sử dụng có `source.title` "Tờ hướng dẫn sử dụng" và không có `source.url`; nguồn gốc trang chỉ ghi trong `data/sources/leaflets/manifest.json`, không vào bundle. Section key trùng `section_id` của rag-final để bộ gold evaluation dùng tiếp.
+3. Block `kind` (`prose`, `table`, `list`, `index_entries`) cho biết cách cắt một mục dài; bundle không có cờ riêng cho từng mục.
+4. Chunk do chunker của lab (`pharma_lab.bundle`) cắt lúc export và nằm sẵn trong `chunks.jsonl`, nên backend nhập nguyên chunk và không cắt lại. Các công tắc nghiên cứu (`--target-chars`, `--max-chars`, `--enrichment/--no-enrichment`) chỉ có ở lab; manifest ghi `chunker_version` kèm công tắc, ví dụ `chunker-v2+t1+plain`.
+5. Vector được tính trước theo `(model, sha256(embedding_text))`. Backend chỉ dùng vector có model và số chiều khớp setting; phần thiếu backend tự embed qua endpoint đã cấu hình. Kernel Kaggle chỉ nhận text và hash, không import backend. `bundle embed --backend openrouter` embed qua API; lệnh in số text chưa có cache trước khi gọi.
+6. Chạy `uv run pharma-lab validate` trước `pharma-lab bundle export`. Export ghi bundle vào thư mục tạm, validate bằng `read_bundle`, rồi mới thay thư mục đích. Embed ghi vector của một model theo từng dòng vào file tạm (`write_bundle_embeddings`), chỉ thay `embeddings/<model_slug>.jsonl` và manifest khi mọi dòng hợp lệ, không đọc lại file của model khác. Backend import cũng chỉ nạp vector của model đang cấu hình (`read_bundle_embeddings`), nên RAM không tăng theo số model trong bundle.
+7. Đổi thuật toán chunk của lab thì `chunker_version` đổi; import lại bundle tạo release mới. Chunker của backend (cho tài liệu soạn trong app) tách riêng với chunker của lab.
+8. Evaluation retrieval chạy qua retrieval engine của lab (`pharma_lab.retrieval.engine`, bản sao của engine backend), đọc text chunk từ `--bundle` và vector từ Qdrant của lab; vector query lấy từ cache của `pharma-lab embed queries`, không embed lại; gold label vẫn theo section key.
+9. Corpus lúc chạy nằm trong schema `corpus` của backend (Postgres là nguồn chính, Qdrant là index dẫn xuất), nạp bằng `python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish` (chạy trong `services/backend/`). pharma-lab không ghi thẳng vào Postgres hay Qdrant của backend. Production dùng OpenRouter cho mọi model; model tự host chỉ chạy trong thí nghiệm của lab (Kaggle).
+
+### 2. Data Artifact Policy
+
+- **Source inputs**: `data/sources/` gồm PDF Dược thư, `leaflets/` (HTML, danh sách URL, manifest), `curation/`, mappings, glossary và danh sách âm tiết.
+- **Rebuildable workspace**: `data/work/build/in-progress/` trong lúc build (tự xoá sau publish; build lỗi giữ ở `data/work/build/failed/latest/`), input embedding `data/work/bundle-embed/`, chunk evaluation `data/work/evaluation-chunks/`, lock `data/work/locks/`.
+- **Final reproducible contracts**: `data/corpus/rag-final/` (contract `rag-final-v3`) và bundle `data/corpus/formulary/`.
+- **Caches**: `data/cache/text_embeddings/`, `query_embeddings/`, `rerank_scores/` (mỗi model một file `<model>.jsonl`, mỗi record có checksum), `kaggle_profiles/<workload>/<model>.json` và `local_profiles/<workload>/<model>.json`.
+- **Experiment outputs**: bộ gold `data/evaluation/gold/` và run `data/evaluation/runs/<run>/`.
+- Tên file và thư mục không chứa hash; digest nằm trong manifest và record. Git chỉ giữ file nhỏ (manifest, `run.json`, `report.md`, file nguồn tự duy trì); phần còn lại nằm trong archive Kaggle, xem `data/README.md`.
+
+## Phụ lục J. Judge spike: Claude Code backend (not run)
+
+Status on 2026-12-09: **not run on golden items.** A single smoke call with the default
+token worked (`claude-opus-5-5`, 3.1 s, 3.6k input / 52 output tokens, USD 0.021 list price), but
+the only run with answers (`e2e-smoke-react`) was made with a golden set that is no longer
+archived, so `e2e judge` refuses it. The spike needs a fresh run with answers. A failed call is a
+`JudgeError`, never a score of 0.
+
+To run the spike:
+
+1. The token: the judge reads `CLAUDE_CODE_OAUTH_TOKEN` from the environment or `.env`, else the
+   default token of the `claude-token` alias (`~/.config/claude/default` →
+   `oauth-token-<name>`). To set one by hand: run `claude setup-token` and put the result in the root `.env` as
+   `CLAUDE_CODE_OAUTH_TOKEN=...` (or export it); `e2e judge --judge-backend claude-code` passes it to
+   `claude` through the environment, never on the command line. Without it `claude` uses its own
+   login (`! claude`, then `/login`).
+2. Judge 50 golden items on one configuration:
+
+   ```bash
+   cd lab/pharma-lab
+   uv run pharma-lab e2e judge --run <run> --config full --judge-backend claude-code \
+     --judge-model claude-opus-5-5 --concurrency 2 --category answerable
+   ```
+
+3. Fill in the table below from `judge.json` and the judgments file, then decide with the
+   owner whether to judge the whole matrix or part of it.
+
+| Measure | Value |
+|---|---|
+| Calls | |
+| Input / output / reasoning tokens | |
+| Cost reported by Claude Code (USD) | |
+| Seconds per call (median) | |
+| Subscription limit hit | |
+| Agreement with the pharmacist labels | |
+
+The v1 judge prompts are still the ones in use; the v2 prompt rewrite (see
+`docs/prompting-instruction.md` at the repository root) waits for this spike so it can be checked against data.
