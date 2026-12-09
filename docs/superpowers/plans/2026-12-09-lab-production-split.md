@@ -4,6 +4,13 @@ Spec: `docs/superpowers/specs/2026-12-09-lab-production-split-design.md`. Nhánh
 chi tiết ban đầu (27 task) nằm trong git history; file này chỉ giữ trạng thái và việc còn lại để phiên mới
 đọc là làm tiếp được.
 
+## Các spec/plan còn lại trong `docs/superpowers/`
+
+- Phase 2, thực nghiệm (giữ nguyên, chưa làm hết): xem mục "Phase 2" bên dưới.
+- Thiết kế sản phẩm để tham chiếu: `specs/2026-11-15-{backend-agent-api,corpus-data-pipeline,frontend,product-accounts-orgs}-design.md`
+  (phần đã đổi có dòng "được thay bởi" ở đầu). Luật kiến trúc chung: `docs/engineering-guide.md`.
+- Các spec/plan đã xong và lỗi thời đã xoá; xem lại bằng `git log --diff-filter=D -- docs/superpowers`.
+
 ## Đã xong (code)
 
 27 task, mọi check xanh ở lần chạy cuối (backend 954 test/97,35%; lab 1542; frontend 526/93,76%;
