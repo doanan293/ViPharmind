@@ -939,7 +939,10 @@ def run(
     ] = None,
     llm: Annotated[
         str,
-        typer.Option("--llm", help="Kaggle: qwen (kernel llama-server), gemini, opus"),
+        typer.Option(
+            "--llm",
+            help="Kaggle: qwen (kernel llama-server) or codex (GPT Luna through cli-proxy-api)",
+        ),
     ] = "qwen",
     parallel: Annotated[
         int | None,
@@ -975,7 +978,7 @@ def run(
         bool,
         typer.Option(
             "--with-proxy-credentials",
-            help="Kaggle gemini/opus: upload the proxy credential files to a private "
+            help="Kaggle codex: upload the proxy credential files to a private "
             "per-run dataset, deleted when the command ends",
         ),
     ] = False,

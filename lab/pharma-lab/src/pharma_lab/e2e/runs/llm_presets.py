@@ -1,15 +1,16 @@
 """Which LLM answers each role of the agent in a kernel run.
 
-`qwen` is the llama-server inside the kernel. `gemini` and `opus` go through
-`cli-proxy-api`, which the kernel starts on localhost with the user's credential files
-(nothing is exposed outside the kernel). Pure values only: the kernel's orchestrating
+`qwen` is the llama-server inside the kernel. `codex` goes through `cli-proxy-api`, which
+the kernel starts on localhost with the user's `codex` credential files (nothing is
+exposed outside the kernel); its model id is `LAB_CODEX_MODEL`, default `CODEX_MODEL`. Pure values only: the kernel's orchestrating
 process imports this module before the backend's dependencies are installed.
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 LLM_MODEL = "qwen3.5:9b-q8_0"
@@ -25,8 +26,9 @@ LLM_ROLES = (
 )
 # Qwen3.5 thinks by default; the pipeline wants one structured decision per call.
 CHAT_EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": False}}
-# The guard and the rephrase run on the lighter Gemini (spec v2 2.1b).
-CHEAP_ROLES = frozenset({"GUARDRAIL", "REPHRASE"})
+# GPT Luna, as the proxy serves it for a `codex` credential (checked 2026-12-09).
+CODEX_MODEL = "gpt-6-luna"
+CODEX_MODEL_ENV = "LAB_CODEX_MODEL"
 PROXY_BASE_URL = "http://127.0.0.1:8317/v1"
 PROXY_API_KEY = "proxypal-local"
 KERNEL_API_KEY = "kernel"
@@ -69,46 +71,39 @@ PRESETS: Mapping[str, LlmPreset] = MappingProxyType(
             needs_proxy=False,
             providers=frozenset(),
         ),
-        "gemini": LlmPreset(
-            "gemini",
-            MappingProxyType(
-                {
-                    role: RoleEndpoint(
-                        "gemini-3.1-flash-lite"
-                        if role in CHEAP_ROLES
-                        else "gemini-3.8-flash-high",
-                        PROXY_API_KEY,
-                        base_url=PROXY_BASE_URL,
-                    )
-                    for role in LLM_ROLES
-                }
-            ),
-            needs_proxy=True,
-            providers=frozenset({"antigravity"}),
-            max_in_flight=4,
-        ),
-        "opus": LlmPreset(
-            "opus",
+        "codex": LlmPreset(
+            "codex",
             _every_role(
                 RoleEndpoint(
-                    "claude-opus-5-5",
+                    CODEX_MODEL,
                     PROXY_API_KEY,
                     base_url=PROXY_BASE_URL,
-                    reasoning_effort="minimal",
+                    reasoning_effort="low",
                 )
             ),
             needs_proxy=True,
-            providers=frozenset({"claude"}),
+            providers=frozenset({"codex"}),
             max_in_flight=2,
         ),
     }
 )
 
 
-def preset_named(name: str) -> LlmPreset:
+def preset_named(name: str, model: str | None = None) -> LlmPreset:
+    """The preset called `name`.
+
+    `codex` runs `model` when given (a kernel receives the one the run was planned with),
+    else `LAB_CODEX_MODEL` when set, else `CODEX_MODEL`."""
     try:
-        return PRESETS[name]
+        preset = PRESETS[name]
     except KeyError:
         raise ValueError(
             f"unknown LLM preset {name!r}; valid: {', '.join(sorted(PRESETS))}"
         ) from None
+    chosen = model or os.environ.get(CODEX_MODEL_ENV)
+    if name == "codex" and chosen:
+        return replace(
+            preset,
+            roles=_every_role(replace(preset.roles["ANSWER"], model=chosen)),
+        )
+    return preset

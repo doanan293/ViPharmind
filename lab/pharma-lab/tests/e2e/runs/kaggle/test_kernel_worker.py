@@ -328,7 +328,7 @@ def test_llama_server_fingerprint_reads_the_runtime_manifest(tmp_path):
 
 def test_the_job_names_its_llm_preset_and_defaults_to_qwen():
     assert llm_preset_of({}).name == "qwen"
-    assert llm_preset_of({"llm": "opus"}).name == "opus"
+    assert llm_preset_of({"llm": "codex"}).name == "codex"
     with pytest.raises(ValueError, match="unknown LLM preset"):
         llm_preset_of({"llm": "gpt"})
 

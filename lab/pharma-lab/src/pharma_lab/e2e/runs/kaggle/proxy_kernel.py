@@ -1,4 +1,4 @@
-"""`cli-proxy-api` inside a Kaggle kernel, for the Gemini and Claude presets.
+"""`cli-proxy-api` inside a Kaggle kernel, for the `codex` preset.
 
 The proxy listens on 127.0.0.1 only and calls out to the providers with the OAuth files
 the run uploaded to a private dataset. Nothing here reads a credential: files are copied

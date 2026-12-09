@@ -150,7 +150,7 @@ def test_latency_run_refuses_parallel_above_one(wired):
 
 
 def test_proxy_preset_without_the_flag_is_refused(wired):
-    result = runner.invoke(app, [*BASE, "--llm", "gemini"])
+    result = runner.invoke(app, [*BASE, "--llm", "codex"])
 
     assert result.exit_code == 2
     assert "--with-proxy-credentials" in " ".join(
@@ -182,23 +182,23 @@ def test_the_proxy_flag_hands_the_credential_dataset_to_the_adapter(wired, monke
         [
             *BASE,
             "--llm",
-            "opus",
+            "codex",
             "--with-proxy-credentials",
             "--proxy-credential",
-            "claude-a.json",
+            "codex-a.json",
         ],
     )
 
     assert result.exit_code == 0, result.output
     assert wired["credentials"] is sentinel
-    assert entered[0]["names"] == ["claude-a.json"]
+    assert entered[0]["names"] == ["codex-a.json"]
 
 
 def test_an_unknown_preset_lists_the_valid_names(wired):
     result = runner.invoke(app, [*BASE, "--llm", "gpt"])
 
     assert result.exit_code == 2
-    assert "gemini, opus, qwen" in " ".join(result.output.replace("│", " ").split())
+    assert "codex, qwen" in " ".join(result.output.replace("│", " ").split())
 
 
 def test_kaggle_flags_are_refused_for_a_local_run(wired):
@@ -256,8 +256,8 @@ def test_credential_session_lists_uploads_and_deletes_the_dataset(
 
     auth = tmp_path / "auth"
     auth.mkdir()
-    (auth / "claude-a.json").write_text('{"type": "claude", "t": "SECRET"}')
-    (auth / "codex-b.json").write_text('{"type": "codex"}')
+    (auth / "codex-a.json").write_text('{"type": "codex", "t": "SECRET"}')
+    (auth / "claude-b.json").write_text('{"type": "claude"}')
     deleted: list[tuple[str, str]] = []
     monkeypatch.setattr(e2e_command, "credential_datasets", lambda _context: [])
     monkeypatch.setattr(
@@ -274,7 +274,7 @@ def test_credential_session_lists_uploads_and_deletes_the_dataset(
         golden_path=tmp_path / "g",
         categories=None,
         limit=None,
-        llm=PRESETS["opus"],
+        llm=PRESETS["codex"],
     )
 
     with e2e_command.credential_session(
@@ -284,8 +284,8 @@ def test_credential_session_lists_uploads_and_deletes_the_dataset(
         credentials.used("acc1", "user-acc1/pipeline-cred-z")
 
     shown = capsys.readouterr()
-    assert "claude-a.json (claude)" in shown.out
-    assert "codex-b.json" not in shown.out
+    assert "codex-a.json (codex)" in shown.out
+    assert "claude-b.json" not in shown.out
     assert "SECRET" not in shown.out + shown.err
     assert deleted == [("user-acc1", "user-acc1/pipeline-cred-z")]
 
@@ -494,7 +494,7 @@ def test_a_dataset_left_by_a_killed_run_is_removed_before_the_new_upload(
 
     auth = tmp_path / "auth"
     auth.mkdir()
-    (auth / "claude-a.json").write_text('{"type": "claude"}')
+    (auth / "codex-a.json").write_text('{"type": "codex"}')
     deleted: list[str] = []
     monkeypatch.setattr(
         kaggle_service, "resolve_session_contexts", lambda _a: contexts("acc1")
@@ -508,7 +508,7 @@ def test_a_dataset_left_by_a_killed_run_is_removed_before_the_new_upload(
         golden_path=tmp_path / "g",
         categories=None,
         limit=None,
-        llm=PRESETS["opus"],
+        llm=PRESETS["codex"],
     )
     seen: dict[str, str] = {}
 
@@ -533,3 +533,11 @@ def test_a_dataset_left_by_a_killed_run_is_removed_before_the_new_upload(
         credentials.slug("acc1")
 
     assert deleted.count(seen["own"]) >= 1
+
+
+def test_gemini_and_opus_presets_are_rejected(wired):
+    for name in ("gemini", "opus"):
+        result = runner.invoke(app, [*BASE, "--llm", name])
+
+        assert result.exit_code == 2
+        assert "codex, qwen" in " ".join(result.output.replace("│", " ").split())

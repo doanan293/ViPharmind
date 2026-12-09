@@ -353,7 +353,8 @@ def _dimension(model: str) -> int:
 
 def llm_preset_of(job: Mapping) -> LlmPreset:
     """The LLM preset a job asks for; jobs written before presets run Qwen."""
-    return preset_named(str(job.get("llm", "qwen")))
+    model = job.get("llm_model")
+    return preset_named(str(job.get("llm", "qwen")), str(model) if model else None)
 
 
 def mounted_dataset(input_root: Path, slug: str) -> Path:
@@ -374,8 +375,8 @@ def running_proxy(
     start: Callable[..., Any] = start_proxy,
     work_root: Path | None = None,
 ) -> Generator[None]:
-    """`cli-proxy-api` on 127.0.0.1 with the run's credential dataset, for the Gemini and
-    Claude presets. The credentials live in a private directory outside the artifact and
+    """`cli-proxy-api` on 127.0.0.1 with the run's credential dataset, for the `codex`
+    preset. The credentials live in a private directory outside the artifact and
     are removed when the proxy stops; only how many files there are is ever logged."""
     slug = config.get("credentials_slug")
     if not slug:

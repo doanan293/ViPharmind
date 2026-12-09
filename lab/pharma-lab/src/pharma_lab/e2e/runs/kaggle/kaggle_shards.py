@@ -391,6 +391,8 @@ class E2EShardAdapter:
         job = {
             "run": self.plan.run_name,
             "llm": self.plan.llm.name,
+            # The model a proxy preset was planned with, so the kernel runs the same one.
+            "llm_model": self.plan.llm.roles["ANSWER"].model,
             "embedding_model": self.plan.embedding_model,
             "layout": LAYOUT_A,
             "concurrency": self.plan.concurrency,

@@ -40,13 +40,12 @@ def test_every_llm_role_is_covered_by_every_preset(name: str) -> None:
         assert f"LAB_LLM__ROLES__{role.name}__MODEL" in values
 
 
-@pytest.mark.parametrize("name", ["gemini", "opus"])
-def test_proxy_presets_point_at_localhost_only(name: str) -> None:
-    preset = PRESETS[name]
-    values = env_for(name)
+def test_codex_preset_points_at_localhost_only() -> None:
+    preset = PRESETS["codex"]
+    values = env_for("codex")
 
     assert preset.needs_proxy
-    assert preset.providers
+    assert preset.providers == frozenset({"codex"})
     urls = [v for k, v in values.items() if k.endswith("LLM__DEFAULT__BASE_URL")]
     urls += [
         v
@@ -58,21 +57,22 @@ def test_proxy_presets_point_at_localhost_only(name: str) -> None:
     assert values["LAB_LLM__DEFAULT__API_KEY"] == "proxypal-local"
     # Retrieval still runs on the kernel's own servers.
     assert values["LAB_RETRIEVAL__RERANK__BASE_URL"] == "http://127.0.0.1:11435"
-
-
-def test_opus_sets_minimal_reasoning_effort() -> None:
-    values = env_for("opus")
-
-    assert values["LAB_LLM__ROLES__ANSWER__MODEL"] == "claude-opus-5-5"
-    for role in LlmRole:
-        assert values[f"LAB_LLM__ROLES__{role.name}__REASONING_EFFORT"] == "minimal"
-
-
-def test_gemini_uses_its_model_and_no_qwen_body() -> None:
-    values = env_for("gemini")
-
-    assert values["LAB_LLM__ROLES__ANSWER__MODEL"] == "gemini-3.8-flash-high"
     assert "enable_thinking" not in json.dumps(values)
+
+
+def test_codex_uses_gpt_luna_for_every_role() -> None:
+    values = env_for("codex")
+
+    for role in LlmRole:
+        assert values[f"LAB_LLM__ROLES__{role.name}__MODEL"] == "gpt-6-luna"
+
+
+def test_codex_model_comes_from_the_environment_then_the_job(monkeypatch) -> None:
+    monkeypatch.setenv("LAB_CODEX_MODEL", "gpt-5.6-luna")
+
+    assert preset_named("codex").roles["ANSWER"].model == "gpt-5.6-luna"
+    assert preset_named("codex", "other").roles["ANSWER"].model == "other"
+    assert preset_named("qwen").roles["ANSWER"].model == "qwen3.5:9b-q8_0"
 
 
 def test_qwen_needs_no_proxy() -> None:
@@ -81,21 +81,17 @@ def test_qwen_needs_no_proxy() -> None:
 
 
 def test_unknown_preset_lists_the_valid_names() -> None:
-    with pytest.raises(ValueError, match=r"gemini, opus, qwen"):
+    with pytest.raises(ValueError, match=r"codex, qwen"):
         preset_named("gpt")
 
 
-def test_only_the_subscription_presets_have_a_request_ceiling() -> None:
+@pytest.mark.parametrize("name", ["gemini", "opus"])
+def test_the_retired_presets_are_gone(name: str) -> None:
+    assert name not in PRESETS
+    with pytest.raises(ValueError, match="unknown LLM preset"):
+        preset_named(name)
+
+
+def test_only_the_subscription_preset_has_a_request_ceiling() -> None:
     assert PRESETS["qwen"].max_in_flight is None
-    gemini, opus = PRESETS["gemini"].max_in_flight, PRESETS["opus"].max_in_flight
-    assert gemini is not None and opus is not None
-    assert opus < gemini  # Claude has the lowest allowance
-
-
-def test_gemini_uses_flash_lite_for_the_cheap_roles() -> None:
-    values = env_for("gemini")
-
-    for role in ("GUARDRAIL", "REPHRASE"):
-        assert values[f"LAB_LLM__ROLES__{role}__MODEL"] == "gemini-3.1-flash-lite"
-    for role in ("JUDGE", "REFINE", "ANSWER", "SUMMARIZER", "AGENT"):
-        assert values[f"LAB_LLM__ROLES__{role}__MODEL"] == "gemini-3.8-flash-high"
+    assert PRESETS["codex"].max_in_flight == 2

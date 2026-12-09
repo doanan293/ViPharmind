@@ -175,6 +175,7 @@ def test_job_json_is_deterministic_for_the_same_pairs(tmp_path: Path) -> None:
     assert first == second
     job = json.loads(first)
     assert job["llm"] == "qwen"
+    assert job["llm_model"] == "qwen3.5:9b-q8_0"
     assert [(e["config"], e["item_ids"]) for e in job["shards"]] == [
         ("full", [ITEMS[0].item_id, ITEMS[2].item_id]),
         ("one-step", [ITEMS[1].item_id]),

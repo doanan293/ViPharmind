@@ -187,7 +187,7 @@ def test_a_commercial_preset_caps_the_requests_in_flight(tmp_path: Path) -> None
     from pharma_lab.e2e.runs.llm_presets import PRESETS
 
     subject = adapter(tmp_path)
-    capped = replace(subject.plan, llm=PRESETS["opus"], concurrency=2)
+    capped = replace(subject.plan, llm=PRESETS["codex"], concurrency=2)
     subject.plan = capped
     scheduler = Scheduler(SchedulerStop.COMPLETE)
 
@@ -200,6 +200,6 @@ def test_a_commercial_preset_caps_the_requests_in_flight(tmp_path: Path) -> None
     )
 
     assert scheduler.settings is not None
-    cap = PRESETS["opus"].max_in_flight
+    cap = PRESETS["codex"].max_in_flight
     assert cap is not None
     assert scheduler.settings.parallel * capped.concurrency <= cap

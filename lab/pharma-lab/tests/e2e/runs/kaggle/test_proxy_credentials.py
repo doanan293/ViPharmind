@@ -38,6 +38,16 @@ def source(tmp_path: Path) -> Path:
     return directory
 
 
+def test_codex_preset_uploads_only_codex_credentials(source: Path) -> None:
+    from pharma_lab.e2e.runs.llm_presets import PRESETS
+
+    chosen = select_credentials(
+        list_credentials(source), PRESETS["codex"].providers, ()
+    )
+
+    assert [file.name for file in chosen] == ["codex-c.json"]
+
+
 def test_list_credentials_reads_only_the_type_field(source: Path, capsys) -> None:
     files = list_credentials(source)
 
