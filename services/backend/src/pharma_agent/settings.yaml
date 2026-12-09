@@ -9,10 +9,6 @@
 llm:
   timeout_seconds: 60.0
   max_retries: 2
-  # The decision model answers in well under a second; a stuck call must give up long
-  # before the turn deadline so the guard and judge can fail open.
-  decision_timeout_seconds: 10.0
-  decision_total_seconds: 30.0
 
 retrieval:
   mode: hybrid # bm25 = sparse only, the evaluation baseline

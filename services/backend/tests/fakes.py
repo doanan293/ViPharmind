@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import uuid
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from typing import TypeVar, override
 
@@ -9,7 +9,6 @@ from pydantic import BaseModel
 
 from pharma_agent.application.chat.context import TurnDeps
 from pharma_agent.domain.guardrail.service import GuardrailService
-from pharma_agent.domain.llm.decision import Decision, DecisionPort, NoulQuestion
 from pharma_agent.domain.llm.models import (
     ChatMessage,
     LlmRole,
@@ -156,19 +155,16 @@ def build_deps(
     llm: FakeLlm,
     retriever: FakeRetriever,
     reranker: Reranker | None = None,
-    decisions: Mapping[LlmRole, DecisionPort] | None = None,
-    guard_decision: DecisionPort | None = None,
 ) -> TurnDeps:
     return TurnDeps(
         llm=llm,
-        guardrail=GuardrailService(llm, decision=guard_decision),
+        guardrail=GuardrailService(llm),
         retrieval=RetrievalService(
             retriever,
             reranker if reranker is not None else FakeReranker(),
             RetrievalConfig(candidate_k=5, rerank_top_n=3),
         ),
         clock=FixedClock(NOW),
-        decisions=dict(decisions or {}),
     )
 
 
@@ -184,37 +180,3 @@ __all__ = [
     "build_deps",
     "fake_vector",
 ]
-
-
-class FakeDecision:
-    """Scripted decision model: returns the given answers or raises the given error.
-    A list scripts one response per call; its last entry answers every later call."""
-
-    def __init__(
-        self,
-        answers: dict[str, float] | Exception | list[dict[str, float] | Exception],
-    ) -> None:
-        self.responses = list(answers) if isinstance(answers, list) else [answers]
-        self.calls: list[
-            tuple[LlmRole, dict[str, object], dict[str, NoulQuestion]]
-        ] = []
-
-    async def decide(
-        self,
-        role: LlmRole,
-        state: Mapping[str, object],
-        questions: Mapping[str, NoulQuestion],
-    ) -> Decision:
-        self.calls.append((role, dict(state), dict(questions)))
-        response = (
-            self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
-        )
-        if isinstance(response, Exception):
-            raise response
-        return Decision(
-            answers=response,
-            model="jev-1.13.0",
-            input_tokens=300,
-            seconds=0.2,
-            raw={"answers": {}},
-        )

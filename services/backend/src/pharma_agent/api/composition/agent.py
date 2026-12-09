@@ -10,11 +10,8 @@ from qdrant_client import AsyncQdrantClient
 from pharma_agent.application.chat.context import TurnDeps
 from pharma_agent.application.chat.graph import build_chat_graph
 from pharma_agent.application.chat.runner import ChatTurnRunner
-from pharma_agent.domain.agent.decisions import GuardThresholds
 from pharma_agent.domain.corpus.ports import Embedder
 from pharma_agent.domain.guardrail.service import GuardrailService
-from pharma_agent.domain.llm.decision import DecisionPort
-from pharma_agent.domain.llm.models import LlmRole
 from pharma_agent.domain.llm.port import LlmPort
 from pharma_agent.domain.observability.tracing import TurnTracer
 from pharma_agent.domain.retrieval.ports import CorpusReader, Reranker
@@ -25,7 +22,6 @@ from pharma_agent.infra.llm.openai_adapter import (
     default_client_factory,
     langfuse_client_factory,
 )
-from pharma_agent.infra.llm.systemone_adapter import SystemOneAdapter
 from pharma_agent.infra.observability.langfuse_retrieval import (
     LangfuseTracedReranker,
 )
@@ -40,7 +36,6 @@ from pharma_agent.infra.retrieval.qdrant_adapter import (
 )
 from pharma_agent.infra.retrieval.rerankers import build_reranker
 from pharma_agent.shared.settings import (
-    LlmSettings,
     RetrievalSettings,
     Settings,
 )
@@ -87,13 +82,8 @@ class Application:
     retrieval: RetrievalStack
 
     async def aclose(self) -> None:
-        """Close retrieval and every decision-model adapter."""
+        """Close retrieval."""
         await self.retrieval.aclose()
-        # One adapter serves every decision role; close it once.
-        for port in {id(port): port for port in self.deps.decisions.values()}.values():
-            close = getattr(port, "aclose", None)
-            if close is not None:
-                await close()
 
 
 def _export_langfuse_environment(settings: Settings) -> None:
@@ -191,27 +181,6 @@ def build_retrieval_service(
     )
 
 
-def guard_thresholds(llm: LlmSettings) -> GuardThresholds:
-    """The guard role's extra_body["thresholds"] (block, review, scope, asks).
-
-    Read only when the decision model serves that role; missing keys keep the defaults,
-    an unknown key is refused so a misspelt tuned value cannot be silently dropped.
-    """
-    if LlmRole.GUARDRAIL not in llm.decision_roles():
-        return GuardThresholds()
-    configured = (llm.resolve(LlmRole.GUARDRAIL).extra_body or {}).get(
-        "thresholds"
-    ) or {}
-    allowed = ("block", "review", "scope", "asks")
-    unknown = sorted(set(configured) - set(allowed))
-    if unknown:
-        raise ValueError(
-            f"unknown guard threshold key(s) {', '.join(unknown)}; "
-            f"allowed: {', '.join(allowed)}"
-        )
-    return GuardThresholds(**{key: float(configured[key]) for key in configured})
-
-
 def build_application(
     settings: Settings,
     *,
@@ -219,12 +188,10 @@ def build_application(
     database: Database | None = None,
     llm: LlmPort | None = None,
     embedder: Embedder | None = None,
-    decision: DecisionPort | None = None,
 ) -> Application:
     """Build the chat application from settings.
 
-    `llm` and `embedder` replace the OpenAI-compatible adapters built from settings;
-    `decision` replaces the SystemOneAdapter that serves the systemone roles.
+    `llm` and `embedder` replace the OpenAI-compatible adapters built from settings.
     """
     _export_langfuse_environment(settings)
     client_factory = (
@@ -236,22 +203,11 @@ def build_application(
         else OpenAiLlmAdapter(settings.llm, client_factory=client_factory)
     )
     retrieval = build_retrieval_service(settings, database=database, embedder=embedder)
-    decisions: dict[LlmRole, DecisionPort] = {}
-    # An injected llm may run without credentials, so no role can be resolved then.
-    roles = settings.llm.decision_roles() if settings.llm.configured else frozenset()
-    if roles:
-        port = decision if decision is not None else SystemOneAdapter(settings.llm)
-        decisions = dict.fromkeys(roles, port)
     deps = TurnDeps(
         llm=llm_port,
-        guardrail=GuardrailService(
-            llm_port,
-            decision=decisions.get(LlmRole.GUARDRAIL),
-            thresholds=guard_thresholds(settings.llm) if roles else GuardThresholds(),
-        ),
+        guardrail=GuardrailService(llm_port),
         retrieval=retrieval.service,
         clock=SystemClock(),
-        decisions=decisions,
     )
     runner = ChatTurnRunner(
         build_chat_graph(),

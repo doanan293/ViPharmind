@@ -12,22 +12,11 @@ from langgraph.runtime import Runtime
 from pharma_agent.application.chat.context import TurnContext
 from pharma_agent.application.chat.state import ChatTurnState
 from pharma_agent.application.progress import EventType, Phase, ProgressEvent
-from pharma_agent.domain.agent.actions import ActionKind
 from pharma_agent.domain.agent.budget import BudgetExhausted
 from pharma_agent.domain.agent.citations import (
     SNIPPET_CHARS,
     CitationSanitizer,
     citations_from,
-)
-from pharma_agent.domain.agent.decisions import (
-    asked_intents,
-    guard_state,
-    intent_questions,
-    judge_decision,
-    judge_questions,
-    judge_state,
-    refine_intents,
-    template_queries,
 )
 from pharma_agent.domain.agent.prompts import (
     answer_messages,
@@ -36,7 +25,7 @@ from pharma_agent.domain.agent.prompts import (
     refine_messages,
     rephrase_messages,
 )
-from pharma_agent.domain.agent.run import AgentRun, AnswerMode, ErrorCode
+from pharma_agent.domain.agent.run import AnswerMode, ErrorCode
 from pharma_agent.domain.agent.schemas import (
     JudgeDecision,
     JudgeOutcome,
@@ -46,7 +35,6 @@ from pharma_agent.domain.agent.schemas import (
 from pharma_agent.domain.conversation.context import query_with_history
 from pharma_agent.domain.conversation.models import Citation
 from pharma_agent.domain.guardrail.models import Verdict, VerdictSource
-from pharma_agent.domain.llm.decision import Decision
 from pharma_agent.domain.llm.models import LlmRole, LlmUsage
 from pharma_agent.domain.llm.port import LlmError
 from pharma_agent.domain.retrieval.evidence import Evidence
@@ -157,18 +145,14 @@ async def guard_node(
             now=deps.clock.now(),
         )
         return {"run": run}
-    outcome = await deps.guardrail.check(
-        run.original_query, runtime.context.conversation
-    )
-    if outcome.verdict.source in (VerdictSource.LLM, VerdictSource.DECISION):
+    outcome = await deps.guardrail.check(run.original_query)
+    if outcome.verdict.source is VerdictSource.LLM:
         with suppress(BudgetExhausted):
             run.charge(outcome.usage)
     run.record_guard(
         outcome.verdict,
         now=deps.clock.now(),
         llm_failed=outcome.llm_failed,
-        asked_intents=outcome.asked_intents,
-        decision=outcome.decision,
     )
     return {"run": run}
 
@@ -231,8 +215,7 @@ async def judge_node(
 ) -> NodeUpdate:
     """Judge whether the evidence is enough to answer or more search is needed.
 
-    Uses the decision model when one serves the judge role, else the LLM. An LLM
-    failure or exhausted budget records a failed judgement that answers.
+    An LLM failure or exhausted budget records a failed judgement that answers.
     """
     run, deps = state.run, runtime.context.deps
     now = deps.clock.now()
@@ -241,53 +224,20 @@ async def judge_node(
         return {"run": run, "last_gaps": []}
     gaps: list[str] = []
     tau = runtime.context.pipeline.refine_threshold
-    decision_port = deps.decisions.get(LlmRole.JUDGE)
-    intents: Decision | None = None
-    if decision_port is not None and _judge_asks_intents(run):
-        # The guard did not ask the intents on the decision model (disabled, failed
-        # open, regex or LLM guard), so the judge asks them once per turn itself.
-        try:
-            intents = await decision_port.decide(
-                LlmRole.JUDGE,
-                guard_state(runtime.context.conversation, run.original_query),
-                intent_questions(),
-            )
-            run.adopt_asked_intents(
-                asked_intents(intents.answers, deps.guardrail.thresholds.asks)
-            )
-        except LlmError:
-            run.adopt_asked_intents([])
-    raw: Decision | None = None
     try:
-        if intents is not None:
-            run.charge(LlmUsage(prompt_tokens=intents.input_tokens))
-        if decision_port is not None:
-            packed = run.evidence.pack(run.limits.max_evidence_chars)
-            raw = await decision_port.decide(
-                LlmRole.JUDGE,
-                judge_state(
-                    run.original_query, run.standalone_query, run.asked_intents, packed
-                ),
-                judge_questions(run.asked_intents),
+        decision, usage = await deps.llm.structured(
+            LlmRole.JUDGE,
+            judge_messages(run, run.evidence.summary_view()),
+            JudgeDecision,
+        )
+        if tau is not None:
+            decision = decision.model_copy(
+                update={
+                    "decision": JudgeOutcome.ANSWER
+                    if decision.confidence >= tau
+                    else JudgeOutcome.SEARCH_MORE
+                }
             )
-            decision = judge_decision(
-                raw.answers, run.asked_intents, tau if tau is not None else 0.5
-            )
-            usage = LlmUsage(prompt_tokens=raw.input_tokens)
-        else:
-            decision, usage = await deps.llm.structured(
-                LlmRole.JUDGE,
-                judge_messages(run, run.evidence.summary_view()),
-                JudgeDecision,
-            )
-            if tau is not None:
-                decision = decision.model_copy(
-                    update={
-                        "decision": JudgeOutcome.ANSWER
-                        if decision.confidence >= tau
-                        else JudgeOutcome.SEARCH_MORE
-                    }
-                )
         if tau is not None and tau >= 1:
             # tau = 1 means refine until the round limit, whatever the confidence.
             decision = decision.model_copy(
@@ -300,12 +250,9 @@ async def judge_node(
             reason=decision.reason,
             confidence=decision.confidence,
             now=now,
-            decision=raw,
-            intents_decision=intents,
         )
         gaps = list(decision.gaps)
     except (LlmError, BudgetExhausted) as exc:
-        # A paid decision call stays on record even when charging it ran out of budget.
         run.record_judge(
             JudgeOutcome.ANSWER,
             gaps=[],
@@ -313,35 +260,17 @@ async def judge_node(
             confidence=0.0,
             now=now,
             failed=True,
-            decision=raw,
-            intents_decision=intents,
         )
     return {"run": run, "last_gaps": gaps}
-
-
-def _judge_asks_intents(run: AgentRun) -> bool:
-    """First judge of the turn, and the guard verdict is not the decision model's."""
-    verdict = run.guard_verdict
-    first = run.actions.last_of(ActionKind.JUDGE) is None
-    return first and (verdict is None or verdict.source is not VerdictSource.DECISION)
 
 
 @guarded(ErrorCode.REFINE_FAILED)
 async def refine_node(
     state: ChatTurnState, *, runtime: Runtime[TurnContext]
 ) -> NodeUpdate:
-    """Write follow-up queries from the judge's gaps, by LLM or by template."""
+    """Write follow-up queries from the judge's gaps."""
     run, deps = state.run, runtime.context.deps
     now = deps.clock.now()
-    if runtime.context.pipeline.refine_mode == "template":
-        subjects = run.subjects or [run.standalone_query]
-        gaps = state.last_gaps or refine_intents(
-            run.asked_intents, run.last_judge_answers()
-        )
-        fresh = run.record_refine(
-            template_queries(subjects, gaps), now=now, mode="template"
-        )
-        return {"run": run, "pending_queries": fresh}
     hints: list[str] = []
     for evidence in run.evidence.active():
         hints.extend(h for h in evidence.hit.term_hints() if h not in hints)

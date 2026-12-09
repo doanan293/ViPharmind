@@ -143,3 +143,10 @@ def test_no_react_modules() -> None:
         assert not (PACKAGE / module).exists(), module
     pyproject = (PACKAGE.parents[1] / "pyproject.toml").read_text()
     assert "langchain-openai" not in pyproject
+
+
+def test_no_systemone() -> None:
+    assert not (PACKAGE / "infra/llm/systemone_adapter.py").exists()
+    assert not (PACKAGE / "domain/llm/decision.py").exists()
+    pyproject = (PACKAGE.parents[1] / "pyproject.toml").read_text()
+    assert "typesafe" not in pyproject

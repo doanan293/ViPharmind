@@ -15,8 +15,6 @@ from pharma_agent.shared.settings import Settings, repo_env_file, settings_yaml_
 YAML_OWNED = [
     "llm.timeout_seconds",
     "llm.max_retries",
-    "llm.decision_timeout_seconds",
-    "llm.decision_total_seconds",
     "retrieval.mode",
     "retrieval.prefetch_k",
     "retrieval.rrf_k",

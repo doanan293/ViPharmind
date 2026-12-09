@@ -87,7 +87,6 @@ FRAMEWORKS = {
     "qdrant_client",
     "sqlalchemy",
     "starlette",
-    "typesafe_sdk",
     "uvicorn",
 }
 

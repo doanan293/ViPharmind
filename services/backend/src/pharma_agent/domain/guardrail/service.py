@@ -1,66 +1,37 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
-from pharma_agent.domain.agent.decisions import (
-    GuardThresholds,
-    guard_questions,
-    guard_state,
-    guard_verdict,
-)
-from pharma_agent.domain.conversation.models import ConversationContext
 from pharma_agent.domain.guardrail.groups import regex_screen
 from pharma_agent.domain.guardrail.models import LlmGuardVerdict, Verdict, VerdictSource
 from pharma_agent.domain.guardrail.prompts import guardrail_messages
-from pharma_agent.domain.llm.decision import Decision, DecisionPort
 from pharma_agent.domain.llm.models import LlmRole, LlmUsage
 from pharma_agent.domain.llm.port import LlmError, LlmPort
 
-DEFAULT_THRESHOLDS = GuardThresholds()
-
 
 class GuardrailOutcome(BaseModel):
-    """The guard verdict with its usage, failure flag, asked intents and decision."""
+    """The guard verdict with its usage and failure flag."""
 
     model_config = ConfigDict(frozen=True)
 
     verdict: Verdict
     usage: LlmUsage = LlmUsage()
     llm_failed: bool = False
-    asked_intents: list[str] = Field(default_factory=list)
-    decision: Decision | None = None
 
 
 class GuardrailService:
     """Screens a user turn before the agent runs.
 
-    Regex first, then the decision model when the guard role has one, else a small LLM
-    classifier. Any model failure fails open.
+    Regex first, then a small LLM classifier. Any model failure fails open.
     """
 
-    def __init__(
-        self,
-        llm: LlmPort,
-        decision: DecisionPort | None = None,
-        thresholds: GuardThresholds = DEFAULT_THRESHOLDS,
-    ) -> None:
-        """Use `decision` (with `thresholds`) when given, else the `llm` classifier."""
+    def __init__(self, llm: LlmPort) -> None:
+        """Classify with `llm`."""
         self._llm = llm
-        self._decision = decision
-        self._thresholds = thresholds
 
-    @property
-    def thresholds(self) -> GuardThresholds:
-        """Thresholds the decision-model verdict uses."""
-        return self._thresholds
-
-    async def check(
-        self, query: str, context: ConversationContext | None = None
-    ) -> GuardrailOutcome:
-        """Screen `query`; `context` is read by the decision model only."""
+    async def check(self, query: str) -> GuardrailOutcome:
+        """Screen `query`."""
         regex_verdict = regex_screen(query)
         if regex_verdict is not None:
             return GuardrailOutcome(verdict=regex_verdict)
-        if self._decision is not None:
-            return await self._decide(self._decision, query, context)
         try:
             result, usage = await self._llm.structured(
                 LlmRole.GUARDRAIL, guardrail_messages(query), LlmGuardVerdict
@@ -92,33 +63,3 @@ class GuardrailService:
                 reason=result.reason,
             )
         return GuardrailOutcome(verdict=verdict, usage=usage)
-
-    async def _decide(
-        self,
-        port: DecisionPort,
-        query: str,
-        context: ConversationContext | None,
-    ) -> GuardrailOutcome:
-        try:
-            decision = await port.decide(
-                LlmRole.GUARDRAIL,
-                guard_state(context or ConversationContext(), query),
-                guard_questions(),
-            )
-        except LlmError as exc:
-            return GuardrailOutcome(
-                verdict=Verdict(
-                    passed=True,
-                    in_scope=True,
-                    source=VerdictSource.SKIPPED,
-                    reason=f"guardrail decision failed: {exc}",
-                ),
-                llm_failed=True,
-            )
-        verdict, asked = guard_verdict(decision.answers, self._thresholds)
-        return GuardrailOutcome(
-            verdict=verdict,
-            usage=LlmUsage(prompt_tokens=decision.input_tokens),
-            asked_intents=list(asked),
-            decision=decision,
-        )

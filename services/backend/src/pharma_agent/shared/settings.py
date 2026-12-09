@@ -23,7 +23,6 @@ from pharma_agent.shared.roles import LlmRole
 # Shortest accepted signing or shared secret, in characters.
 MIN_SECRET_LENGTH = 32
 
-Provider = Literal["openai", "systemone"]
 # The reasoning levels an OpenAI-compatible chat server accepts; `None` leaves it unset.
 ReasoningEffort = (
     Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
@@ -64,9 +63,6 @@ def repo_env_file() -> Path | None:
 class LlmEndpoint(BaseModel):
     """One LLM endpoint as configured; unset fields fall back to the default."""
 
-    # "openai": any OpenAI-compatible chat server. "systemone": TypeSafe's decision model
-    # (POST /v1/systemone), which only the guard and judge roles can use (spec v2 §2.1).
-    provider: Provider | None = None
     base_url: str | None = None
     api_key: str | None = None
     model: str | None = None
@@ -87,7 +83,6 @@ class ResolvedEndpoint(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    provider: Provider = "openai"
     base_url: str | None
     api_key: str
     model: str
@@ -106,11 +101,6 @@ class LlmSettings(BaseModel):
     roles: dict[LlmRole, LlmEndpoint] = Field(default_factory=dict)
     timeout_seconds: float = 60.0
     max_retries: int = 2
-    # The decision model answers in well under a second; a stuck call must give up long
-    # before the turn deadline so the guard and judge can fail open (TypeSafe SDK
-    # defaults: 10 s per request, 30 s with retries).
-    decision_timeout_seconds: float = 10.0
-    decision_total_seconds: float = 30.0
 
     @field_validator("roles", mode="before")
     @classmethod
@@ -150,7 +140,6 @@ class LlmSettings(BaseModel):
                 f"or PHARMA_LLM__ROLES__{role.name}__MODEL"
             )
         return ResolvedEndpoint(
-            provider=override.provider or self.default.provider or "openai",
             base_url=override.base_url or self.default.base_url,
             api_key=api_key,
             model=model,
@@ -161,16 +150,6 @@ class LlmSettings(BaseModel):
             max_tokens_param=override.max_tokens_param
             or self.default.max_tokens_param
             or "max_completion_tokens",
-        )
-
-    def decision_roles(self) -> frozenset[LlmRole]:
-        """The roles served by the systemone decision model.
-
-        Raises:
-            ValueError: When a role has no API key or no model.
-        """
-        return frozenset(
-            role for role in LlmRole if self.resolve(role).provider == "systemone"
         )
 
 

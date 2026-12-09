@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.shared.settings import LlmEndpoint, LlmSettings, Settings
+from pharma_agent.shared.settings import Settings
 
 
 def test_defaults_match_spec(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -309,22 +309,6 @@ def test_jobs_can_run_inline(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (jobs.dispatcher, jobs.stale_after_seconds) == ("inline", 900)
 
 
-def test_provider_is_per_role_and_defaults_to_openai() -> None:
-    settings = LlmSettings(
-        default=LlmEndpoint(api_key="k", model="m"),
-        roles={
-            LlmRole.JUDGE: LlmEndpoint(
-                provider="systemone",
-                base_url="https://openrouter.ai/api",
-                model="~typesafe/jev-latest",
-            )
-        },
-    )
-    assert settings.resolve(LlmRole.ANSWER).provider == "openai"
-    assert settings.resolve(LlmRole.JUDGE).provider == "systemone"
-    assert settings.decision_roles() == frozenset({LlmRole.JUDGE})
-
-
 def test_a_removed_role_in_the_environment_is_ignored(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -334,3 +318,16 @@ def test_a_removed_role_in_the_environment_is_ignored(
     settings = Settings(_env_file=None)
     assert settings.llm.resolve(LlmRole.ANSWER).model == "m"
     assert "agent" not in {str(key) for key in settings.llm.roles}
+
+
+def test_removed_systemone_variables_in_the_environment_are_ignored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__API_KEY", "sk-test")
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__MODEL", "m")
+    monkeypatch.setenv("PHARMA_LLM__ROLES__GUARDRAIL__PROVIDER", "systemone")
+    monkeypatch.setenv("PHARMA_LLM__ROLES__JUDGE__MODEL", "judge-model")
+    monkeypatch.setenv("PHARMA_LLM__DECISION_TIMEOUT_SECONDS", "10")
+    settings = Settings(_env_file=None)
+    assert settings.llm.resolve(LlmRole.GUARDRAIL).model == "m"
+    assert settings.llm.resolve(LlmRole.JUDGE).model == "judge-model"
