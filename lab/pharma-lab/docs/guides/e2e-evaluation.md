@@ -20,6 +20,8 @@ Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backe
 | Claude Opus 5.5 | proxy, `claude-opus-5-5`, `LAB_LLM__ROLES__<ROLE>__REASONING_EFFORT=minimal` | adaptive, minimal; report ghi số token reasoning đo được | 4 / 20 |
 | gemini-3.1-flash-lite (judge) | proxy | `--judge-reasoning` | 0,25 / 1,50 |
 
+**Hướng thí nghiệm chính (đang làm).** Setting chính dùng GPT Luna (`gpt-6-luna`, đổi được) qua `cli-proxy-api` chạy trong kernel Kaggle, chỉ với credential `codex`; preset `codex` được thêm ở Task 25a của plan lab-production-split nên chưa có lệnh riêng. Các dòng Gemini và Opus ở bảng trên cùng cờ `--llm gemini|opus` là đường cũ còn trong code cho tới lúc đó. Production chỉ dùng OpenRouter; model tự host chỉ chạy trong thí nghiệm của lab trên Kaggle.
+
 **Endpoint LLM** là service `cli-proxy-api` của compose (`docker compose --project-directory ../.. -f ../../devops/compose/compose.yaml -f ../../devops/compose/compose.llm-proxy.yaml up -d cli-proxy-api` từ `pharma-lab/`, đăng nhập lưu trong volume `vipharmind_cli_proxy_auth`).
 
 **Reranker và Kaggle.** Reranker trên CPU quá chậm cho E2E: trên laptop i5, 40 tài liệu mất khoảng 10 phút với model 4B. Cấu hình cần GPU chạy trong kernel Kaggle theo lô (xem *Chạy trên Kaggle*): LLM, reranker, embedding, Postgres và Qdrant cùng nằm trong một kernel, không phục vụ gì ra ngoài. Setting Gemini và Opus cũng chạy trong kernel, cùng reranker GPU: `cli-proxy-api` chạy ngay trong kernel, chỉ nghe `127.0.0.1`, dùng file credential tải lên một dataset private của lượt chạy rồi xoá (`--llm gemini|opus --with-proxy-credentials`).
@@ -30,7 +32,7 @@ Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backe
 
 *File GGUF.* Model là bản Q8_0 Unsloth công bố (`qwen3.5:9b-q8_0`, 9,5 GB), tải theo commit và kiểm sha256 cùng các model khác ([Đánh giá retrieval](evaluation.md), mục "File GGUF"). Template chat trong file nhận `chat_template_kwargs.enable_thinking: false`. Lần chạy stage đầu tiên tự đưa file lên dataset Kaggle `vector-cache-gguf-qwen3-5-9b-q8-0`. Bản llama.cpp trên Kaggle (b9637) đã hỗ trợ kiến trúc `qwen35`.
 
-*Chạy trên Kaggle.* Mỗi kernel chạy trọn pipeline: Qwen3.5-9B Q8_0 trên GPU0, reranker Q8_0 trên GPU1, embedding Q8_0 trên CPU, Postgres và Qdrant trong kernel, harness như ở máy. Kernel chỉ bật internet để tải về, không mở cổng nào; judge và report chạy ở máy.
+*Chạy trên Kaggle.* Mỗi kernel chạy trọn pipeline: Qwen3.5-9B Q8_0 trên GPU0, reranker Q8_0 trên GPU1, embedding Q8_0 trên CPU và Qdrant trong kernel (không Postgres), harness như ở máy. Kernel chỉ bật internet để tải về, không mở cổng nào; judge và report chạy ở máy.
 
 ```bash
 uv run pharma-lab e2e run --backend kaggle --run e2e-qwen35-9b --config full --config no-rerank \
@@ -53,7 +55,7 @@ Máy là nơi giữ trạng thái; kernel chỉ là nơi tính. Đơn vị việ
 
 Lệnh tạo `data/work/e2e-kaggle/<run>/`: danh sách shard, `jobs.json`, và với mỗi shard `e2e_job.json` cùng golden, `lab_requirements.txt` xuất từ `uv.lock` và bản corpus chỉ giữ embedding `qwen3-embedding:4b-q8_0`. Phần nặng (corpus, golden, danh sách thư viện) thành một dataset private theo nội dung cho mỗi account, tạo một lần rồi dùng lại cho mọi shard; mỗi shard chỉ thêm một dataset nhỏ chứa lát câu hỏi của nó.
 
-*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `.env` ở root); khi đó đặt endpoint từng bước bằng tay:
+*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `.env` ở root). Đường này trả phí và OpenRouter hiện chưa có credit, nên không phải bước thường lệ: chỉ chạy khi chấp nhận chi phí, và đọc số lượt gọi chưa cache mà lệnh in trước khi gọi. Đặt endpoint từng bước bằng tay:
 
 ```bash
 set -a; . ./.env; set +a
@@ -194,7 +196,7 @@ uv run pharma-lab e2e compare --run-a e2e-v2-gemini --run-b e2e-v2-qwen9b --conf
 
 ### Agent ReAct
 
-`--config react` chạy graph ReAct (`pharma_agent.application.chat.react_graph`, spec v2 §2.4) thay cho pipeline: guard → agent ⇄ tools → finalize. Không có rephrase, judge hay refine; một model ở vai trò `agent` tự quyết khi nào tìm và khi nào trả lời, lịch sử hội thoại nằm trong messages. Guard chặn hoặc chuyển hướng thì bước answer của pipeline trả lời như ở `full`. Agent không bao giờ chạy trên decision model.
+`--config react` chạy graph ReAct (`pharma_lab.agents` (react), spec v2 §2.4) thay cho pipeline: guard → agent ⇄ tools → finalize. Không có rephrase, judge hay refine; một model ở vai trò `agent` tự quyết khi nào tìm và khi nào trả lời, lịch sử hội thoại nằm trong messages. Guard chặn hoặc chuyển hướng thì bước answer của pipeline trả lời như ở `full`. Agent không bao giờ chạy trên decision model.
 
 - **Công cụ.** Một công cụ chỉ đọc `search_corpus(query)`, gọi song song được. Mỗi lần gọi là một lượt search của pipeline (retriever, rerank với chính câu truy vấn đó) và trả tối đa `rerank_top_n` đoạn, đánh số `[n]` theo thứ tự xuất hiện lần đầu trong lượt. Đoạn đã hiện ở trên chỉ hiện lại số của nó. Câu trả lời trích `[n]` theo cùng luật với pipeline nên `CitationSanitizer` và mọi metric trích dẫn dùng chung.
 - **Giới hạn vòng.** Tối đa 6 phản hồi có gọi công cụ. Tới giới hạn đó (`round_cap_hit`), hoặc sớm hơn khi ngân sách gọi LLM chỉ còn một lượt hay ngân sách token đã hết (`budget_forced`), graph thêm câu "Đã hết lượt tra cứu, trả lời từ những gì đã có." và gọi model lần cuối với `tool_choice="none"`. Công cụ vẫn được khai báo vì lịch sử đã có tool call (Anthropic và một số server từ chối lịch sử như vậy khi không có `tools`). Câu trả lời thành `partial`; câu trả lời rỗng làm run lỗi (`ANSWER_FAILED`), `finish_reason` ghi trong bước `agent`.

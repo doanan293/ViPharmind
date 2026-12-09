@@ -6,6 +6,8 @@ Public entrypoint:
 uv run pharma-lab
 ```
 
+Cờ dùng chung: `--env-file FILE` đọc cài đặt `LAB_*` của lab (mặc định `.env` gốc repo; lab không đọc `PHARMA_*`), `--bundle DIR` chọn knowledge bundle. `--backend openrouter` (`bundle embed`, `embed queries`, `rerank`) gọi API OpenRouter bằng `OPENROUTER_API_KEY`; lệnh in số mục chưa có cache trước khi gọi, nên đọc số đó trước khi chấp nhận chi phí. Judge bằng Claude Code dùng đăng nhập `claude` đã lưu, không cần token trong env.
+
 Các command chính:
 
 ```text
@@ -14,19 +16,19 @@ pharma-lab source crawl [--sitemap-url URL]
 pharma-lab build [--leaflets-dir DIR]
 pharma-lab validate
 pharma-lab bundle export --output DIR
-pharma-lab bundle embed --bundle DIR --backend local|kaggle --model MODEL [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
+pharma-lab bundle embed --bundle DIR --backend local|kaggle|openrouter --model MODEL [--dimension N] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
 pharma-lab bundle rechunk --bundle DIR --out DIR --collection KEY --title TITLE --target-chars N
 pharma-lab evaluation build [--bundle DIR]
 pharma-lab evaluation judgments [--evaluation FILE] [--bundle DIR]
-pharma-lab embed queries --backend local|kaggle [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
-pharma-lab retrieve --run NAME [--limit N | --sample N [--sample-seed S]]
-pharma-lab rerank --run NAME --backend local|kaggle --model MODEL [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain] [--max-runs N] [--recover-kernel OWNER/SLUG]
+pharma-lab embed queries --backend local|kaggle|openrouter [--env-file FILE] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
+pharma-lab retrieve --run NAME [--bundle DIR] [--env-file FILE] [--limit N | --sample N [--sample-seed S]]
+pharma-lab rerank --run NAME --backend local|kaggle|openrouter --model MODEL [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain] [--max-runs N] [--recover-kernel OWNER/SLUG]
 pharma-lab rerank --run NAME --backend local --benchmark --model MODEL
 pharma-lab metrics --run NAME [--gold-only]
 pharma-lab metrics select --config LABEL=RUN[@MODEL] ... --metric M --secondary M [--exclude-group G]
 pharma-lab e2e golden sample|resample|multi-hop-candidates|answerable-candidates|multi-turn-candidates|draft|check|build|pharmacist-pack|pharmacist-score
 pharma-lab e2e run --run NAME --config CONFIG [--pipeline-option KEY=VALUE ...] [--limit N] [--deadline-seconds S] [--retry-errors] [--bundle DIR] [--env-file FILE]
-pharma-lab e2e judge --run NAME --config CONFIG_DIR [--judge-model MODEL] [--judge-reasoning none|low|medium] [--force]
+pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none|low|medium] [--force]
 pharma-lab e2e calibration export|refresh|score --run NAME
 pharma-lab e2e decision-probe [--chars N] [--bundle DIR]
 pharma-lab e2e decision-set build|guard-draft|score
@@ -51,10 +53,10 @@ Global `--json` in envelope máy đọc được, `--debug` bật traceback. `uv
 | Command | Việc |
 | --- | --- |
 | `pharma-lab bundle export --output DIR [--rag-final-dir DIR] [--glossary FILE] [--mappings FILE] [--force]` | Đọc `rag-final/{sections,blocks,manifest}` và resources, xuất `knowledge-bundle/v1`, validate bằng `read_bundle` trước khi thay `DIR` |
-| `pharma-lab bundle embed --bundle DIR --backend local\|kaggle --model MODEL [--cache FILE] [--work-dir DIR] [--kaggle-account accN] [--dry-run] [--force]` | Gom cặp `(embedding_text_sha256, embedding_text)` duy nhất, embed phần thiếu, ghi `embeddings/<model_slug>.jsonl` và manifest; exit 3 nếu Kaggle chưa xong (chạy lại để resume) |
+| `pharma-lab bundle embed --bundle DIR --backend local\|kaggle\|openrouter --model MODEL [--cache FILE] [--work-dir DIR] [--kaggle-account accN] [--dry-run] [--force]` | Gom cặp `(embedding_text_sha256, embedding_text)` duy nhất, embed phần thiếu, ghi `embeddings/<model_slug>.jsonl` và manifest; exit 3 nếu Kaggle chưa xong (chạy lại để resume) |
 | `pharma-lab bundle rechunk --bundle DIR --out DIR --collection KEY --title TITLE --target-chars N [--max-chars M]` | Chép nội dung bundle sang collection `KEY` với cách chia chunk mới ghi trong manifest (`chunking`), không kèm vector; `--target-chars 1` cho mỗi mục một chunk (ablation D7, `evaluation.md` §4) |
 
-`--model` của `bundle embed` phải trùng `PHARMA_RETRIEVAL__EMBEDDING__MODEL` của backend, ví dụ `qwen3-embedding:4b-q8_0`. Cache nằm ở `data/cache/text_embeddings/<model-slug>.jsonl`; Kaggle dùng dataset input riêng tư `pipeline-input-<hash>` của tài khoản chạy kernel, như mọi stage khác; stage `corpus-embed` contract version 3.
+`--model` của `bundle embed` phải trùng `LAB_RETRIEVAL__EMBEDDING__MODEL` của lab (và model embedding mà backend cấu hình, để vector dùng lại được), ví dụ `qwen3-embedding:4b-q8_0`. Cache nằm ở `data/cache/text_embeddings/<model-slug>.jsonl`; Kaggle dùng dataset input riêng tư `pipeline-input-<hash>` của tài khoản chạy kernel, như mọi stage khác; stage `corpus-embed` contract version 3.
 
 ## Run, retriever và model
 
@@ -177,7 +179,7 @@ Chi tiết trong [e2e-evaluation.md](e2e-evaluation.md).
 | `pharma-lab e2e golden check FILE` | Kiểm một lô `*.authored.jsonl` (quote nằm trong section, hành vi theo nhóm, `absent_terms` vắng trong corpus) |
 | `pharma-lab e2e golden build` | Kiểm đủ số lượng từng nhóm rồi ghi `golden_e2e.jsonl` và manifest |
 | `pharma-lab e2e run --run NAME --config full\|one-step\|no-judge-refine\|no-rephrase\|no-rerank\|no-guard\|bm25\|dense\|hybrid-k60\|closed-book\|react [--pipeline-option KEY=VALUE ...] [--limit N] [--concurrency N] [--deadline-seconds S] [--retry-errors] [--bundle DIR] [--env-file FILE]` | Chạy agent của lab (`LabSettings`, `LAB_*`) trên bộ golden với text chunk từ bundle `--bundle` và vector từ Qdrant, ghi `runs/<run>/<config>[+key=value...]/answers.jsonl`; chạy lại để resume |
-| `pharma-lab e2e judge --run NAME --config CONFIG_DIR [--judge-model MODEL] [--judge-reasoning none\|low\|medium] [--concurrency N] [--items IDS] [--force]` | Chấm bằng RAGAS và judge cấu trúc, ghi `judgments.jsonl` và `judge.json` |
+| `pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none\|low\|medium] [--concurrency N] [--items IDS] [--force]` | Chấm bằng RAGAS và judge cấu trúc, ghi `judgments.jsonl` và `judge.json` |
 | `pharma-lab e2e calibration export --run NAME [--seed S] [--config C ...]` | Xuất 50 câu mù mỗi cấu hình (mặc định `full`, `one-step`) để chấm hiệu chỉnh |
 | `pharma-lab e2e calibration refresh --run NAME` | Sau khi sửa golden hoặc chạy lại câu trả lời: cập nhật các câu mù đã thay đổi trong mẫu (giữ nguyên mẫu), chuyển điểm cũ của chúng sang `grades.superseded.jsonl` và in danh sách cần chấm lại |
 | `pharma-lab e2e calibration score --run NAME` | Tính κ và ρ giữa judge và `calibration/grades.jsonl` (dừng nếu mẫu còn câu đã đổi mà chưa refresh) |

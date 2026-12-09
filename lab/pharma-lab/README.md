@@ -1,6 +1,6 @@
 # pharma-lab
 
-Công cụ offline tạo dữ liệu gốc cho backend `pharma-agent` từ nguồn nội bộ: **Dược thư Quốc gia Việt Nam** (PDF) và tờ hướng dẫn sử dụng thuốc (HTML đã crawl). Đầu ra là một knowledge bundle `knowledge-bundle/v1`; backend nạp bundle bằng `python scripts/corpus.py import`. pharma-lab không ghi thẳng vào Postgres hay Qdrant.
+Công cụ offline tạo dữ liệu gốc cho backend `pharma-agent` từ nguồn nội bộ: **Dược thư Quốc gia Việt Nam** (PDF) và tờ hướng dẫn sử dụng thuốc (HTML đã crawl). Đầu ra là một knowledge bundle `knowledge-bundle/v2`; backend nạp bundle bằng `python scripts/corpus.py import`. pharma-lab không ghi thẳng vào Postgres hay Qdrant của backend, và không import code backend: hai bên chỉ trao đổi qua bundle. Lab là nơi chạy nghiên cứu (đang tiếp tục): thí nghiệm dùng model tự host trên Kaggle, production chỉ dùng OpenRouter.
 
 ## Bắt đầu
 
@@ -26,11 +26,11 @@ pharma-lab source crawl      sitemap -> data/sources/leaflets/ (html, danh sách
 pharma-lab build             PDF + HTML tờ hướng dẫn -> data/corpus/rag-final/ (sections + blocks)
 pharma-lab validate          kiểm tra contract rag-final-v3
 pharma-lab bundle export     rag-final -> data/corpus/formulary/ (knowledge-bundle/v1)
-pharma-lab bundle embed      chunk_section của backend -> embeddings/<model_slug>.jsonl (Kaggle hoặc local)
+pharma-lab bundle embed      chunk của lab -> embeddings/<model_slug>.jsonl (--backend kaggle, local hoặc openrouter)
 python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish   (chạy trong services/backend/)
 pharma-lab evaluation build  bundle -> bộ câu hỏi gold data/evaluation/gold/ (section key)
 pharma-lab embed queries     bộ gold -> cache vector query (Kaggle hoặc local)
-pharma-lab retrieve          RetrievalService của backend -> data/evaluation/runs/<run>/candidates/
+pharma-lab retrieve          retrieval engine của lab (--bundle, --env-file) -> data/evaluation/runs/<run>/candidates/
 pharma-lab rerank            chấm reranker trên candidates của run -> rerank/<model>/ (local hoặc Kaggle)
 pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rerank/<model>/, thư mục top<K>-window<N>/
 ```
@@ -41,14 +41,15 @@ pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rera
 - `pharma-lab retrieve` chạy retrieval engine của lab (`pharma_lab.retrieval.engine`): text chunk đọc từ bundle `--bundle`, vector từ Qdrant đã nạp bằng `load_index`, không cần Postgres. Settings là `LabSettings` (`LAB_*`) đọc từ `.env` gốc repo (`--env-file`). `--retriever` là `bm25`, `dense` hoặc `hybrid`; `--prefetch-k`, `--candidate-k`, `--rrf-k` được đưa vào cấu hình retrieval. Với `dense` và `hybrid`, vector query lấy từ cache của `pharma-lab embed queries` (`--query-embeddings`); thiếu query nào thì lệnh dừng và báo, không embed lại qua endpoint.
 - Run identity ghi `release_id`, `chunker_version` và `embedding_model`; release khác thì dùng tên run mới.
 - `--model` của `pharma-lab rerank` là reranker model; `pharma-lab metrics` không chạy model.
-- Mỗi run nằm trong một thư mục `data/evaluation/runs/<run>/`; `run.json` ghi identity và `origin` (`backend` hoặc `imported`). Mở lại run với input khác thì lệnh dừng và nêu các trường khác nhau; `--force` thay thế.
+- Mỗi run nằm trong một thư mục `data/evaluation/runs/<run>/`; `run.json` ghi identity và `origin`. Mở lại run với input khác thì lệnh dừng và nêu các trường khác nhau; `--force` thay thế.
 
 ## Prerequisites chung
 
 - `uv`, Docker và Docker Compose.
 - PDF Dược thư, HTML tờ hướng dẫn và các file nguồn nhỏ (mappings, glossary, curated tables, danh sách âm tiết) dưới `data/sources/`; lần crawl đầu cần `pharma-lab source crawl --sitemap-url`.
-- GGUF dưới `../ai-models/gguf/`.
-- `.env` ở root của repo cho mọi thứ: `pharma-lab retrieve`, `python scripts/corpus.py import`, Kaggle và OpenRouter.
+- GGUF dưới `../ai-models/gguf/` (chỉ khi chạy model ở máy).
+- `.env` ở root của repo: tài khoản Kaggle (`KAGGLE_*`), `OPENROUTER_API_KEY` và cài đặt riêng của lab `LAB_*` (`LabSettings`). Lab chỉ đọc `LAB_*`, không đọc `PHARMA_*` của backend; mọi lệnh cần settings nhận `--env-file`. Lệnh trả phí in số mục chưa có cache trước khi gọi.
+- Judge bằng Claude Code dùng đăng nhập `claude` đã lưu, không cần token trong env.
 
 ## Đầu ra
 
@@ -85,6 +86,10 @@ chạy `uv run lint-imports`):
 - Thứ tự tầng ở bảng trên.
 - `kaggle/workers/` không import `common.config.paths`; mã worker được tải lên kernel Kaggle, nơi không có workspace pharma-lab.
 - `pharma_lab` không import backend (`pharma_agent`); lab và backend chỉ trao đổi qua knowledge bundle. Ép bằng import-linter và `tests/test_no_backend_import.py`.
+
+## Thí nghiệm
+
+`experiments/` giữ các thí nghiệm nhanh, mỗi ý tưởng một thư mục; không package nào import vào. Luật và đường đưa lên chính thức: [experiments/README.md](experiments/README.md).
 
 ## CLI
 

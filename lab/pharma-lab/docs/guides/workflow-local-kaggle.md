@@ -18,7 +18,7 @@ KAGGLE_ACC2_API_TOKEN=token_acc2
 ```bash
 uv sync --directory ..    # ở repo root: một .venv chung cho uv workspace
 uv run pharma-lab doctor --backend kaggle --kaggle-account acc1
-docker compose --project-directory ../.. -f ../../devops/compose/compose.yaml -f ../../devops/compose/compose.local-models.yaml up -d postgres qdrant llama-embedding
+docker compose --project-directory ../.. -f ../../devops/compose/compose.yaml -f ../../devops/compose/compose.local-models.yaml up -d qdrant llama-embedding
 ```
 
 Production stage ở profile mode tự tìm checkpoint tương thích trong mọi profile `accN` và mirror sang owner đích trước khi submit kernel.
@@ -44,25 +44,19 @@ uv run pharma-lab bundle embed --bundle data/corpus/formulary --backend kaggle \
 
 Lệnh stream log kernel, tải artifact về và merge vào `data/cache/text_embeddings/qwen3_embedding_4b_q8_0.jsonl`. Exit code 3 nghĩa là kernel chưa xong hoặc hết budget: chạy lại đúng lệnh để resume từ checkpoint. Khi cache đủ, lệnh ghi `embeddings/qwen3_embedding_4b_q8_0.jsonl` vào bundle. `Ctrl-C` chỉ dừng theo dõi; kernel vẫn chạy và lần chạy sau tự attach.
 
-## 4. Import vào backend
+## 4. Nạp bundle vào Qdrant của lab
 
-```bash
-cd ../../services/backend
-uv run python scripts/migrate.py
-uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
-uv run python scripts/corpus.py releases --collection formulary
-cd ../../lab/pharma-lab
-```
+Nạp bundle vào Qdrant của lab bằng `pharma_lab.retrieval.engine.load_index.load_index` (hàm async, chưa có lệnh CLI riêng); `pharma-lab retrieve` dừng và nhắc bước này nếu collection chưa có release của bundle. Import vào backend (`python scripts/corpus.py import`, trong `services/backend/`) là việc riêng của backend.
 
 ## 5. Evaluation dataset và retrieval
 
 ```bash
 uv run pharma-lab evaluation build --bundle data/corpus/formulary
 uv run pharma-lab embed queries --backend kaggle --model qwen3-embedding:4b-q8_0 --kaggle-account acc1
-uv run pharma-lab retrieve --run backend-bm25-k30 --retriever bm25 --candidate-k 30
-uv run pharma-lab retrieve --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --retriever hybrid \
+uv run pharma-lab retrieve --run lab-bm25-k30 --retriever bm25 --candidate-k 30
+uv run pharma-lab retrieve --run lab-hybrid-qwen4b-v3-p50-k20-rrf2 --retriever hybrid \
   --prefetch-k 50 --candidate-k 30 --rrf-k 2
-uv run pharma-lab metrics --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --top-k 20
+uv run pharma-lab metrics --run lab-hybrid-qwen4b-v3-p50-k20-rrf2 --top-k 20
 ```
 
 Thêm `--limit 50` và tên run `...-smoke50` để chạy thử trước.
@@ -73,11 +67,11 @@ Một model có thể cần nhiều phiên GPU, nên mỗi model chạy trong m�
 
 ```bash
 tmux new-session -s rerank -n qwen3-reranker-4b
-uv run pharma-lab rerank --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --backend kaggle \
+uv run pharma-lab rerank --run lab-hybrid-qwen4b-v3-p50-k20-rrf2 --backend kaggle \
   --model qwen3-reranker:4b-q8_0 --kaggle-account auto --dry-run
-uv run pharma-lab rerank --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --backend kaggle \
+uv run pharma-lab rerank --run lab-hybrid-qwen4b-v3-p50-k20-rrf2 --backend kaggle \
   --model qwen3-reranker:4b-q8_0 --kaggle-account auto
-uv run pharma-lab metrics --run backend-hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0 --top-k 20
+uv run pharma-lab metrics --run lab-hybrid-qwen4b-v3-p50-k20-rrf2 --model qwen3-reranker:4b-q8_0 --top-k 20
 ```
 
 Với `--kaggle-account auto`, mỗi shard (một nhóm truy vấn, một kernel) được giao cho account:
@@ -106,7 +100,7 @@ Mỗi lệnh `pharma-lab rerank` ghi thêm vào `data/work/logs/rerank/<model>.l
 tail -f data/work/logs/rerank/qwen3_reranker_4b_q8_0.log
 ```
 
-Kaggle không truy cập Postgres/Qdrant và không tính metrics; rerank chỉ nhận candidate JSONL cùng manifest.
+Kaggle không truy cập Qdrant của máy và không tính metrics; rerank chỉ nhận candidate JSONL cùng manifest.
 
 ## 7. Nhiều account, dừng và nối lại
 
@@ -134,7 +128,7 @@ Không có công cụ nào mở cổng ra ngoài trong kernel: mọi thứ nói 
 - `checksum mismatch` hoặc `no mounted file found`: dataset input chưa `READY` hoặc lệch; chạy lại để reconciler publish đúng version.
 - `Expected hits from exactly one published release`: chưa import/publish release, hoặc `retrieval.collections` trỏ sai collection.
 - `pinned to release`: release hiện hành đổi giữa chừng; dùng tên run mới.
-- `Query embedding cache ... is missing`: chạy lại `pharma-lab embed queries --backend kaggle` với đúng file evaluation và model embedding của backend.
+- `Query embedding cache ... is missing`: chạy lại `pharma-lab embed queries --backend kaggle` với đúng file evaluation và model embedding của lab (`LAB_RETRIEVAL__EMBEDDING__MODEL`).
 - `--top-k` lớn hơn `candidate-k`: retrieve lại với candidate depth đủ lớn.
 - `stop=quota-exhausted`: xem bảng quota và chạy lại sau `refresh_at`.
 - `stop=stuck`: một shard hai lần liền không thêm gì (kernel lỗi không có output hoặc llama-server không lên sau 3 lần khởi động lại); đọc `data/work/logs/rerank/<model>.log` và `server-*.log` trong output kernel.

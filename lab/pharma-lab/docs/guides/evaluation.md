@@ -1,6 +1,6 @@
 # Đánh giá retrieval
 
-Guide này dựng lại các số liệu retrieval của luận văn từ dữ liệu trong archive. Lệnh `uv run pharma-lab` chạy trong `pharma-lab/`, lệnh `uv run python scripts/<tên>.py` chạy trong `services/backend/`, lệnh `docker compose` chạy ở thư mục gốc repo.
+Guide này dựng lại các số liệu retrieval của luận văn từ dữ liệu trong archive. Lệnh `uv run pharma-lab` chạy trong `pharma-lab/`, lab đọc cài đặt `LAB_*` (`LabSettings`) từ `.env` gốc repo hoặc `--env-file`, không dùng `PHARMA_*` của backend, lệnh `docker compose` chạy ở thư mục gốc repo.
 
 ## 1. Dữ liệu
 
@@ -22,30 +22,25 @@ Report ghi `judgments_sha256` trong identity, và `pharma-lab metrics select` ch
 ## 2. Môi trường riêng cho đánh giá
 
 ```bash
-POSTGRES_PORT=5434 QDRANT_HTTP_PORT=6335 docker compose -p vipharmind-eval up -d --wait postgres qdrant
-export PHARMA_POSTGRES__DSN=postgresql+psycopg://vipharmind:vipharmind@localhost:5434/vipharmind
-export PHARMA_QDRANT__URL=http://localhost:6335
+QDRANT_HTTP_PORT=6335 docker compose -p vipharmind-eval up -d --wait qdrant
+export LAB_QDRANT__URL=http://localhost:6335
 ```
 
 Stack `vipharmind-eval` tách khỏi stack của app (cổng 5433 và 6333). Không cần llama.cpp: vector chunk có sẵn trong bundle, vector query có sẵn trong cache, `pharma-lab retrieve` tắt rerank. Xong việc: `docker compose -p vipharmind-eval down -v`.
 
 ## 3. Chạy một model
 
-Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `PHARMA_RETRIEVAL__QDRANT_COLLECTION`. `python scripts/corpus.py import` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Import và publish model trước khi retrieve, vì `pharma-lab retrieve` đọc release đang publish.
+Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `LAB_RETRIEVAL__QDRANT_COLLECTION`. `load_index` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Import và publish model trước khi retrieve, vì `pharma-lab retrieve` đọc release đang publish.
 
 ```bash
-export PHARMA_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
-export PHARMA_RETRIEVAL__EMBEDDING__DIMENSION=2560
-export PHARMA_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0
+export LAB_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
+export LAB_RETRIEVAL__EMBEDDING__DIMENSION=2560
+export LAB_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0
 ```
 
-Trong `backend/`:
+Nạp bundle vào Qdrant của lab bằng `pharma_lab.retrieval.engine.load_index.load_index` (hàm async, chưa có lệnh CLI riêng). Stack `vipharmind-eval` chỉ cần Qdrant; lab không dùng Postgres.
 
-```bash
-uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish
-```
-
-Trong `pharma-lab/`:
+Rồi chạy:
 
 ```bash
 uv run pharma-lab retrieve --run dense-qwen4b-v3-k20 --retriever dense --candidate-k 20 --force
@@ -56,7 +51,7 @@ uv run pharma-lab metrics --run hybrid-qwen4b-v3-p50-k20-rrf60 --top-k 20 --forc
 
 `--force` thay run tải từ archive, vì stack mới có release id khác. Mỗi lần retrieve 10.000 query mất khoảng 10–20 phút.
 
-| Model | Chiều vector | `PHARMA_RETRIEVAL__QDRANT_COLLECTION` | Run |
+| Model | Chiều vector | `LAB_RETRIEVAL__QDRANT_COLLECTION` | Run |
 | --- | ---: | --- | --- |
 | `embeddinggemma:300m-q8_0` | 768 | `eval_embeddinggemma_300m_q8_0` | `dense-gemma300m-v3-k20` |
 | `bge-m3:567m-q8_0` | 1024 | `eval_bge_m3_567m_q8_0` | `dense-bge-m3-v3-k20` |
@@ -100,15 +95,12 @@ cd lab/pharma-lab
 uv run pharma-lab bundle rechunk --bundle data/corpus/formulary --out data/corpus/formulary-sections --collection formulary_sections --title "Dược thư và tờ hướng dẫn, một chunk mỗi mục" --target-chars 1
 uv run pharma-lab bundle embed --bundle data/corpus/formulary-sections --backend kaggle --model qwen3-embedding:4b-q8_0 --kaggle-account acc3
 
-cd ../../services/backend
-export PHARMA_POSTGRES__DSN=postgresql+psycopg://vipharmind:vipharmind@localhost:5434/vipharmind
-export PHARMA_QDRANT__URL=http://localhost:6335
-export PHARMA_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
-export PHARMA_RETRIEVAL__EMBEDDING__DIMENSION=2560
-export PHARMA_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0_sections
-uv run python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary-sections --collection formulary_sections --publish
+export LAB_QDRANT__URL=http://localhost:6335
+export LAB_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
+export LAB_RETRIEVAL__EMBEDDING__DIMENSION=2560
+export LAB_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0_sections
+# nạp formulary-sections vào Qdrant bằng load_index (collection formulary_sections)
 
-cd ../../lab/pharma-lab
 uv run pharma-lab retrieve --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --collection formulary_sections --retriever hybrid --prefetch-k 50 --candidate-k 20 --rrf-k 2
 uv run pharma-lab rerank --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --backend kaggle --model qwen3-reranker:4b-q8_0 --kaggle-account auto
 for r in hybrid-qwen4b-v3-sections-p50-k20-rrf2 hybrid-qwen4b-v3-p50-k20-rrf2; do
