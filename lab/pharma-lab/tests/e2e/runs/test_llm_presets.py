@@ -67,6 +67,13 @@ def test_codex_uses_gpt_luna_for_every_role() -> None:
         assert values[f"LAB_LLM__ROLES__{role.name}__MODEL"] == "gpt-6-luna"
 
 
+def test_codex_reasoning_is_off_like_the_open_model() -> None:
+    values = env_for("codex")
+
+    for role in LlmRole:
+        assert values[f"LAB_LLM__ROLES__{role.name}__REASONING_EFFORT"] == "none"
+
+
 def test_codex_model_comes_from_the_environment_then_the_job(monkeypatch) -> None:
     monkeypatch.setenv("LAB_CODEX_MODEL", "gpt-5.6-luna")
 

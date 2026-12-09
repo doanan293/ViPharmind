@@ -277,6 +277,8 @@ trên tập giữ lại: 300 câu judge, 35 thiếu bằng chứng, và 300 lư�
 | D4 | Chi phí encode embedding trên T4 | đo tham số, dung lượng Q8_0, tốc độ | mô tả | không | |
 | D5 | Viết lại câu hội thoại Q0–Q6 | mục 3.7 | Hit@5 | D5 | 3,6 điểm |
 
+Reasoning: tắt cho mọi model (Qwen `enable_thinking=false`, GPT `reasoning_effort="none"`) để so kiến trúc công bằng; bài ghi rõ mức này.
+
 Mô hình: model mở rẻ tự host trên Kaggle (Qwen3.5-9B Q8_0, thinking tắt) và model thương mại; kiến trúc
 được kiểm trên ít nhất một model mở và một model thương mại, cộng một model nặng làm trần cho A2/A3/C
 (GPT Sol, thay Opus; không quét τ trên model nặng). **Sau đợt tách lab (2026-12-09) đường gọi đã đổi:** thương mại đi qua

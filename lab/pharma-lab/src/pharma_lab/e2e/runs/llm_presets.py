@@ -78,7 +78,7 @@ PRESETS: Mapping[str, LlmPreset] = MappingProxyType(
                     CODEX_MODEL,
                     PROXY_API_KEY,
                     base_url=PROXY_BASE_URL,
-                    reasoning_effort="low",
+                    reasoning_effort="none",
                 )
             ),
             needs_proxy=True,
