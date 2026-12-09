@@ -1,22 +1,21 @@
 # Engineering Guide
 
-Rules for `services/backend/` (Clean Architecture), `services/frontend/` (feature-based) and
-`lab/pharma-lab/` (offline tooling: its own one-way layers; only "Reuse", names and "Tests"
-apply). Every rule ends with the check that enforces it; `[review]` means a person decides.
-`Entity` and `<feature>` are placeholders.
+General rules for the backend (Clean Architecture), the frontend (feature-based) and offline
+tooling (only "Reuse", names and "Tests" apply). Details live in the code. Every rule ends
+with the check that enforces it; `[review]` means a person decides. `Entity` and `<feature>`
+are placeholders.
 
 ## Reuse before writing
 
-Take, in this order: what the repo already has, then the language or framework (stdlib,
-FastAPI, pydantic, SQLAlchemy, React, React Router), then a popular library, then your own code.
+Take, in this order: what the repo already has, then the language or framework, then a popular
+library, then your own code.
 
 - A library needs ≥ 5,000 GitHub stars or ≥ 100,000 weekly downloads, a release in the last 12
   months and a compatible licence [review]
-- UI: shadcn first; check `npx shadcn@latest view <name>` before building a widget [review]
-- No raw `button`, `input`, `select`, `textarea`, `dialog`, `table`, `label` in
-  `app/features/` or `app/routes/` [biome]
-- Python: validation with pydantic, HTTP with httpx; never hand-roll retries, parsing or dates
-  [review]
+- UI comes from the component library (shadcn) before a hand-built widget [review]
+- No raw `button`, `input`, `select`, `textarea`, `dialog`, `table`, `label` in feature or
+  route code [biome]
+- Validation with pydantic, HTTP with httpx; never hand-roll retries, parsing or dates [review]
 
 ## Backend layers
 
@@ -26,30 +25,27 @@ api | scripts ──► application | infra ──► domain ──► shared
 
 | Layer | Holds | May import | Check |
 |---|---|---|---|
-| `shared` | `Settings`, small types used by every layer | stdlib, pydantic, pydantic-settings | [import-linter] |
+| `shared` | settings, small types used by every layer | stdlib, pydantic | [import-linter] |
 | `domain` | entities, rules, ports (`Protocol`), domain errors; no I/O | `shared` | [import-linter] |
-| `application/<feature>/` | `<Feature>Service`, one public method per use case | `domain`, `shared` | [import-linter] |
-| `infra` | adapters for ports (Postgres, Qdrant, LLM, email, SMS) | `domain`, `shared`, drivers | [import-linter] |
+| `application/<feature>/` | one service per feature, one public method per use case | `domain`, `shared` | [import-linter] |
+| `infra` | adapters for ports (database, vector store, LLM, email) | `domain`, `shared`, drivers | [import-linter] |
 | `api` | routers, schemas, error → HTTP, `api/composition/` (wiring) | all | [import-linter] |
 
-- `application` and `infra` never import each other; wiring lives in `api/composition/` only
-  [import-linter]
-- `api` outside `api/composition/` imports neither `infra` nor `domain` [import-linter]
+- `application` and `infra` never import each other; adapters are built only in the
+  composition root (`api/composition/`, scripts) [import-linter]
+- `api` outside the composition root imports neither `infra` nor `domain` [import-linter]
 - `domain` has no framework, SDK or driver; `application` reaches databases, SDKs and HTTP
   through ports declared in `domain` [import-linter]
 - `application/<A>` never imports `application/<B>`; compose features in `api` [import-linter]
-- The package has no CLI: operations are `services/backend/scripts/*.py`, which take their
-  wiring from `api.composition`; the lab wires the agent itself in `runtime/agent_wiring.py`,
-  kept in step with the backend by a test [test_layout, test_agent_wiring_matches_backend]
 - Fix a broken contract by fixing the import; no contract uses `ignore_imports`
   [test_import_contracts]
-- Adapters are built only in `api/composition/`, scripts and the lab wiring; ports travel
-  through constructors [review]
+- No CLI in the package: operations are scripts that take their wiring from the composition
+  root [test_layout]
 - No module-level state (clients, connections, caches, registries); module-level values are
   `UPPER_CASE` constants, type aliases or loggers [test_architecture]
 - Async end to end; no blocking I/O on an async path [ruff ASYNC]
-- Business errors subclass `application.errors.ApplicationError` and leave the API as
-  problem+json with a `code` [test_problem_details]
+- Business errors subclass one application error base and leave the API as problem+json with
+  a `code` [test_problem_details]
 
 ```python
 # domain/<subdomain>/ports.py
@@ -62,16 +58,15 @@ class EntityService:
     def __init__(self, repository: EntityRepository) -> None: ...
 
 
-# api/composition/: build adapters, pass ports to the service
+# composition root: build adapters, pass ports to the service
 entities = EntityService(PostgresEntityRepository(sessions))
 ```
 
 ## Settings
 
-- Secrets and per-deployment values (endpoints, model ids) live in the root `.env`, `PHARMA_`
-  prefix, listed in `.env.example`; never anywhere else [test_env_example]
-- Values that are the same everywhere live in `services/backend/src/pharma_agent/settings.yaml`,
-  never a secret [test_settings_sources]
+- Secrets and per-deployment values live in the root `.env`, listed in `.env.example` [test_env_example]
+- Values that are the same everywhere live in a committed `settings.yaml`, never a secret
+  [test_settings_sources]
 - Priority: init > environment > `.env` > `settings.yaml` > defaults [test_settings_sources]
 - Business limits are named constants or policies in `domain`; no magic numbers in logic
   [ruff PLR2004]
@@ -82,35 +77,34 @@ entities = EntityService(PostgresEntityRepository(sessions))
 - Google-style docstrings on public classes, functions and methods [ruff D]
 - Complexity ≤ 10 and ≤ 40 statements per function [ruff C901, ruff PLR0915]
 - Use cases and adapters are classes with dependencies in the constructor; module functions
-  only for pure logic, route handlers and LangGraph nodes [review]
+  only for pure logic and entry points [review]
 - Names: classes nouns, functions verbs, booleans `is_`/`has_`/`can_` [review]
 - No `# noqa`, `# type: ignore`, `# pyrefly: ignore`, `biome-ignore`, `@ts-ignore`, no
   disabled rules: fix the code; a type stub fixes a library's typing [review]
 
 ## Frontend
 
-- `app/routes/` is thin and composes features [review]
-- Each feature is `app/features/<feature>/{components,hooks,lib}` [architecture.test]
-- Shared code (`api`, `components`, `hooks`, `i18n`, `lib`) never imports features or routes;
-  features never import routes [architecture.test, biome]
-- Call the backend only through `app/api/gen/`; after an API change run `npm run api:openapi`
-  then `npx orval` [review]
-- `npm run api:check` fails when the generated client differs from `openapi.json` [CI]
-- `vi` and `en` define the same i18n keys [resources.test]
+- Routes are thin and compose features; each feature is `components`, `hooks`, `lib`
+  [architecture.test]
+- Shared code never imports features or routes; features never import routes
+  [architecture.test, biome]
+- Call the backend only through the generated client; regenerate it after an API change
+  [review]
+- The generated client matches `openapi.json` [CI]
+- Every language defines the same i18n keys [resources.test]
 - Every user-visible string goes through i18n; error text comes from the problem+json `code`
   [review]
 - TypeScript strict, no `any`, no `!` [tsc, biome]
 - JSDoc on every exported function, hook and type in `lib/` and `hooks/` [jsdoc.test]
 - Complexity ≤ 15 and ≤ 4 parameters per function [biome]
-- `app/components/ui/` is upstream shadcn plus the commented edits (44 px touch sizes, brand
-  contrast, `js-cookie` sidebar, i18n labels); do not restyle it to satisfy lint [review]
+- Upstream shadcn components change only through commented edits; do not restyle them to
+  satisfy lint [review]
 
 ## Tests
 
-- Python tests mirror `src/<package>/` under `tests/`; fakes in `tests/fakes.py` instead of
-  mocks; tests that need Docker are marked `integration` [review]
-- Frontend tests sit beside the code (`*.test.ts(x)`, `*.browser.test.tsx`); Playwright in
-  `tests/e2e/` [architecture.test]
+- Python tests mirror `src/<package>/` under `tests/`; fakes instead of mocks; tests that need
+  Docker are marked `integration` [review]
+- Frontend tests sit beside the code; Playwright in `tests/e2e/` [architecture.test]
 - Coverage ≥ 80%: backend over the whole suite, frontend by lines [CI coverage]
 - Test names describe behaviour: `test_<behavior>`, `it("…")` [review]
 
