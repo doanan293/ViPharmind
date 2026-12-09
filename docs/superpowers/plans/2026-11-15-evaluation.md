@@ -1,6 +1,50 @@
-# Rerank CPU Defaults Implementation Plan
+# Thực nghiệm: việc còn lại (plan)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (inline, with checkpoints). Task 1 is a long CPU measurement on the owner's machine and must not run in a subagent. Steps use checkbox (`- [ ]`) syntax for tracking.
+Spec: `docs/superpowers/specs/2026-11-15-evaluation-design.md`. Hai việc độc lập, làm theo thứ tự bất kỳ.
+
+## Phần 1. Đánh giá: guide theo golden v4 Implementation Plan
+
+**Trạng thái (2026-11-15):** chưa bắt đầu. Các ablation còn dở (D2, D4, D5) phục vụ bài mở rộng;
+thiết kế của chúng ở spec.
+
+**Goal:** Hai guide của pharma-lab mô tả đúng golden v4 đang dùng.
+
+**Architecture:** Chỉ sửa tài liệu, không đổi mã.
+
+**Tech Stack:** Markdown.
+
+**Spec:** `docs/superpowers/specs/2026-11-15-evaluation-design.md` (mục 3.6).
+
+### Global Constraints
+
+- Số liệu lấy từ `pharma_lab/e2e/golden.py` và mục 3.6 của spec, không lấy từ guide cũ.
+- Commit không thêm dòng ghi công AI.
+
+### Review Focus
+
+- Dòng lịch sử nói về golden v1 (500 câu) vẫn được giữ, chỉ sửa chỗ tả golden hiện hành.
+
+---
+
+#### Task 1: Guide khớp golden v4
+
+**Files:**
+- Modify: `pharma-lab/docs/guides/e2e-evaluation.md` (câu mở đầu "bộ golden 500 câu"; ví dụ tên run
+  `e2e-v2-*` chuyển sang `e2e-v4-*`; đoạn "Cặp model được chọn từ bảng retrieval v2... không cố định
+  trước" thay bằng cặp đã chốt)
+- Modify: `pharma-lab/docs/guides/e2e-golden-authoring.md` (mục multi_hop còn tả 150 câu và loại
+  `retrieval_miss`, `noisy_retry`; mục answerable còn 30 mỗi nhóm, colloquial 20, glossary 10; lát 60;
+  multi-turn 50 với quota 7/7/6; đoạn "Golden chỉ dùng cho run e2e khi lệnh trả `complete`")
+
+- [ ] **Step 1:** Sửa mọi con số theo `ANSWERABLE_GROUP_QUOTAS`, `SLICE_QUOTAS`, `MULTI_TURN_QUOTAS`,
+  `MULTI_HOP_QUOTAS` trong `pharma_lab/e2e/golden.py` và mục 3.6 của spec. Đoạn dược sĩ: ghi rằng
+  golden v4 dùng cho run e2e sau hai vòng duyệt bằng model, lệnh `pharmacist-*` dành cho vòng duyệt
+  dược sĩ đầy đủ nếu có (sửa theo câu trả lời của An, xem ghi chú).
+- [ ] **Step 2:** `grep -n "500 câu\|150 câu\|retrieval_miss\|noisy_retry\|pronoun 7" pharma-lab/docs/guides/*.md`
+  Expected: không còn dòng nào tả golden hiện hành bằng số cũ (dòng lịch sử ghi rõ "golden v1" thì được giữ).
+- [ ] **Step 3: Commit** `docs(pharma-lab): guides describe golden v4`
+
+## Phần 2. Rerank CPU Defaults Implementation Plan
 
 **Goal:** Đo lại reranker CPU ở `-ub 4096` với file `qwen3-reranker-4b-q8_0-vimed.gguf`, ghi mặc định mới vào `compose.local-models.yaml`, và sửa một dòng lỗi thời trong `pharma-lab/README.md`.
 
@@ -8,9 +52,9 @@
 
 **Tech Stack:** Docker Compose, llama.cpp `server-b10920`, pharma-lab CLI, tmux.
 
-**Spec:** `docs/superpowers/specs/2026-11-15-corpus-data-pipeline-design.md` (mục 4.5 và 6).
+**Spec:** `docs/superpowers/specs/2026-11-15-product-design.md (Phần C)` (mục 4.5 và 6).
 
-## Global Constraints
+### Global Constraints
 
 - Mọi server reranker chạy `--reranking --kv-unified -np <slots> -c <ub × (slots + 1)> -b <ub> -ub <ub>`, `-ub` tối thiểu 4096 (spec 4.5).
 - Backend local: `PHARMA_RETRIEVAL__RERANK__MAX_CONCURRENT = 1`, `MAX_CANDIDATES = 15`, timeout ít nhất 2 lần p95 CPU đo được (spec 3.7).
@@ -18,7 +62,7 @@
 - Lệnh chạy lâu chạy trong tmux; log rerank ở `pharma-lab/data/work/logs/rerank/<model>.log`.
 - Trước commit: `pre-commit run --all-files` từ gốc repo sạch; commit không có trailer Co-Authored-By.
 
-## Review Focus
+### Review Focus
 
 1. Mức `-ub 4096` không được báo `input is too large` cho chunk dài nhất của corpus hiện tại (khoảng 3.100 token): benchmark phải ghi trạng thái `ok`, không `invalid`.
 2. Timeout mới phải lớn hơn hoặc bằng 2 lần `latency_p95_seconds` của profile local, làm tròn lên.
@@ -26,7 +70,7 @@
 
 ---
 
-### Task 1: Đo lại reranker CPU ở `-ub 4096` (hỏi chủ dự án trước)
+#### Task 1: Đo lại reranker CPU ở `-ub 4096` (hỏi chủ dự án trước)
 
 **Files:**
 - Tạo (không commit, Git bỏ qua): `pharma-lab/data/cache/local_profiles/rerank/qwen3_reranker_4b_q8_0.json`
@@ -40,7 +84,7 @@ Expected: mức `(4, 4096, 1)` trạng thái `ok`; lệnh in cấu hình đượ
 
 - [ ] **Step 4: Chép số đo** (cặp/giây, p50, p95, số luồng) từ profile vào ghi chú cho Task 2. Nếu mức lỗi vì hết RAM, dừng và báo An kèm đuôi log server.
 
-### Task 2: Ghi mặc định mới vào compose và sửa README
+#### Task 2: Ghi mặc định mới vào compose và sửa README
 
 **Files:**
 - Modify: `compose.local-models.yaml` (khối `llama-reranker` và biến `RERANK_TIMEOUT_SECONDS` của `backend`)

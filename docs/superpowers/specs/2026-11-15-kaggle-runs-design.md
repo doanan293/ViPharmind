@@ -163,7 +163,7 @@ tài khoản), `pharma-lab/docs/guides/e2e-evaluation.md` (e2e), `pharma-lab/doc
 
 ## 4. Việc còn mở
 
-Plan `docs/superpowers/plans/2026-11-15-kaggle-runs-followups.md`:
+Plan `docs/superpowers/plans/2026-11-15-kaggle-runs.md`:
 
 - Nối lại shard mà tài khoản đã ghi trong `jobs.json` không còn nằm trong `--kaggle-account` thì lỗi
   `generator raised StopIteration` (`sessions.reserve_session_account` gọi `next(...)` trên quota của
@@ -194,7 +194,7 @@ cặp e2e sau 3 lần lỗi, cả hai còn trong mã.
 
 - `2026-11-15-evaluation-design.md`: harness e2e, golden, judge, benchmark và cách chọn cặp
   retrieval mà các run trên Kaggle dùng.
-- `2026-11-15-corpus-data-pipeline-design.md`: corpus, bundle, cache embedding và rerank, thiết kế
+- `2026-11-15-product-design.md` (Phần C): corpus, bundle, cache embedding và rerank, thiết kế
   rerank native (bản gốc §4.8–4.9 của quota sessions).
 - `2026-11-15-soict-paper-design.md`: bài mở rộng (spec cũ spec thiết kế bài mở rộng 2026-10-14 chứa Phụ lục B
   mà file này thay thế), camera-ready.

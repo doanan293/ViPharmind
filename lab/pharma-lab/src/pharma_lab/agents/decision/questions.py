@@ -1,7 +1,7 @@
 """Frozen question battery for the decision model and the agent decisions it drives.
 
 Maps the model's probabilities to the agent's decisions (spec v2 §2.1; drafts in
-docs/superpowers/specs/2026-12-08-research-findings.md §2).
+docs/superpowers/specs/2026-11-15-evaluation-design.md, phụ lục R §2).
 
 Questions are English; the Vietnamese content lives in the state. Keys are not sent to
 the model, so every instruction names what it asks about.

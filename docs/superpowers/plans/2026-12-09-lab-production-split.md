@@ -4,12 +4,17 @@ Spec: `docs/superpowers/specs/2026-12-09-lab-production-split-design.md`. Nhánh
 chi tiết ban đầu (27 task) nằm trong git history; file này chỉ giữ trạng thái và việc còn lại để phiên mới
 đọc là làm tiếp được.
 
-## Các spec/plan còn lại trong `docs/superpowers/`
+## Các spec/plan trong `docs/superpowers/` (mỗi spec một plan, cùng tên)
 
-- Phase 2, thực nghiệm (giữ nguyên, chưa làm hết): xem mục "Phase 2" bên dưới.
-- Thiết kế sản phẩm để tham chiếu: `specs/2026-11-15-{backend-agent-api,corpus-data-pipeline,frontend,product-accounts-orgs}-design.md`
-  (phần đã đổi có dòng "được thay bởi" ở đầu). Luật kiến trúc chung: `docs/engineering-guide.md`.
-- Các spec/plan đã xong và lỗi thời đã xoá; xem lại bằng `git log --diff-filter=D -- docs/superpowers`.
+| Tên | Spec | Plan |
+|---|---|---|
+| `2026-12-09-lab-production-split` | ranh giới lab/production, bundle v2, judge v2 (đã làm) | file này |
+| `2026-11-15-product` | sản phẩm: A tài khoản/tổ chức, B backend agent/API, C corpus/rerank, D frontend | việc nhỏ của code sản phẩm còn hoãn |
+| `2026-11-15-evaluation` | phase 2: benchmark, golden v4, ablation, phụ lục R research findings | guide golden v4, đo reranker CPU |
+| `2026-11-15-kaggle-runs` | chạy e2e trên Kaggle | nghiệm thu `--judge`, dọn dataset |
+
+Luật kiến trúc chung: `docs/engineering-guide.md`. Spec/plan đã xong và lỗi thời đã xoá; xem lại bằng
+`git log --diff-filter=D -- docs/superpowers`.
 
 ## Đã xong (code)
 
@@ -41,20 +46,13 @@ chi tiết ban đầu (27 task) nằm trong git history; file này chỉ giữ t
 - [ ] Frontend Playwright e2e (`npm run test:e2e` cần stack), build Docker image frontend (`devops/docker/frontend.Dockerfile`).
 - [ ] Spike judge `claude-code` 50 câu: cần một run mới có answers (run `e2e-smoke-react` dùng golden không còn lưu). Lệnh và bảng đo ở `lab/pharma-lab/docs/guides/judge-spike.md`. Sau spike: viết lại prompt judge v2 theo `docs/prompting-instruction.md`.
 
-**Việc nhỏ đã hoãn (không chặn)**
-- [ ] `scripts/check.py` nên dùng lại `corpus_check`; `count_release` dùng `exact=False`; log lỗi chưa map kèm `exc_info`; phần bằng chứng mất khi tải lại sau lỗi giữa câu trả lời.
-- [ ] Sau khi đổi model embedding phải publish lại mọi collection (alias di chuyển sang collection mới, rỗng đến lúc đó): ghi vào runbook vận hành.
-- [ ] Frontend: modulepreload cho chunk ngôn ngữ; `build-output.test.ts` build vào thư mục tạm; theme mirror cookie dùng Cookie Store API (Safari ≥ 18.4, Firefox ≥ 140), trình duyệt cũ chỉ còn cookie ký.
-- [ ] Mặc định llama.cpp trong settings/compose cho local và demo (chỉ chạy cục bộ), xác nhận chi phí cho publish kích hoạt qua API.
-- [ ] Kiểm `reasoning_effort="low"` cho GPT Luna trên proxy.
+**Việc nhỏ đã hoãn** (code backend/frontend/runbook): xem `plans/2026-11-15-product.md`.
 
 ## Phase 2: thực nghiệm (chạy tiếp sau khi tách xong)
 
-Không thuộc plan này, giữ nguyên: `specs/2026-11-15-evaluation-design.md` (§3.5 ablation, §3.7 D5, §8 dữ liệu),
-`plans/2026-11-15-evaluation-remaining.md`, `specs/2026-11-15-kaggle-runs-design.md` +
-`plans/2026-11-15-kaggle-runs-followups.md` (nghiệm thu `--judge` với job thật, dọn dataset Kaggle),
-`plans/2026-11-15-rerank-cpu-defaults.md` (đo reranker CPU), `specs/2026-12-08-research-findings.md`. Thứ tự đã
-chốt: A1, A2 → A3, A4 → B → C → D6, E; thêm D2, D4, D5 của bài mở rộng. Dữ liệu: `data pull` từ Kaggle
+Không thuộc plan này, giữ nguyên ở `specs/2026-11-15-evaluation-design.md` + `plans/2026-11-15-evaluation.md` và
+`specs/2026-11-15-kaggle-runs-design.md` + `plans/2026-11-15-kaggle-runs.md`. Thứ tự đã chốt: A1, A2 → A3, A4
+→ B → C → D6, E; thêm D2, D4, D5 của bài mở rộng. Dữ liệu: `data pull` từ Kaggle
 `doanvanan0209/vipharmind-data-v2`; kiểm bằng `cd lab/pharma-lab && uv run python tools/check_readiness.py`.
 
 ## Chạy lại các check
