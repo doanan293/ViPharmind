@@ -1,6 +1,37 @@
-# Thực nghiệm: việc còn lại (plan)
+# Thực nghiệm và bài báo: việc còn lại (plan)
 
-Spec: `docs/superpowers/specs/2026-11-15-evaluation-design.md`. Hai việc độc lập, làm theo thứ tự bất kỳ.
+Spec: `docs/superpowers/specs/2026-11-15-evaluation-design.md` (mục 3.9 là ma trận thí nghiệm, phụ lục R là nghiên cứu nền).
+
+## Bắt đầu từ đây (cập nhật 2026-12-09, dành cho phiên mới)
+
+Chủ dự án nói "tiếp tục làm paper" nghĩa là: **làm Phần 3 của file này** (ma trận H, A1–A4, B, C, D6, E1–E5,
+D2, D4, D5, rồi viết bài). Bài là SoICT 2026 đang được viết tiếp tại chỗ (không có "bài v2" riêng): nguồn ở
+`docs/report/`, số liệu chỉ lấy từ file báo cáo của run. Đợt tách lab/production đã xong (xem
+`plans/2026-12-09-lab-production-split.md`); mã thí nghiệm nằm trong `lab/pharma-lab/`, backend không liên quan.
+
+**Trạng thái:** dữ liệu, golden v4, tập hiệu chuẩn, mã đo và Kaggle đã sẵn sàng; **chưa có run e2e nào** trên golden v4.
+
+**Quyết định đã chốt (đừng hỏi lại):**
+- Chỉ dùng credential `codex` cho model thương mại (Anthropic và Google siết token thuê bao); Jev qua OpenRouter.
+- Model: Qwen3.5-9B (Kaggle, `enable_thinking=false`), GPT Luna (`--llm codex`, `reasoning_effort="none"`), GPT Sol làm trần (không quét τ).
+- Reasoning tắt cho mọi model; judge chính là model GPT qua proxy (backend `openai-compatible`), khác model đang trả lời.
+- Hiệu chuẩn Jev trên `judge_set_1000.jsonl` (1.000 câu, 129 thiếu bằng chứng); `data/` là gitignored.
+
+**Đang chặn (chủ dự án làm):**
+1. Credential `codex` hiện hỏng (`auth_unavailable`, token không hợp lệ); đăng nhập lại, gồm tài khoản Plus cho Sol (kiểm `/v1/models`; nếu thiếu Sol thì nâng ghim `eceasy/cli-proxy-api` lên `v8.1.19`).
+2. Khoá và credit OpenRouter cho Jev (Task 3.2, 3.3, 3.4 smoke, A3, A4, B).
+3. Giá `gpt-6-luna` và Sol, id Sol (Task 3.1).
+4. Quota Kaggle: `acc1`–`acc3` đặt lại 2026-12-12.
+
+**Làm được ngay, không chờ ai:**
+- Task 3.4 phần mã (cờ `--decision jev`, kernel nhận vai Jev) viết test trước, chưa cần khoá thật.
+- Phần 1 của file này (sửa số liệu cũ trong phụ lục F, G của spec: "500 câu", "150 câu", `e2e-v2-*`).
+- Task 3.10 viết các phần bài không cần số (Related Work, Methods theo golden v4, Limitations).
+- Task 3.5 (giá embedding/reranker của agent) nếu đọc được giá OpenRouter.
+
+**Thứ tự chạy khi mở khoá:** 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 (A1, A2) → 3.7 (A3, A4, B) → 3.8 (C, D6, E) → 3.9 (D2, D4, D5, có thể chạy song song 3.6 vì chỉ tốn quota Kaggle) → 3.10. Mỗi run chạy thử `--limit 20` trước.
+
+**Cách làm:** theo `AGENTS.md` (làm trực tiếp, không subagent-driven; test trước; chạy check của project đã đổi; agent được `git commit`, không `git push`, không dòng ghi công AI). Tick `[x]` vào plan khi xong việc và ghi lại số/đường dẫn run vào spec mục 3.9.
 
 ## Phần 1. Đánh giá: guide theo golden v4 Implementation Plan
 
