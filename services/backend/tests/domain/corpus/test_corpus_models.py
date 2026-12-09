@@ -22,6 +22,7 @@ from pharma_agent.domain.corpus.models import (
     releases_to_retire,
 )
 from pharma_agent.domain.corpus.ports import Embedder
+from pharma_agent.domain.retrieval.models import ColloquialMapping, TermAnnotation
 from tests.corpus_fixtures import (
     DOSAGE_SECTION,
     LEAFLET,
@@ -238,15 +239,15 @@ def test_bundle_digest_tracks_the_chunker_version() -> None:
 def test_chunk_ids_use_the_chunker_name_without_research_switches() -> None:
     bundle = small_bundle()
     manifest = bundle.manifest.model_copy(
-        update={"chunker_version": f"{CHUNKER_VERSION}+t1+plain"}
+        update={"chunker_version": f"{CHUNKER_VERSION}+t1+m6000"}
     )
 
     snapshot = build_snapshot(bundle.model_copy(update={"manifest": manifest}))
 
     assert identity_chunker_version("chunker-v2+t1+plain") == "chunker-v2"
-    assert snapshot.chunker_version == "chunker-v2+t1+plain"
+    assert snapshot.chunker_version == "chunker-v2+t1+m6000"
     assert {chunk.chunker_version for chunk in snapshot.chunks} == {
-        "chunker-v2+t1+plain"
+        "chunker-v2+t1+m6000"
     }
 
 
@@ -346,3 +347,71 @@ def test_snapshot_lists_at_most_ten_offending_chunks() -> None:
     assert "12 chunks" in message
     assert f"{PARACETAMOL}#109" in message
     assert f"{PARACETAMOL}#110" not in message
+
+
+def _rehashed(chunk: ChunkRecord, **changes: object) -> ChunkRecord:
+    """`chunk` with `changes` and a hash and id that match its texts, but not its fields."""
+    edited = chunk.model_copy(update=changes)
+    document_id = document_id_for(collection_id_for("formulary"), edited.document_key)
+    return edited.model_copy(
+        update={
+            "embedding_text_sha256": sha256_hex(edited.embedding_text),
+            "chunk_version_id": chunk_version_id(
+                document_id,
+                edited.section_keys,
+                edited.chunk_text,
+                edited.embedding_text,
+                CHUNKER_VERSION,
+            ),
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"term_annotations": [TermAnnotation(term="INR", vi=["chèn thêm"])]},
+        {"context_header": "Paracetamol > Tiêu đề sửa tay"},
+        {"colloquial": ColloquialMapping(key="x", aliases=["tên chèn thêm"])},
+    ],
+    ids=["term_annotations", "context_header", "colloquial"],
+)
+def test_snapshot_rejects_fields_the_embedding_text_was_not_composed_from(
+    changes: dict[str, object],
+) -> None:
+    bundle = small_bundle()
+    chunk = bundle.chunks[0]
+    edited = bundle.model_copy(
+        update={"chunks": [_rehashed(chunk, **changes), *bundle.chunks[1:]]}
+    )
+
+    with pytest.raises(CorpusImportError) as caught:
+        build_snapshot(edited)
+
+    message = str(caught.value)
+    assert f"{chunk.document_key}#{chunk.ordinal} ({chunk.chunk_version_id})" in message
+    assert "embedding_text does not match its context header" in message
+    assert "sha256" not in message and "chunk_version_id is not" not in message
+
+
+def test_snapshot_refuses_a_plain_research_bundle() -> None:
+    bundle = small_bundle()
+    manifest = bundle.manifest.model_copy(
+        update={"chunker_version": f"{CHUNKER_VERSION}+plain"}
+    )
+    plain = bundle.model_copy(
+        update={
+            "manifest": manifest,
+            "chunks": [
+                _rehashed(chunk, embedding_text=chunk.chunk_text)
+                for chunk in bundle.chunks
+            ],
+        }
+    )
+
+    with pytest.raises(CorpusImportError) as caught:
+        build_snapshot(plain)
+
+    message = str(caught.value)
+    assert "chunker-v2+plain is a research-only variant" in message
+    assert "production does not import" in message

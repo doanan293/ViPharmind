@@ -27,6 +27,7 @@ from pharma_agent.domain.corpus.bundle import (
     SourceInfo,
 )
 from pharma_agent.domain.corpus.chunking import CHUNKER_VERSION
+from pharma_agent.domain.corpus.enrichment import compose_embedding_text
 from pharma_agent.domain.corpus.identity import chunk_version_id, sha256_hex
 from pharma_agent.domain.corpus.models import (
     CorpusSnapshot,
@@ -304,8 +305,18 @@ def build_small_embeddings(bundle: KnowledgeBundle) -> dict[str, list[float]]:
 def reidentified(
     chunk: ChunkRecord, collection_key: str, **changes: object
 ) -> ChunkRecord:
-    """`chunk` with `changes`, its embedding hash and id recomputed from the content."""
+    """`chunk` with `changes`; its embedding text, hash and id follow the content."""
     edited = chunk.model_copy(update=changes)
+    edited = edited.model_copy(
+        update={
+            "embedding_text": compose_embedding_text(
+                context_header=edited.context_header,
+                chunk_text=edited.chunk_text,
+                colloquial=edited.colloquial,
+                terms=edited.term_annotations,
+            )
+        }
+    )
     return edited.model_copy(
         update={
             "embedding_text_sha256": sha256_hex(edited.embedding_text),
@@ -384,7 +395,6 @@ def with_section_text(
         chunk,
         bundle.manifest.collection.key,
         chunk_text=f"{chunk.chunk_text}\n\n{extra}",
-        embedding_text=f"{chunk.embedding_text}\n\n{extra}",
     )
     return bundle.model_copy(update={"chunks": chunks})
 

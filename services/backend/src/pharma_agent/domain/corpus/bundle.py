@@ -221,7 +221,7 @@ class ChunkRecord(BaseModel):
     the document. The backend chunker produces the same records for authored documents.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
 
     chunk_version_id: uuid.UUID
     document_key: str

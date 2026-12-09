@@ -19,6 +19,7 @@ from pharma_agent.domain.corpus.bundle import (
     GlossaryEntry,
     KnowledgeBundle,
 )
+from pharma_agent.domain.corpus.enrichment import compose_embedding_text
 from pharma_agent.domain.corpus.identity import (
     CORPUS_NAMESPACE,
     canonical_json,
@@ -293,11 +294,42 @@ def identity_chunker_version(chunker_version: str) -> str:
     return chunker_version.split("+", 1)[0]
 
 
+# Research variant of the lab chunker that indexes the chunk text without enrichment.
+PLAIN_SWITCH = "+plain"
+
+
+def _composed_text_problem(chunk: ChunkRecord, chunker_version: str) -> str | None:
+    """Problem when `embedding_text` is not composed from the chunk's own fields.
+
+    The backend stores the fields, not the embedding text, and rebuilds it from them;
+    text composed otherwise would not match the vectors keyed by its hash.
+    """
+    composed = compose_embedding_text(
+        context_header=chunk.context_header,
+        chunk_text=chunk.chunk_text,
+        colloquial=chunk.colloquial,
+        terms=chunk.term_annotations,
+    )
+    if composed == chunk.embedding_text:
+        return None
+    if PLAIN_SWITCH in chunker_version:
+        return (
+            f"embedding_text is not composed from its fields: {chunker_version} is a "
+            "research-only variant that production does not import"
+        )
+    return (
+        "embedding_text does not match its context header, terms and colloquial names"
+    )
+
+
 def _chunk_problems(
-    chunk: ChunkRecord, document_id: uuid.UUID, chunker: str
+    chunk: ChunkRecord, document_id: uuid.UUID, chunker_version: str
 ) -> list[str]:
-    """What is wrong with `chunk`'s hash or id, recomputed from its content."""
+    """What is wrong with `chunk`'s hash, id or embedding text, recomputed from it."""
     problems: list[str] = []
+    composed = _composed_text_problem(chunk, chunker_version)
+    if composed is not None:
+        problems.append(composed)
     if sha256_hex(chunk.embedding_text) != chunk.embedding_text_sha256:
         problems.append("embedding_text_sha256 does not match embedding_text")
     expected = chunk_version_id(
@@ -305,7 +337,7 @@ def _chunk_problems(
         chunk.section_keys,
         chunk.chunk_text,
         chunk.embedding_text,
-        chunker,
+        identity_chunker_version(chunker_version),
     )
     if chunk.chunk_version_id != expected:
         problems.append(f"chunk_version_id is not {expected}")
@@ -313,7 +345,9 @@ def _chunk_problems(
 
 
 def _check_chunks(
-    chunks: Sequence[ChunkRecord], document_ids: dict[str, uuid.UUID], chunker: str
+    chunks: Sequence[ChunkRecord],
+    document_ids: dict[str, uuid.UUID],
+    chunker_version: str,
 ) -> None:
     """Refuse chunks of unknown documents, edited content or a wrong id.
 
@@ -327,7 +361,7 @@ def _check_chunks(
         problems = (
             [f"unknown document {chunk.document_key}"]
             if document_id is None
-            else _chunk_problems(chunk, document_id, chunker)
+            else _chunk_problems(chunk, document_id, chunker_version)
         )
         if problems:
             offending.append(
@@ -371,8 +405,9 @@ def build_snapshot(bundle: KnowledgeBundle) -> CorpusSnapshot:
     Raises:
         CorpusImportError: a chunk names an unknown document, its
             ``embedding_text_sha256`` is not the sha256 of its ``embedding_text``, its
-            ``chunk_version_id`` is not the one its content gives, or two chunks share
-            an id. Nothing is stored for a refused bundle.
+            ``chunk_version_id`` is not the one its content gives, its
+            ``embedding_text`` is not composed from its header, terms and colloquial
+            names (as in research ``+plain`` bundles), or two chunks share an id. Nothing is stored for a refused bundle.
     """
     manifest = bundle.manifest
     # Without an owner the collection is the public system corpus. A collection a user
@@ -395,9 +430,7 @@ def build_snapshot(bundle: KnowledgeBundle) -> CorpusSnapshot:
         for record in bundle.documents
     ]
     document_ids = {document.key: document.id for document in documents}
-    _check_chunks(
-        bundle.chunks, document_ids, identity_chunker_version(manifest.chunker_version)
-    )
+    _check_chunks(bundle.chunks, document_ids, manifest.chunker_version)
 
     chunks: dict[uuid.UUID, ChunkVersion] = {}
     for record in bundle.chunks:
