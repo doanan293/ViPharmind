@@ -8,15 +8,9 @@ with the same chunker, so one bundle is one release whose id derives from its di
 import uuid
 from collections.abc import Sequence
 
-from pharma_lab.bundle.chunker import (
-    ChunkDraft,
-    canonical_json,
-    chunk_document,
-    collection_id_for,
-    document_id_for,
-    sha256_hex,
-)
-from pharma_lab.bundle.contract import KnowledgeBundle, SectionRecord
+from pharma_lab.bundle.chunker import canonical_json, collection_id_for, sha256_hex
+from pharma_lab.bundle.chunks import bundle_chunks
+from pharma_lab.bundle.contract import BUNDLE_SCHEMA_VERSION, KnowledgeBundle
 from pharma_lab.common.identity import release_id_for_bundle
 from pharma_lab.retrieval.engine.models import (
     ChunkRecord,
@@ -31,9 +25,16 @@ def bundle_digest(bundle: KnowledgeBundle) -> str:
 
     The rest of the manifest and precomputed vectors are excluded.
     """
+    is_v2 = bundle.manifest.schema_version == BUNDLE_SCHEMA_VERSION
+    # A v2 bundle is its chunks; a v1 bundle's chunks follow from sections and chunking.
     content = {
         "documents": [record.model_dump(mode="json") for record in bundle.documents],
         "sections": [record.model_dump(mode="json") for record in bundle.sections],
+        **(
+            {"chunks": [record.model_dump(mode="json") for record in bundle.chunks]}
+            if is_v2
+            else {}
+        ),
         "glossary": [entry.model_dump(mode="json") for entry in bundle.glossary],
         "colloquial_mappings": [
             mapping.model_dump(mode="json") for mapping in bundle.colloquial_mappings
@@ -42,39 +43,6 @@ def bundle_digest(bundle: KnowledgeBundle) -> str:
         "chunking": bundle.manifest.chunking.model_dump(mode="json"),
     }
     return sha256_hex(canonical_json(content))
-
-
-def bundle_chunks(bundle: KnowledgeBundle) -> list[ChunkDraft]:
-    """Every chunk of `bundle`, document by document in the order the backend imports.
-
-    Raises:
-        ValueError: When a section names a document the bundle does not have.
-    """
-    records = {record.key: record for record in bundle.documents}
-    collection_id = collection_id_for(bundle.manifest.collection.key)
-    chunking = bundle.manifest.chunking
-    sections_by_document: dict[str, list[SectionRecord]] = {}
-    for section in bundle.sections:
-        if section.document_key not in records:
-            raise ValueError(
-                f"section {section.key} references unknown document "
-                f"{section.document_key}"
-            )
-        sections_by_document.setdefault(section.document_key, []).append(section)
-    return [
-        draft
-        for document_key, members in sections_by_document.items()
-        for draft in chunk_document(
-            document_id_for(collection_id, document_key),
-            records[document_key],
-            members,
-            bundle.glossary,
-            bundle.colloquial_mappings,
-            target_chars=chunking.target_chars,
-            max_chars=chunking.max_chars,
-            enrichment=chunking.enrichment,
-        )
-    ]
 
 
 class BundleCorpusReader:

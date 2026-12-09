@@ -13,12 +13,11 @@ import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from functools import cache
 
-from pydantic import BaseModel, ConfigDict
-
 from pharma_lab.bundle.contract import (
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
     BlockKind,
+    ChunkRecord,
     ColloquialMapping,
     ColloquialMappingRecord,
     DocumentRecord,
@@ -277,24 +276,8 @@ _LAST_WORD_RE = re.compile(r"\s+\S*$")
 _TABLE_HEADER_ROWS = 2
 
 
-class ChunkDraft(BaseModel):
-    """One chunk of a document: whole consecutive sections, or one part of a long section."""
-
-    model_config = ConfigDict(frozen=True)
-
-    chunk_version_id: uuid.UUID
-    document_key: str
-    ordinal: int
-    section_keys: list[str]
-    headings: list[str]
-    chunk_text: str
-    context_header: str
-    embedding_text: str
-    embedding_text_sha256: str
-    start_page: int | None
-    end_page: int | None
-    term_annotations: list[TermAnnotation]
-    colloquial: ColloquialMapping | None
+# The chunk of the bundle file and the chunker's output are one model.
+ChunkDraft = ChunkRecord
 
 
 def split_oversized_paragraph(paragraph: str, max_chars: int) -> list[str]:

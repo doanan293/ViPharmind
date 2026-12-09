@@ -1,6 +1,5 @@
 import json
 from collections import Counter
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,18 +12,14 @@ runner = CliRunner()
 
 
 def test_evaluation_build_derives_chunks_from_the_bundle(tmp_path, monkeypatch):
-    from pharma_lab.bundle.export import ExportRequest, export_bundle
+    from pathlib import Path
+
+    from tests.legacy_bundle import export_legacy_bundle
+
     from pharma_lab.evaluation.build_dataset import EvaluationBuildResult
 
     fixture = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
-    export_bundle(
-        ExportRequest(
-            rag_final_dir=fixture,
-            glossary_path=fixture / "term_glossary.json",
-            mappings_path=fixture / "colloquial_mappings.json",
-            output_dir=tmp_path / "bundle",
-        )
-    )
+    export_legacy_bundle(tmp_path / "bundle")
     captured = {}
 
     def fake_build(request):

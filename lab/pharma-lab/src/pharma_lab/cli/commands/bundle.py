@@ -8,6 +8,8 @@ import typer
 from pharma_lab.bundle.contract import (
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
+    BundleChunking,
+    BundleError,
     BundleValidationError,
 )
 from pharma_lab.bundle.embed import BundleEmbedRequest, embed_bundle
@@ -53,6 +55,9 @@ def export_command(
     glossary: Path = SOURCES_DIR / "term_glossary.json",
     mappings: Path = SOURCES_DIR / "colloquial_mappings.json",
     force: bool = False,
+    target_chars: int = TARGET_CHUNK_CHARS,
+    max_chars: int = MAX_CHUNK_CHARS,
+    enrichment: bool = True,
 ) -> CommandResult:
     try:
         result = export_bundle(
@@ -62,6 +67,11 @@ def export_command(
                 mappings_path=mappings,
                 output_dir=output,
                 force=force,
+                chunking=BundleChunking(
+                    target_chars=target_chars,
+                    max_chars=max_chars,
+                    enrichment=enrichment,
+                ),
             )
         )
     except BundleValidationError as exc:
@@ -72,7 +82,9 @@ def export_command(
         artifact=output,
         details={
             "documents": result.manifest.document_count,
-            "sections": result.manifest.section_count,
+            "sections": len(result.sections),
+            "chunks": result.manifest.chunk_count,
+            "chunker_version": result.manifest.chunker_version,
             "skipped_sections": list(result.skipped_sections),
         },
     )
@@ -90,7 +102,13 @@ def export(
     mappings: Annotated[Path, typer.Option("--mappings")] = SOURCES_DIR
     / "colloquial_mappings.json",
     force: Annotated[bool, typer.Option("--force")] = False,
+    target_chars: Annotated[
+        int, typer.Option("--target-chars", min=1)
+    ] = TARGET_CHUNK_CHARS,
+    max_chars: Annotated[int, typer.Option("--max-chars", min=1)] = MAX_CHUNK_CHARS,
+    enrichment: Annotated[bool, typer.Option("--enrichment/--no-enrichment")] = True,
 ) -> None:
+    """Write a v2 bundle with its chunks; the chunking switches are research options."""
     run_handler(
         state_from_context(ctx),
         lambda: export_command(
@@ -99,6 +117,9 @@ def export(
             glossary=glossary,
             mappings=mappings,
             force=force,
+            target_chars=target_chars,
+            max_chars=max_chars,
+            enrichment=enrichment,
         ),
     )
 
@@ -240,6 +261,8 @@ def rechunk_command(
         )
     except BundleValidationError as exc:
         raise invalid_bundle(exc) from exc
+    except BundleError as exc:
+        raise ValueError(str(exc)) from exc
     return CommandResult(
         command="bundle rechunk",
         status=CommandStatus.COMPLETE,
@@ -250,7 +273,8 @@ def rechunk_command(
             "max_chars": manifest.chunking.max_chars,
             "enrichment": manifest.chunking.enrichment,
             "documents": manifest.document_count,
-            "sections": manifest.section_count,
+            "chunks": manifest.chunk_count,
+            "chunker_version": manifest.chunker_version,
         },
     )
 

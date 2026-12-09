@@ -1,15 +1,24 @@
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from tests.legacy_bundle import export_legacy_bundle
 
-from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
+from pharma_lab.bundle.chunker import chunk_document, collection_id_for, document_id_for
+from pharma_lab.bundle.chunks import (
+    bundle_chunks,
+    gold_chunk_label,
+    iter_document_chunks,
+)
 from pharma_lab.bundle.contract import (
     BUNDLE_SCHEMA_VERSION,
     BlockKind,
     BundleChunking,
     BundleCollection,
+    BundleValidationError,
+    ChunkRecord,
     ColloquialMappingRecord,
     DocumentKind,
     KnowledgeBundle,
@@ -74,20 +83,22 @@ def test_export_groups_documents_and_keeps_section_keys(tmp_path: Path) -> None:
         title="Tờ hướng dẫn sử dụng",
         url=None,
     )
-    assert [section.key for section in bundle.sections] == [
+    assert [section.key for section in result.sections] == [
         DOSAGE,
         "drug:paracetamol:chong-chi-dinh",
         BRAND_INDEX_SECTION_ID,
         HAPACOL,
         PANADOL,
     ]
-    assert [section.ordinal for section in bundle.sections] == [1, 2, 1, 1, 1]
+    assert [section.ordinal for section in result.sections] == [1, 2, 1, 1, 1]
     assert result.skipped_sections == ()
     assert result.manifest.schema_version == BUNDLE_SCHEMA_VERSION
     assert result.manifest.collection == BundleCollection(
         key=COLLECTION_KEY, title=COLLECTION_TITLE
     )
-    assert (result.manifest.document_count, result.manifest.section_count) == (4, 5)
+    assert result.manifest.document_count == 4
+    assert result.manifest.chunk_count == len(bundle.chunks)
+    assert result.manifest.chunker_version == "chunker-v2"
     # The chunking is written out, so the bundle says how the backend will chunk it.
     assert result.manifest.chunking == BundleChunking()
     written = json.loads((tmp_path / "bundle" / "manifest.json").read_text("utf-8"))
@@ -106,8 +117,8 @@ def test_export_groups_documents_and_keeps_section_keys(tmp_path: Path) -> None:
 
 
 def test_export_maps_block_kinds_retrieval_and_pages(tmp_path: Path) -> None:
-    _, bundle = _export(tmp_path)
-    sections = {section.key: section for section in bundle.sections}
+    result, _ = _export(tmp_path)
+    sections = {section.key: section for section in result.sections}
 
     dosage = sections[DOSAGE]
     assert [block.kind for block in dosage.blocks] == [BlockKind.PROSE, BlockKind.TABLE]
@@ -161,7 +172,7 @@ def test_export_refuses_to_overwrite_without_force(tmp_path: Path) -> None:
     with pytest.raises(FileExistsError, match="--force"):
         export_bundle(_request(tmp_path / "bundle"))
     replaced = export_bundle(_request(tmp_path / "bundle", force=True))
-    assert replaced.manifest.section_count == 5
+    assert replaced.manifest.chunk_count > 0
 
 
 def test_leaflet_blocks_keep_pipe_tables_apart() -> None:
@@ -186,9 +197,7 @@ def test_iter_document_chunks_runs_backend_chunker(tmp_path: Path) -> None:
     items = list(iter_document_chunks(bundle))
 
     assert [item.document.key for item in items] == [d.key for d in bundle.documents]
-    assert [s.key for item in items for s in item.sections] == [
-        s.key for s in bundle.sections
-    ]
+    assert [draft for item in items for draft in item.drafts] == bundle.chunks
     assert [draft.ordinal for draft in items[0].drafts] == list(
         range(1, len(items[0].drafts) + 1)
     )
@@ -236,7 +245,7 @@ def test_export_groups_leaflet_subsections_under_one_document(tmp_path: Path) ->
             ),
         ):
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    export_bundle(
+    result = export_bundle(
         ExportRequest(
             rag_final_dir=rag_final,
             glossary_path=FIXTURE / "term_glossary.json",
@@ -249,7 +258,7 @@ def test_export_groups_leaflet_subsections_under_one_document(tmp_path: Path) ->
     documents = {document.key: document for document in bundle.documents}
     assert documents[EFFERALGAN].kind is DocumentKind.LEAFLET
     assert documents[EFFERALGAN].title == _EFFERALGAN_TITLE
-    subsections = [s for s in bundle.sections if s.document_key == EFFERALGAN]
+    subsections = [s for s in result.sections if s.document_key == EFFERALGAN]
     assert [s.key for s in subsections] == [
         f"{EFFERALGAN}:01-thanh-phan",
         f"{EFFERALGAN}:02-cach-dung-lieu-dung",
@@ -298,3 +307,68 @@ def test_leaflet_body_drops_the_page_title_and_the_own_heading_line() -> None:
     assert leaflet_body(text) == "Levocarnitin 1,0 g."
     assert leaflet_body("# X\n\n#### - Quá liều\n\nGây tiêu chảy.") == "Gây tiêu chảy."
     assert leaflet_body("Chỉ một đoạn.") == "Chỉ một đoạn."
+
+
+def test_export_writes_v2_chunks(tmp_path: Path) -> None:
+    result, bundle = _export(tmp_path)
+    directory = tmp_path / "bundle"
+
+    assert result.manifest.schema_version == "knowledge-bundle/v2"
+    assert not (directory / "sections.jsonl").exists()
+    assert bundle.sections == []
+    expected = [
+        draft
+        for document in bundle.documents
+        for draft in chunk_document(
+            document_id_for(collection_id_for(COLLECTION_KEY), document.key),
+            document,
+            [s for s in result.sections if s.document_key == document.key],
+            bundle.glossary,
+            bundle.colloquial_mappings,
+        )
+    ]
+    assert expected
+    assert bundle.chunks == expected
+    lines = (directory / "chunks.jsonl").read_text("utf-8").splitlines()
+    assert [ChunkRecord.model_validate_json(line) for line in lines] == expected
+
+
+def test_export_records_the_chunker_switches_in_the_manifest(tmp_path: Path) -> None:
+    request = replace(
+        _request(tmp_path / "bundle"),
+        chunking=BundleChunking(target_chars=1, enrichment=False),
+    )
+
+    result = export_bundle(request)
+    bundle = read_bundle(tmp_path / "bundle")
+
+    assert result.manifest.chunker_version == "chunker-v2+t1+plain"
+    assert bundle.manifest.chunking == BundleChunking(target_chars=1, enrichment=False)
+    # One chunk per section, each indexed as its bare text.
+    assert len(bundle.chunks) == len(result.sections)
+    assert all(c.embedding_text == c.chunk_text for c in bundle.chunks)
+
+
+def test_read_bundle_rejects_a_v2_chunk_with_a_wrong_text_hash(tmp_path: Path) -> None:
+    _export(tmp_path)
+    path = tmp_path / "bundle" / "chunks.jsonl"
+    first, *rest = path.read_text("utf-8").splitlines()
+    record = json.loads(first)
+    record["embedding_text"] += " changed"
+    path.write_text("\n".join([json.dumps(record), *rest]) + "\n", encoding="utf-8")
+
+    with pytest.raises(BundleValidationError) as error:
+        read_bundle(tmp_path / "bundle")
+
+    assert any("embedding_text_sha256" in problem for problem in error.value.problems)
+
+
+def test_a_v1_and_a_v2_bundle_of_the_same_content_have_the_same_chunks(
+    tmp_path: Path,
+) -> None:
+    _, v2 = _export(tmp_path)
+    v1 = read_bundle(export_legacy_bundle(tmp_path / "legacy"))
+
+    assert v1.manifest.schema_version == "knowledge-bundle/v1"
+    assert v1.chunks == []
+    assert bundle_chunks(v1) == bundle_chunks(v2) == v2.chunks

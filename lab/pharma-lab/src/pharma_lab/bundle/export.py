@@ -1,4 +1,4 @@
-"""Map a published corpus build (`rag-final/`) to a knowledge-bundle/v1 directory."""
+"""Map a published corpus build (`rag-final/`) to a knowledge-bundle/v2 directory."""
 
 from __future__ import annotations
 
@@ -11,9 +11,12 @@ from pathlib import Path
 from typing import Any
 
 from pharma_lab.artifacts.manifest import iter_jsonl_objects
+from pharma_lab.bundle.chunks import chunk_sections, chunker_version_label
 from pharma_lab.bundle.contract import (
+    BUNDLE_SCHEMA_VERSION,
     BlockKind,
     BlockRecord,
+    BundleChunking,
     BundleCollection,
     BundleGenerator,
     BundleManifest,
@@ -50,12 +53,15 @@ class ExportRequest:
     mappings_path: Path
     output_dir: Path
     force: bool = False
+    chunking: BundleChunking = field(default_factory=BundleChunking)
 
 
 @dataclass(frozen=True)
 class ExportResult:
     manifest: BundleManifest
     skipped_sections: tuple[str, ...]
+    # The sections the chunks were made from; the v2 bundle does not carry them.
+    sections: tuple[SectionRecord, ...] = ()
 
 
 @dataclass
@@ -174,9 +180,9 @@ def export_bundle(request: ExportRequest) -> ExportResult:
         if is_leaflet:
             mappings.add_leaflet(section_key, document.title)
 
-    bundle = KnowledgeBundle(
+    unchunked = KnowledgeBundle(
         manifest=BundleManifest(
-            schema_version="knowledge-bundle/v1",
+            schema_version=BUNDLE_SCHEMA_VERSION,
             collection=BundleCollection(key=COLLECTION_KEY, title=COLLECTION_TITLE),
             generator=BundleGenerator(
                 name="pharma-lab",
@@ -185,7 +191,8 @@ def export_bundle(request: ExportRequest) -> ExportResult:
             ),
             source_digests=_source_digests(build_manifest),
             document_count=len(documents),
-            section_count=len(sections),
+            chunker_version=chunker_version_label(request.chunking),
+            chunking=request.chunking,
             files={},
         ),
         documents=list(documents.values()),
@@ -193,8 +200,11 @@ def export_bundle(request: ExportRequest) -> ExportResult:
         glossary=_glossary(request.glossary_path),
         colloquial_mappings=mappings.records(),
     )
+    bundle = unchunked.model_copy(update={"chunks": chunk_sections(unchunked)})
     manifest = write_validated_bundle(bundle, output_dir)
-    return ExportResult(manifest=manifest, skipped_sections=tuple(skipped))
+    return ExportResult(
+        manifest=manifest, skipped_sections=tuple(skipped), sections=tuple(sections)
+    )
 
 
 class _MappingCollector:

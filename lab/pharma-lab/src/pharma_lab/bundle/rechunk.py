@@ -4,11 +4,14 @@ per section (D7) or no chunk enrichment (D2)."""
 from dataclasses import dataclass
 from pathlib import Path
 
+from pharma_lab.bundle.chunks import chunk_sections, chunker_version_label
 from pharma_lab.bundle.contract import (
+    BUNDLE_SCHEMA_VERSION,
     MAX_CHUNK_CHARS,
     TARGET_CHUNK_CHARS,
     BundleChunking,
     BundleCollection,
+    BundleError,
     BundleManifest,
 )
 from pharma_lab.bundle.files import read_bundle
@@ -35,20 +38,30 @@ def rechunk_bundle(request: RechunkRequest) -> BundleManifest:
     if Path(request.output_dir).resolve() == Path(request.bundle_dir).resolve():
         raise ValueError("rechunk output must differ from the source bundle")
     source = read_bundle(request.bundle_dir)
+    if not source.sections:
+        raise BundleError(
+            "rechunk needs a bundle with sections; export the bundle from rag-final "
+            "with the chunking switches instead"
+        )
+    chunking = BundleChunking(
+        target_chars=request.target_chars,
+        max_chars=request.max_chars,
+        enrichment=request.enrichment,
+    )
     manifest = source.manifest.model_copy(
         update={
+            "schema_version": BUNDLE_SCHEMA_VERSION,
             "collection": BundleCollection(
                 key=request.collection_key, title=request.collection_title
             ),
-            "chunking": BundleChunking(
-                target_chars=request.target_chars,
-                max_chars=request.max_chars,
-                enrichment=request.enrichment,
-            ),
+            "chunking": chunking,
+            "chunker_version": chunker_version_label(chunking),
             "files": {},
             "embeddings": [],
         }
     )
+    renamed = source.model_copy(update={"manifest": manifest})
+    chunks = chunk_sections(renamed)
     return write_validated_bundle(
-        source.model_copy(update={"manifest": manifest}), request.output_dir
+        renamed.model_copy(update={"chunks": chunks}), request.output_dir
     )

@@ -1,13 +1,13 @@
 from pathlib import Path
 
+from tests.legacy_bundle import export_legacy_bundle
+
 from pharma_lab.bundle.evaluation_chunks import (
     evaluation_chunk_rows,
     write_evaluation_chunks,
 )
-from pharma_lab.bundle.export import ExportRequest, export_bundle
 from pharma_lab.bundle.files import read_bundle
 
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
 FIELDS_READ_BY_THE_BUILDERS = (
     "chunk_id",
     "document_id",
@@ -29,15 +29,7 @@ FIELDS_READ_BY_THE_BUILDERS = (
 
 
 def _bundle_dir(tmp_path: Path) -> Path:
-    export_bundle(
-        ExportRequest(
-            rag_final_dir=FIXTURE,
-            glossary_path=FIXTURE / "term_glossary.json",
-            mappings_path=FIXTURE / "colloquial_mappings.json",
-            output_dir=tmp_path / "bundle",
-        )
-    )
-    return tmp_path / "bundle"
+    return export_legacy_bundle(tmp_path / "bundle")
 
 
 def test_rows_name_the_document_and_every_section_in_the_chunk(tmp_path: Path) -> None:

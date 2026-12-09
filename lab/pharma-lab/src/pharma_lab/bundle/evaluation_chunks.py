@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from pharma_lab.bundle.chunks import gold_chunk_label, iter_document_chunks
-from pharma_lab.bundle.contract import BlockKind, DocumentKind, KnowledgeBundle
+from pharma_lab.bundle.contract import (
+    BlockKind,
+    BundleError,
+    DocumentKind,
+    KnowledgeBundle,
+)
 
 CONTENT_TYPES: dict[DocumentKind, str] = {
     DocumentKind.DRUG_MONOGRAPH: "drug_monograph",
@@ -20,6 +25,11 @@ LIST_KINDS = {BlockKind.LIST, BlockKind.INDEX_ENTRIES}
 def evaluation_chunk_rows(bundle: KnowledgeBundle) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for item in iter_document_chunks(bundle):
+        if item.drafts and not item.sections:
+            raise BundleError(
+                "evaluation chunk rows need the sections' block kinds, which a "
+                "knowledge-bundle/v2 does not carry"
+            )
         kinds = {
             section.key: {block.kind for block in section.blocks}
             for section in item.sections

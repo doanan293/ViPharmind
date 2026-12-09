@@ -1,26 +1,16 @@
 from pathlib import Path
 
 import pytest
+from tests.legacy_bundle import export_legacy_bundle
 
 from pharma_lab.bundle.chunks import iter_document_chunks
-from pharma_lab.bundle.contract import BundleChunking, BundleCollection
-from pharma_lab.bundle.export import ExportRequest, export_bundle
+from pharma_lab.bundle.contract import BundleChunking, BundleCollection, BundleError
 from pharma_lab.bundle.files import read_bundle
 from pharma_lab.bundle.rechunk import RechunkRequest, rechunk_bundle
 
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
-
 
 def _bundle_dir(tmp_path: Path) -> Path:
-    export_bundle(
-        ExportRequest(
-            rag_final_dir=FIXTURE,
-            glossary_path=FIXTURE / "term_glossary.json",
-            mappings_path=FIXTURE / "colloquial_mappings.json",
-            output_dir=tmp_path / "bundle",
-        )
-    )
-    return tmp_path / "bundle"
+    return export_legacy_bundle(tmp_path / "bundle")
 
 
 def _request(source: Path, output: Path) -> RechunkRequest:
@@ -52,10 +42,10 @@ def test_rechunk_copies_the_content_under_a_new_collection_and_chunking(
     assert not (tmp_path / "sections" / "embeddings").exists()
     assert rechunked.manifest.source_digests == original.manifest.source_digests
     assert rechunked.manifest.generator == original.manifest.generator
-    assert (rechunked.documents, rechunked.sections) == (
-        original.documents,
-        original.sections,
-    )
+    assert rechunked.manifest.schema_version == "knowledge-bundle/v2"
+    assert rechunked.manifest.chunker_version == "chunker-v2+t1"
+    assert rechunked.documents == original.documents
+    assert len(rechunked.chunks) == len(original.sections)
     assert (rechunked.glossary, rechunked.colloquial_mappings) == (
         original.glossary,
         original.colloquial_mappings,
@@ -115,3 +105,11 @@ def test_rechunk_without_enrichment_indexes_the_bare_chunk_text(tmp_path: Path) 
     assert [d.chunk_text for d in plain] == [d.chunk_text for d in enriched]
     assert all(d.embedding_text == d.chunk_text for d in plain)
     assert any(d.embedding_text != d.chunk_text for d in enriched)
+
+
+def test_rechunk_refuses_a_v2_bundle_without_sections(tmp_path: Path) -> None:
+    source = _bundle_dir(tmp_path)
+    rechunk_bundle(_request(source, tmp_path / "sections"))
+
+    with pytest.raises(BundleError, match="needs a bundle with sections"):
+        rechunk_bundle(_request(tmp_path / "sections", tmp_path / "again"))

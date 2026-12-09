@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
+from tests.legacy_bundle import export_legacy_bundle
 from typer.testing import CliRunner
 
 from pharma_lab.bundle.corpus_text import CorpusText, chunk_texts, load_corpus_text
-from pharma_lab.bundle.export import ExportRequest, export_bundle
 from pharma_lab.bundle.files import read_bundle
 from pharma_lab.cli.app import app
 from pharma_lab.e2e.conversational import PHENOMENA
@@ -451,14 +451,7 @@ def test_build_reports_every_problem_and_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_corpus_text_reads_sections_and_titles_from_a_bundle(tmp_path: Path) -> None:
-    export_bundle(
-        ExportRequest(
-            rag_final_dir=FIXTURE,
-            glossary_path=FIXTURE / "term_glossary.json",
-            mappings_path=FIXTURE / "colloquial_mappings.json",
-            output_dir=tmp_path / "bundle",
-        )
-    )
+    export_legacy_bundle(tmp_path / "bundle")
 
     corpus = load_corpus_text(tmp_path / "bundle")
 
@@ -475,14 +468,7 @@ def test_corpus_text_reads_sections_and_titles_from_a_bundle(tmp_path: Path) -> 
 
 
 def test_cli_builds_the_golden_set(tmp_path: Path) -> None:
-    export_bundle(
-        ExportRequest(
-            rag_final_dir=FIXTURE,
-            glossary_path=FIXTURE / "term_glossary.json",
-            mappings_path=FIXTURE / "colloquial_mappings.json",
-            output_dir=tmp_path / "bundle",
-        )
-    )
+    export_legacy_bundle(tmp_path / "bundle")
     (tmp_path / "authoring").mkdir()
     write_batch(tmp_path / "authoring" / "a.authored.jsonl", [answerable()])
     gold = tmp_path / "gold.jsonl"
@@ -512,14 +498,7 @@ def test_cli_builds_the_golden_set(tmp_path: Path) -> None:
 
 
 def test_cli_checks_one_batch(tmp_path: Path) -> None:
-    export_bundle(
-        ExportRequest(
-            rag_final_dir=FIXTURE,
-            glossary_path=FIXTURE / "term_glossary.json",
-            mappings_path=FIXTURE / "colloquial_mappings.json",
-            output_dir=tmp_path / "bundle",
-        )
-    )
+    export_legacy_bundle(tmp_path / "bundle")
     corpus = load_corpus_text(tmp_path / "bundle")
     section, text = next(iter(corpus.sections.items()))
     fact = {

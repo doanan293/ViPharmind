@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.legacy_bundle import export_legacy_bundle
 from typer.testing import CliRunner
 
 from pharma_lab.cli.app import app
@@ -33,7 +34,14 @@ def test_bundle_export_command_writes_a_valid_bundle(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
     assert payload["status"] == "complete"
-    assert payload["details"] == {"documents": 4, "sections": 5, "skipped_sections": []}
+    assert payload["details"] == {
+        "documents": 4,
+        "sections": 5,
+        "chunks": payload["details"]["chunks"],
+        "chunker_version": "chunker-v2",
+        "skipped_sections": [],
+    }
+    assert payload["details"]["chunks"] > 0
     assert (output / "manifest.json").is_file()
 
 
@@ -112,7 +120,7 @@ def test_bundle_embed_command_uses_the_selected_backend(
 def test_bundle_rechunk_command_writes_a_bundle_with_the_new_chunking(
     tmp_path: Path,
 ) -> None:
-    _export(tmp_path / "bundle")
+    export_legacy_bundle(tmp_path / "bundle")
     output = tmp_path / "sections"
 
     result = runner.invoke(
@@ -143,7 +151,9 @@ def test_bundle_rechunk_command_writes_a_bundle_with_the_new_chunking(
         "max_chars": 5600,
         "enrichment": True,
         "documents": 4,
-        "sections": 5,
+        "chunks": 5,
+        "chunker_version": "chunker-v2+t1",
     }
     manifest = json.loads((output / "manifest.json").read_text("utf-8"))
     assert manifest["chunking"] == {"target_chars": 1, "max_chars": 5600}
+    assert manifest["schema_version"] == "knowledge-bundle/v2"
