@@ -30,7 +30,7 @@ Stack `vipharmind-eval` tách khỏi stack của app (cổng 5433 và 6333). Kh�
 
 ## 3. Chạy một model
 
-Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `LAB_RETRIEVAL__QDRANT_COLLECTION`. `load_index` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Import và publish model trước khi retrieve, vì `pharma-lab retrieve` đọc release đang publish.
+Mỗi model đọc và ghi alias Qdrant riêng `eval_<model_slug>` qua `LAB_RETRIEVAL__QDRANT_COLLECTION`. `bundle load` tạo alias khi chưa có nhưng không chuyển một alias đã có sang collection của model khác, nên dùng chung một alias cho nhiều model sẽ truy vấn nhầm vector. Nạp bundle của model bằng `pharma-lab bundle load` trước khi retrieve, vì `pharma-lab retrieve` dừng nếu collection chưa có release của bundle.
 
 ```bash
 export LAB_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
@@ -38,7 +38,7 @@ export LAB_RETRIEVAL__EMBEDDING__DIMENSION=2560
 export LAB_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0
 ```
 
-Nạp bundle vào Qdrant của lab bằng `pharma_lab.retrieval.engine.load_index.load_index` (hàm async, chưa có lệnh CLI riêng). Stack `vipharmind-eval` chỉ cần Qdrant; lab không dùng Postgres.
+Nạp bundle vào Qdrant của lab bằng `uv run pharma-lab bundle load --bundle data/corpus/formulary [--env-file FILE]`: lệnh ghi chunk và vector của model embedding trong `LAB_RETRIEVAL__EMBEDDING__*` vào alias `LAB_RETRIEVAL__QDRANT_COLLECTION`, in số điểm đã ghi, và báo lỗi nếu bundle chưa có vector của model đó (chạy `bundle embed` trước). Stack `vipharmind-eval` chỉ cần Qdrant; lab không dùng Postgres.
 
 Rồi chạy:
 
@@ -99,7 +99,7 @@ export LAB_QDRANT__URL=http://localhost:6335
 export LAB_RETRIEVAL__EMBEDDING__MODEL=qwen3-embedding:4b-q8_0
 export LAB_RETRIEVAL__EMBEDDING__DIMENSION=2560
 export LAB_RETRIEVAL__QDRANT_COLLECTION=eval_qwen3_embedding_4b_q8_0_sections
-# nạp formulary-sections vào Qdrant bằng load_index (collection formulary_sections)
+uv run pharma-lab bundle load --bundle data/corpus/formulary-sections
 
 uv run pharma-lab retrieve --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --collection formulary_sections --retriever hybrid --prefetch-k 50 --candidate-k 20 --rrf-k 2
 uv run pharma-lab rerank --run hybrid-qwen4b-v3-sections-p50-k20-rrf2 --backend kaggle --model qwen3-reranker:4b-q8_0 --kaggle-account auto

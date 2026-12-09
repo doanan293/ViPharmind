@@ -6,7 +6,7 @@ Public entrypoint:
 uv run pharma-lab
 ```
 
-Cờ dùng chung: `--env-file FILE` đọc cài đặt `LAB_*` của lab (mặc định `.env` gốc repo; lab không đọc `PHARMA_*`), `--bundle DIR` chọn knowledge bundle. `--backend openrouter` (`bundle embed`, `embed queries`, `rerank`) gọi API OpenRouter bằng `OPENROUTER_API_KEY`; lệnh in số mục chưa có cache trước khi gọi, nên đọc số đó trước khi chấp nhận chi phí. Judge bằng Claude Code dùng đăng nhập `claude` đã lưu, không cần token trong env.
+Cờ dùng chung: `--env-file FILE` đọc cài đặt `LAB_*` của lab (mặc định `.env` gốc repo; lab không đọc `PHARMA_*`), `--bundle DIR` chọn knowledge bundle. `--backend openrouter` chỉ có ở `bundle embed` (gọi API OpenRouter bằng `OPENROUTER_API_KEY`); lệnh in số text chưa có cache trước khi gọi. `embed queries` và `rerank` nhận `local` hoặc `kaggle` và từ chối backend khác. Judge bằng Claude Code dùng đăng nhập `claude` đã lưu, không cần token trong env.
 
 Các command chính:
 
@@ -17,12 +17,13 @@ pharma-lab build [--leaflets-dir DIR]
 pharma-lab validate
 pharma-lab bundle export --output DIR
 pharma-lab bundle embed --bundle DIR --backend local|kaggle|openrouter --model MODEL [--dimension N] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
+pharma-lab bundle load --bundle DIR [--env-file FILE]
 pharma-lab bundle rechunk --bundle DIR --out DIR --collection KEY --title TITLE --target-chars N
 pharma-lab evaluation build [--bundle DIR]
 pharma-lab evaluation judgments [--evaluation FILE] [--bundle DIR]
-pharma-lab embed queries --backend local|kaggle|openrouter [--env-file FILE] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
+pharma-lab embed queries --backend local|kaggle [--env-file FILE] [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain]
 pharma-lab retrieve --run NAME [--bundle DIR] [--env-file FILE] [--limit N | --sample N [--sample-seed S]]
-pharma-lab rerank --run NAME --backend local|kaggle|openrouter --model MODEL [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain] [--max-runs N] [--recover-kernel OWNER/SLUG]
+pharma-lab rerank --run NAME --backend local|kaggle --model MODEL [--kaggle-account auto|accN[,accM]] [--parallel N] [--drain] [--max-runs N] [--recover-kernel OWNER/SLUG]
 pharma-lab rerank --run NAME --backend local --benchmark --model MODEL
 pharma-lab metrics --run NAME [--gold-only]
 pharma-lab metrics select --config LABEL=RUN[@MODEL] ... --metric M --secondary M [--exclude-group G]
@@ -52,8 +53,9 @@ Global `--json` in envelope máy đọc được, `--debug` bật traceback. `uv
 
 | Command | Việc |
 | --- | --- |
-| `pharma-lab bundle export --output DIR [--rag-final-dir DIR] [--glossary FILE] [--mappings FILE] [--force]` | Đọc `rag-final/{sections,blocks,manifest}` và resources, xuất `knowledge-bundle/v1`, validate bằng `read_bundle` trước khi thay `DIR` |
+| `pharma-lab bundle export --output DIR [--rag-final-dir DIR] [--glossary FILE] [--mappings FILE] [--force]` | Đọc `rag-final/{sections,blocks,manifest}` và resources, xuất `knowledge-bundle/v2`, validate bằng `read_bundle` trước khi thay `DIR` |
 | `pharma-lab bundle embed --bundle DIR --backend local\|kaggle\|openrouter --model MODEL [--cache FILE] [--work-dir DIR] [--kaggle-account accN] [--dry-run] [--force]` | Gom cặp `(embedding_text_sha256, embedding_text)` duy nhất, embed phần thiếu, ghi `embeddings/<model_slug>.jsonl` và manifest; exit 3 nếu Kaggle chưa xong (chạy lại để resume) |
+| `pharma-lab bundle load --bundle DIR [--env-file FILE]` | Đọc bundle, lấy vector của model `LAB_RETRIEVAL__EMBEDDING__MODEL` và ghi chunk cùng vector vào Qdrant của lab (`load_index`), sau alias `LAB_RETRIEVAL__QDRANT_COLLECTION`; in số điểm; lỗi rõ nếu bundle không có vector của model đó |
 | `pharma-lab bundle rechunk --bundle DIR --out DIR --collection KEY --title TITLE --target-chars N [--max-chars M]` | Chép nội dung bundle sang collection `KEY` với cách chia chunk mới ghi trong manifest (`chunking`), không kèm vector; `--target-chars 1` cho mỗi mục một chunk (ablation D7, `evaluation.md` §4) |
 
 `--model` của `bundle embed` phải trùng `LAB_RETRIEVAL__EMBEDDING__MODEL` của lab (và model embedding mà backend cấu hình, để vector dùng lại được), ví dụ `qwen3-embedding:4b-q8_0`. Cache nằm ở `data/cache/text_embeddings/<model-slug>.jsonl`; Kaggle dùng dataset input riêng tư `pipeline-input-<hash>` của tài khoản chạy kernel, như mọi stage khác; stage `corpus-embed` contract version 3.
@@ -67,7 +69,7 @@ Global `--json` in envelope máy đọc được, `--debug` bật traceback. `uv
 - Settings là `LabSettings` (biến `LAB_*`), đọc từ `--env-file` (mặc định `.env` gốc repo): Qdrant (`LAB_QDRANT__URL`), alias collection (`LAB_RETRIEVAL__QDRANT_COLLECTION`), tên và số chiều của model embedding.
 - Lệnh ghi đè `retrieval.mode`, `candidate_k`, `prefetch_k`, `rrf_k`, `collections = [--collection]` (mặc định `formulary`), tắt rerank (`protocol = none`) và Langfuse.
 - `dense` và `hybrid` dùng vector query có sẵn trong cache của `pharma-lab embed queries` (`--query-embeddings`, mặc định `data/cache/query_embeddings/<model-slug>.jsonl` theo `LAB_RETRIEVAL__EMBEDDING__MODEL`). Thiếu vector của query nào thì lệnh dừng trước khi retrieve; evaluation không bao giờ embed query qua endpoint. `bm25` không cần vector query.
-- Release là `release_id_for_bundle(digest của bundle)`. Collection Qdrant phải được nạp từ đúng bundle bằng `load_index` (`pharma_lab.retrieval.engine.load_index`); query đầu tiên không có hit nào của release đó thì lệnh dừng, và mọi hit phải cùng release.
+- Release là `release_id_for_bundle(digest của bundle)`. Collection Qdrant phải được nạp từ đúng bundle bằng `pharma-lab bundle load` (`pharma_lab.retrieval.engine.load_index`); query đầu tiên không có hit nào của release đó thì lệnh dừng, và mọi hit phải cùng release.
 - Run identity: evaluation path/sha256, collection Qdrant, `embedding_model`, `query_embeddings_sha256`, `retriever`, K, `limit`, `sample`, `sample_seed`, `release_id`, `chunker_version`.
 
 | Retriever | Query embeddings | Qdrant | Candidate semantics |

@@ -232,3 +232,20 @@ def test_rerank_passes_the_kernel_to_recover(monkeypatch: pytest.MonkeyPatch) ->
 
     assert result.exit_code == 3
     assert captured["request"].recover_kernel == "doanvanan0209/rerank-5f22fcadeede1072"
+
+
+def test_rerank_rejects_the_openrouter_backend_instead_of_launching_kaggle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict = {}
+    monkeypatch.setattr(
+        rerank_command, "KaggleRerankBackend", fake_backend(captured, incomplete=False)
+    )
+
+    result = runner.invoke(
+        app, ["rerank", "--run", "experiment", "--backend", "openrouter"]
+    )
+
+    assert result.exit_code == 2
+    assert "request" not in captured
+    assert "local or kaggle" in result.output

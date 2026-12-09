@@ -13,6 +13,7 @@ COMMANDS = [
     "build",
     "bundle embed",
     "bundle export",
+    "bundle load",
     "bundle rechunk",
     "data pull",
     "data push",

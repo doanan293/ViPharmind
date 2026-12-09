@@ -25,7 +25,8 @@ Kiểm máy đã đủ dữ liệu, model và khoá chưa: `uv run python tools/
 pharma-lab source crawl      sitemap -> data/sources/leaflets/ (html, danh sách URL, manifest)
 pharma-lab build             PDF + HTML tờ hướng dẫn -> data/corpus/rag-final/ (sections + blocks)
 pharma-lab validate          kiểm tra contract rag-final-v3
-pharma-lab bundle export     rag-final -> data/corpus/formulary/ (knowledge-bundle/v1)
+pharma-lab bundle export     rag-final -> data/corpus/formulary/ (knowledge-bundle/v2)
+pharma-lab bundle load       bundle + vector của model -> Qdrant của lab (cho retrieve và e2e)
 pharma-lab bundle embed      chunk của lab -> embeddings/<model_slug>.jsonl (--backend kaggle, local hoặc openrouter)
 python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish   (chạy trong services/backend/)
 pharma-lab evaluation build  bundle -> bộ câu hỏi gold data/evaluation/gold/ (section key)
@@ -38,7 +39,7 @@ pharma-lab metrics           Hit@K, MRR -> reports/baseline/ hoặc reports/rera
 ## Mental model cho retrieval evaluation
 
 - `--run` là tên workspace/thí nghiệm dùng chung cho retrieve, rerank và metrics; tên này không chọn thuật toán.
-- `pharma-lab retrieve` chạy retrieval engine của lab (`pharma_lab.retrieval.engine`): text chunk đọc từ bundle `--bundle`, vector từ Qdrant đã nạp bằng `load_index`, không cần Postgres. Settings là `LabSettings` (`LAB_*`) đọc từ `.env` gốc repo (`--env-file`). `--retriever` là `bm25`, `dense` hoặc `hybrid`; `--prefetch-k`, `--candidate-k`, `--rrf-k` được đưa vào cấu hình retrieval. Với `dense` và `hybrid`, vector query lấy từ cache của `pharma-lab embed queries` (`--query-embeddings`); thiếu query nào thì lệnh dừng và báo, không embed lại qua endpoint.
+- `pharma-lab retrieve` chạy retrieval engine của lab (`pharma_lab.retrieval.engine`): text chunk đọc từ bundle `--bundle`, vector từ Qdrant đã nạp bằng `pharma-lab bundle load`, không cần Postgres. Settings là `LabSettings` (`LAB_*`) đọc từ `.env` gốc repo (`--env-file`). `--retriever` là `bm25`, `dense` hoặc `hybrid`; `--prefetch-k`, `--candidate-k`, `--rrf-k` được đưa vào cấu hình retrieval. Với `dense` và `hybrid`, vector query lấy từ cache của `pharma-lab embed queries` (`--query-embeddings`); thiếu query nào thì lệnh dừng và báo, không embed lại qua endpoint.
 - Run identity ghi `release_id`, `chunker_version` và `embedding_model`; release khác thì dùng tên run mới.
 - `--model` của `pharma-lab rerank` là reranker model; `pharma-lab metrics` không chạy model.
 - Mỗi run nằm trong một thư mục `data/evaluation/runs/<run>/`; `run.json` ghi identity và `origin`. Mở lại run với input khác thì lệnh dừng và nêu các trường khác nhau; `--force` thay thế.

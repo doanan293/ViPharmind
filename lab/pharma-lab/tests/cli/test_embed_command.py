@@ -74,3 +74,20 @@ def test_query_embedding_passes_parallel_and_drain(monkeypatch):
     assert result.exit_code == 0
     assert captured["request"].kaggle_account == "acc1,acc3"
     assert (captured["request"].parallel, captured["request"].drain) == (3, True)
+
+
+def test_query_embedding_says_which_backends_it_supports() -> None:
+    result = CliRunner().invoke(
+        app,
+        [
+            "embed",
+            "queries",
+            "--backend",
+            "openrouter",
+            "--model",
+            "qwen3-embedding:4b-q8_0",
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "supports --backend local or kaggle, not openrouter" in result.output

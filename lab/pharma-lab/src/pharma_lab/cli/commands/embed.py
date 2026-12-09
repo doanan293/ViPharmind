@@ -93,7 +93,9 @@ def query_backend(backend: Backend) -> QueryEmbeddingBackend:
         return LocalQueryEmbeddingBackend()
     if backend is Backend.KAGGLE:
         return KaggleQueryEmbeddingBackend()
-    raise ValueError(f"Unsupported embedding backend: {backend}")
+    raise ValueError(
+        f"embed queries supports --backend local or kaggle, not {backend.value}"
+    )
 
 
 def _query_embedding_result(result: QueryEmbeddingStageResult) -> CommandResult:

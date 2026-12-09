@@ -7,7 +7,7 @@
 Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backend) trong cùng tiến trình, như `pharma-lab retrieve`, với `LabSettings` (biến `LAB_*`) đọc từ `../../.env` (`--env-file`). Text chunk đọc từ bundle `--bundle` (mặc định `data/corpus/formulary`); `release_id` trong `run.json` là release của bundle (`release_id_for_bundle`).
 
 **Cần sẵn sàng:**
-- Qdrant đã nạp bundle bằng `load_index` (không cần Postgres). Alias `chunks_current` trỏ vào collection của `qwen3-embedding:4b-q8_0`. Lệnh dừng ngay nếu Qdrant không có điểm nào của release bundle.
+- Qdrant đã nạp bundle bằng `pharma-lab bundle load` (không cần Postgres). Alias `chunks_current` trỏ vào collection của `qwen3-embedding:4b-q8_0`. Lệnh dừng ngay nếu Qdrant không có điểm nào của release bundle.
 - Endpoint LLM trong `LAB_LLM__*`. Model của từng role lấy từ `.env` và được ghi vào `run.json`.
 - Embedding (`LAB_RETRIEVAL__EMBEDDING__*`) và reranker (`LAB_RETRIEVAL__RERANK__*`) của tầng agent, chạy ở máy, hoặc trong kernel Kaggle của `e2e run --backend kaggle` (không phục vụ model từ Kaggle ra ngoài). Cặp model được chọn từ bảng retrieval v2 sau khi pha D xong (quy tắc ở plan pha 0, Task 11 bước 0), không cố định trước. Bản CPU qua `devops/compose/compose.local-models.yaml` chỉ dùng để demo.
 
@@ -20,11 +20,11 @@ Harness chạy agent của lab (`pharma_lab.agents`, bản sao của agent backe
 | Claude Opus 5.5 | proxy, `claude-opus-5-5`, `LAB_LLM__ROLES__<ROLE>__REASONING_EFFORT=minimal` | adaptive, minimal; report ghi số token reasoning đo được | 4 / 20 |
 | gemini-3.1-flash-lite (judge) | proxy | `--judge-reasoning` | 0,25 / 1,50 |
 
-**Hướng thí nghiệm chính (đang làm).** Setting chính dùng GPT Luna (`gpt-6-luna`, đổi được) qua `cli-proxy-api` chạy trong kernel Kaggle, chỉ với credential `codex`; preset `codex` được thêm ở Task 25a của plan lab-production-split nên chưa có lệnh riêng. Các dòng Gemini và Opus ở bảng trên cùng cờ `--llm gemini|opus` là đường cũ còn trong code cho tới lúc đó. Production chỉ dùng OpenRouter; model tự host chỉ chạy trong thí nghiệm của lab trên Kaggle.
+**Hướng thí nghiệm chính (đang làm).** Setting chính dùng GPT Luna (`gpt-6-luna`, đổi được) qua `cli-proxy-api` chạy trong kernel Kaggle, chỉ với credential `codex`; preset `codex` đang được lên kế hoạch nên chưa có lệnh riêng. Các dòng Gemini và Opus ở bảng trên cùng cờ `--llm gemini|opus` là đường cũ còn trong code cho tới khi preset đó có. Production chỉ dùng OpenRouter; model tự host chỉ chạy trong thí nghiệm của lab trên Kaggle.
 
 **Endpoint LLM** là service `cli-proxy-api` của compose (`docker compose --project-directory ../.. -f ../../devops/compose/compose.yaml -f ../../devops/compose/compose.llm-proxy.yaml up -d cli-proxy-api` từ `pharma-lab/`, đăng nhập lưu trong volume `vipharmind_cli_proxy_auth`).
 
-**Reranker và Kaggle.** Reranker trên CPU quá chậm cho E2E: trên laptop i5, 40 tài liệu mất khoảng 10 phút với model 4B. Cấu hình cần GPU chạy trong kernel Kaggle theo lô (xem *Chạy trên Kaggle*): LLM, reranker, embedding, Postgres và Qdrant cùng nằm trong một kernel, không phục vụ gì ra ngoài. Setting Gemini và Opus cũng chạy trong kernel, cùng reranker GPU: `cli-proxy-api` chạy ngay trong kernel, chỉ nghe `127.0.0.1`, dùng file credential tải lên một dataset private của lượt chạy rồi xoá (`--llm gemini|opus --with-proxy-credentials`).
+**Reranker và Kaggle.** Reranker trên CPU quá chậm cho E2E: trên laptop i5, 40 tài liệu mất khoảng 10 phút với model 4B. Cấu hình cần GPU chạy trong kernel Kaggle theo lô (xem *Chạy trên Kaggle*): LLM, reranker, embedding và Qdrant cùng nằm trong một kernel, không phục vụ gì ra ngoài. Setting Gemini và Opus cũng chạy trong kernel, cùng reranker GPU: `cli-proxy-api` chạy ngay trong kernel, chỉ nghe `127.0.0.1`, dùng file credential tải lên một dataset private của lượt chạy rồi xoá (`--llm gemini|opus --with-proxy-credentials`).
 
 **Endpoint LLM còn phục vụ judge**, mặc định `gpt-5-mini` với reasoning `medium`. Proxy antigravity không có model này. Run `e2e-gemini` chấm bằng `--judge-model gemini-3.1-flash-lite`: model này khác model trả lời (`gemini-3.8-flash-high`), nhanh (khoảng 3 giây mỗi lần gọi), và có quota lớn nhất trong các model đã thử.
 
@@ -55,7 +55,7 @@ Máy là nơi giữ trạng thái; kernel chỉ là nơi tính. Đơn vị việ
 
 Lệnh tạo `data/work/e2e-kaggle/<run>/`: danh sách shard, `jobs.json`, và với mỗi shard `e2e_job.json` cùng golden, `lab_requirements.txt` xuất từ `uv.lock` và bản corpus chỉ giữ embedding `qwen3-embedding:4b-q8_0`. Phần nặng (corpus, golden, danh sách thư viện) thành một dataset private theo nội dung cho mỗi account, tạo một lần rồi dùng lại cho mọi shard; mỗi shard chỉ thêm một dataset nhỏ chứa lát câu hỏi của nó.
 
-*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `.env` ở root). Đường này trả phí và OpenRouter hiện chưa có credit, nên không phải bước thường lệ: chỉ chạy khi chấp nhận chi phí, và đọc số lượt gọi chưa cache mà lệnh in trước khi gọi. Đặt endpoint từng bước bằng tay:
+*Qua API thay cho Kaggle.* Cùng model có trên OpenRouter (key `OPENROUTER_API_KEY` trong `.env` ở root). Đường này trả phí nên không phải bước thường lệ: chỉ chạy khi chấp nhận chi phí, và đọc số lượt gọi chưa cache mà lệnh in trước khi gọi. Đặt endpoint từng bước bằng tay:
 
 ```bash
 set -a; . ./.env; set +a

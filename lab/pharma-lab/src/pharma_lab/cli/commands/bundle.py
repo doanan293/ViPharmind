@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
@@ -29,20 +30,24 @@ from pharma_lab.common.config.defaults import (
 )
 from pharma_lab.common.config.enums import Backend
 from pharma_lab.common.config.paths import (
+    BUNDLE_DIR,
     BUNDLE_EMBED_WORK_DIR,
     RAG_FINAL_DIR,
     SOURCES_DIR,
 )
+from pharma_lab.common.settings import LabSettings
+from pharma_lab.e2e.runs.kaggle.kernel_index import index_bundle
 from pharma_lab.models.embedding.service import (
     LocalTextEmbeddingBackend,
     OpenRouterTextEmbeddingBackend,
     TextEmbeddingBackend,
 )
+from pharma_lab.retrieval.engine.stack import build_qdrant_client
 
 bundle_app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
-    help="Export and embed knowledge bundles.",
+    help="Export, embed and load knowledge bundles.",
 )
 
 
@@ -326,4 +331,60 @@ def rechunk(
             max_chars=max_chars,
             enrichment=enrichment,
         ),
+    )
+
+
+def load_command(*, bundle: Path, env_file: Path | None = None) -> CommandResult:
+    settings = LabSettings(_env_file=env_file) if env_file else LabSettings()
+    embedding = settings.retrieval.embedding
+
+    async def _load() -> int:
+        client = build_qdrant_client(settings)
+        try:
+            return await index_bundle(bundle, settings, client)
+        finally:
+            await client.close()
+
+    try:
+        written = asyncio.run(_load())
+    except BundleValidationError as exc:
+        raise invalid_bundle(exc) from exc
+    return CommandResult(
+        command="bundle load",
+        status=CommandStatus.COMPLETE,
+        artifact=bundle,
+        details={
+            "points": written,
+            "model": embedding.model,
+            "dimension": embedding.dimension,
+            "alias": settings.retrieval.qdrant_collection,
+            "qdrant": settings.qdrant.url,
+        },
+    )
+
+
+@bundle_app.command("load")
+def load(
+    ctx: typer.Context,
+    bundle: Annotated[
+        Path, typer.Option("--bundle", file_okay=False, resolve_path=True)
+    ] = BUNDLE_DIR,
+    env_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--env-file",
+            dir_okay=False,
+            help="Env file for LAB_* settings (default: the repository .env)",
+        ),
+    ] = None,
+) -> None:
+    """Load a bundle's chunks and the vectors of the configured embedding model into
+    the lab's Qdrant (LAB_QDRANT__*, LAB_RETRIEVAL__*), behind the retrieval alias.
+
+    Run `bundle embed` for that model first; the command fails if the bundle has no
+    vectors for it. Nothing is embedded here.
+    """
+    run_handler(
+        state_from_context(ctx),
+        lambda: load_command(bundle=bundle, env_file=env_file),
     )

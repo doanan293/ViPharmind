@@ -90,9 +90,15 @@ def rerank(
         ),
     ] = None,
 ) -> None:
-    adapter = (
-        LocalRerankBackend() if backend is Backend.LOCAL else KaggleRerankBackend()
-    )
+    if backend is Backend.LOCAL:
+        adapter: LocalRerankBackend | KaggleRerankBackend = LocalRerankBackend()
+    elif backend is Backend.KAGGLE:
+        adapter = KaggleRerankBackend()
+    else:
+        raise typer.BadParameter(
+            f"rerank supports --backend local or kaggle, not {backend.value}",
+            param_hint="--backend",
+        )
     request = RerankRequest(
         run_root=run_dir(run),
         model=model,

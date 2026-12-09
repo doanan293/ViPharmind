@@ -46,7 +46,7 @@ Lệnh stream log kernel, tải artifact về và merge vào `data/cache/text_em
 
 ## 4. Nạp bundle vào Qdrant của lab
 
-Nạp bundle vào Qdrant của lab bằng `pharma_lab.retrieval.engine.load_index.load_index` (hàm async, chưa có lệnh CLI riêng); `pharma-lab retrieve` dừng và nhắc bước này nếu collection chưa có release của bundle. Import vào backend (`python scripts/corpus.py import`, trong `services/backend/`) là việc riêng của backend.
+Nạp bundle vào Qdrant của lab bằng `uv run pharma-lab bundle load --bundle data/corpus/formulary [--env-file FILE]`: lệnh ghi chunk và vector của model embedding trong `LAB_RETRIEVAL__EMBEDDING__*` vào alias `LAB_RETRIEVAL__QDRANT_COLLECTION`, in số điểm đã ghi, và báo lỗi nếu bundle chưa có vector của model đó (chạy `bundle embed` trước).  `pharma-lab retrieve` dừng và nhắc bước này nếu collection chưa có release của bundle. Import vào backend (`python scripts/corpus.py import`, trong `services/backend/`) là việc riêng của backend.
 
 ## 5. Evaluation dataset và retrieval
 
@@ -126,7 +126,7 @@ Không có công cụ nào mở cổng ra ngoài trong kernel: mọi thứ nói 
 
 - Credential/owner lỗi: sửa `.env`, chạy lại `pharma-lab doctor --backend kaggle`.
 - `checksum mismatch` hoặc `no mounted file found`: dataset input chưa `READY` hoặc lệch; chạy lại để reconciler publish đúng version.
-- `Expected hits from exactly one published release`: chưa import/publish release, hoặc `retrieval.collections` trỏ sai collection.
+- `Expected hits from exactly one published release`: chưa chạy `pharma-lab bundle load` cho bundle này, hoặc `retrieval.collections` trỏ sai collection.
 - `pinned to release`: release hiện hành đổi giữa chừng; dùng tên run mới.
 - `Query embedding cache ... is missing`: chạy lại `pharma-lab embed queries --backend kaggle` với đúng file evaluation và model embedding của lab (`LAB_RETRIEVAL__EMBEDDING__MODEL`).
 - `--top-k` lớn hơn `candidate-k`: retrieve lại với candidate depth đủ lớn.

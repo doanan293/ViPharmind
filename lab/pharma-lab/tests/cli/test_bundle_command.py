@@ -3,8 +3,10 @@ from pathlib import Path
 
 import pytest
 from tests.legacy_bundle import export_legacy_bundle
+from tests.retrieval.engine.test_load_index import FakeQdrant
 from typer.testing import CliRunner
 
+import pharma_lab.cli.commands.bundle as bundle_command
 from pharma_lab.cli.app import app
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"
@@ -198,3 +200,78 @@ def test_bundle_embed_command_openrouter_embeds_with_the_given_dimension(
     details = json.loads(done.output)["details"]
     assert details["embeddings_file"] == "embeddings/qwen_qwen3_embedding_8b.jsonl"
     assert details["vectors"] > 0
+
+
+BACKEND_BUNDLE = (
+    Path(__file__).resolve().parents[4]
+    / "services"
+    / "backend"
+    / "tests"
+    / "fixtures"
+    / "knowledge_bundle_small"
+)
+
+
+class _ClosableQdrant(FakeQdrant):
+    async def close(self) -> None:
+        return None
+
+
+def _env_file(tmp_path: Path, model: str) -> Path:
+    path = tmp_path / "lab.env"
+    path.write_text(
+        f"LAB_RETRIEVAL__EMBEDDING__MODEL={model}\n"
+        "LAB_RETRIEVAL__EMBEDDING__DIMENSION=4\n"
+        "LAB_RETRIEVAL__QDRANT_COLLECTION=chunks_cli\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_bundle_load_writes_the_bundle_vectors_to_qdrant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _ClosableQdrant()
+    monkeypatch.setattr(bundle_command, "build_qdrant_client", lambda _: client)
+
+    result = runner.invoke(
+        app,
+        [
+            "--json",
+            "bundle",
+            "load",
+            "--bundle",
+            str(BACKEND_BUNDLE),
+            "--env-file",
+            str(_env_file(tmp_path, "fake-embedding-4d")),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    details = json.loads(result.output)["details"]
+    assert details["points"] == sum(len(batch) for batch in client.upserts) > 0
+    assert details["alias"] == "chunks_cli"
+    assert details["model"] == "fake-embedding-4d"
+
+
+def test_bundle_load_fails_clearly_without_vectors_for_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        bundle_command, "build_qdrant_client", lambda _: _ClosableQdrant()
+    )
+
+    result = runner.invoke(
+        app,
+        [
+            "bundle",
+            "load",
+            "--bundle",
+            str(BACKEND_BUNDLE),
+            "--env-file",
+            str(_env_file(tmp_path, "other-model")),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "no 4-dimension vectors of other-model" in result.output

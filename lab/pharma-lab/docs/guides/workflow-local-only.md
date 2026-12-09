@@ -23,7 +23,7 @@ Embed local chạy trên CPU nên chậm; lệnh ghi cache sau mỗi lô, chạy
 
 ## 3. Nạp bundle vào Qdrant của lab
 
-Nạp bundle vào Qdrant của lab bằng `pharma_lab.retrieval.engine.load_index.load_index` (hàm async, chưa có lệnh CLI riêng); `pharma-lab retrieve` dừng và nhắc bước này nếu collection chưa có release của bundle. Import vào backend (`python scripts/corpus.py import`, chạy trong `services/backend/`) là việc riêng của backend, không cần cho evaluation.
+Nạp bundle vào Qdrant của lab bằng `uv run pharma-lab bundle load --bundle data/corpus/formulary [--env-file FILE]`: lệnh ghi chunk và vector của model embedding trong `LAB_RETRIEVAL__EMBEDDING__*` vào alias `LAB_RETRIEVAL__QDRANT_COLLECTION`, in số điểm đã ghi, và báo lỗi nếu bundle chưa có vector của model đó (chạy `bundle embed` trước).  `pharma-lab retrieve` dừng và nhắc bước này nếu collection chưa có release của bundle. Import vào backend (`python scripts/corpus.py import`, chạy trong `services/backend/`) là việc riêng của backend, không cần cho evaluation.
 
 ## 4. Evaluation
 
@@ -49,7 +49,7 @@ Rerank trên CPU có thể chạy nhiều giờ: chạy lệnh trong một cửa
 
 ## Troubleshooting
 
-- `Expected hits from exactly one published release`: nạp bundle vào Qdrant bằng `load_index` trước.
+- `Expected hits from exactly one published release`: chạy `pharma-lab bundle load` trước.
 - `Query embedding cache ... is missing`: chạy `pharma-lab embed queries --backend local` với đúng file evaluation và model embedding của lab (`LAB_RETRIEVAL__EMBEDDING__MODEL`).
 - Run identity xung đột: chọn `--run` mới thay vì ghi đè artifact cũ.
 
