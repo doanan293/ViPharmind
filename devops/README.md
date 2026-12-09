@@ -65,7 +65,16 @@ uv run python scripts/corpus.py --env-file ../../.env.production import ../../la
 uv run python scripts/check.py --env-file ../../.env.production
 ```
 
-The bundle carries its embeddings, so nothing is embedded again.
+Runbook for the import:
+
+1. Embed the bundle with the production model first, on your machine:
+   `uv run pharma-lab bundle embed --bundle <bundle> --backend openrouter --model qwen/qwen3-embedding-8b --dimension 4096`
+   (from `lab/pharma-lab`; it prints how many texts are not cached before it calls OpenRouter).
+2. Run the import above. It reads the vectors from the bundle and prints
+   `Embed N chunks (~T tokens) with <model>? [y/N]` for the chunks that have none; answer `y`, or
+   pass `--yes` in a script. With the vectors in the bundle, `N` is 0 and nothing is embedded.
+3. A bundle with chunks but without vectors for the production model is embedded through the
+   endpoint at import time, at OpenRouter's price.
 
 ### After a release
 

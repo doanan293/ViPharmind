@@ -1,3 +1,5 @@
+> Phần về ReAct, SystemOne, `PipelineOptions` và chế độ retrieval được thay bởi 2026-12-09-lab-production-split-design.md.
+
 # Backend agent dược và API cho web
 
 Ngày: 2026-11-15. Trạng thái: thiết kế hiện hành, mô tả đúng mã của nhánh `v2.0.0` (commit `9732e8e`).

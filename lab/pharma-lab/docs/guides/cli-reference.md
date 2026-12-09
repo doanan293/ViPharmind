@@ -29,13 +29,13 @@ pharma-lab metrics --run NAME [--gold-only]
 pharma-lab metrics select --config LABEL=RUN[@MODEL] ... --metric M --secondary M [--exclude-group G]
 pharma-lab e2e golden sample|resample|multi-hop-candidates|answerable-candidates|multi-turn-candidates|draft|check|build|pharmacist-pack|pharmacist-score
 pharma-lab e2e run --run NAME --config CONFIG [--pipeline-option KEY=VALUE ...] [--limit N] [--deadline-seconds S] [--retry-errors] [--bundle DIR] [--env-file FILE]
-pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none|low|medium] [--force]
+pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none|low|medium] [--judge-backend openai|claude-code] [--force]
 pharma-lab e2e calibration export|refresh|score --run NAME
 pharma-lab e2e decision-probe [--chars N] [--bundle DIR]
 pharma-lab e2e decision-set build|guard-draft|score
 pharma-lab e2e report --run NAME [--latency-run NAME]
 pharma-lab e2e compare --run-a NAME --run-b NAME [--config CONFIG_DIR] [--config-b CONFIG_DIR]
-pharma-lab e2e run --backend kaggle --run NAME --config CONFIG [--config ...] [--category CATEGORY ...] [--pipeline-option KEY=VALUE ...] [--llm qwen|gemini|opus] [--kaggle-account auto|accN[,accM]] [--parallel N] [--budget-seconds S] [--max-sessions K] [--drain] [--retry-stuck] [--judge] [--latency] [--with-proxy-credentials [--proxy-credential FILE ...] [--proxy-credentials-dir DIR]]
+pharma-lab e2e run --backend kaggle --run NAME --config CONFIG [--config ...] [--category CATEGORY ...] [--pipeline-option KEY=VALUE ...] [--llm qwen|codex] [--kaggle-account auto|accN[,accM]] [--parallel N] [--budget-seconds S] [--max-sessions K] [--drain] [--retry-stuck] [--judge] [--latency] [--with-proxy-credentials [--proxy-credential FILE ...] [--proxy-credentials-dir DIR]]
 pharma-lab e2e status --run NAME --config CONFIG [--config ...] [--category CATEGORY ...] [--limit N]
 pharma-lab kaggle status [--kaggle-account auto|accN[,accM]] [--delete-leftover-credentials]
 ```
@@ -181,7 +181,7 @@ Chi tiết trong [e2e-evaluation.md](e2e-evaluation.md).
 | `pharma-lab e2e golden check FILE` | Kiểm một lô `*.authored.jsonl` (quote nằm trong section, hành vi theo nhóm, `absent_terms` vắng trong corpus) |
 | `pharma-lab e2e golden build` | Kiểm đủ số lượng từng nhóm rồi ghi `golden_e2e.jsonl` và manifest |
 | `pharma-lab e2e run --run NAME --config full\|one-step\|no-judge-refine\|no-rephrase\|no-rerank\|no-guard\|bm25\|dense\|hybrid-k60\|closed-book\|react [--pipeline-option KEY=VALUE ...] [--limit N] [--concurrency N] [--deadline-seconds S] [--retry-errors] [--bundle DIR] [--env-file FILE]` | Chạy agent của lab (`LabSettings`, `LAB_*`) trên bộ golden với text chunk từ bundle `--bundle` và vector từ Qdrant, ghi `runs/<run>/<config>[+key=value...]/answers.jsonl`; chạy lại để resume |
-| `pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none\|low\|medium] [--concurrency N] [--items IDS] [--force]` | Chấm bằng RAGAS và judge cấu trúc, ghi `judgments.jsonl` và `judge.json` |
+| `pharma-lab e2e judge --run NAME --config CONFIG_DIR [--env-file FILE] [--judge-model MODEL] [--judge-reasoning none\|low\|medium] [--judge-backend openai\|claude-code] [--concurrency N] [--items IDS] [--force]` | Chấm bằng RAGAS và judge cấu trúc, ghi `judgments.jsonl` và `judge.json` |
 | `pharma-lab e2e calibration export --run NAME [--seed S] [--config C ...]` | Xuất 50 câu mù mỗi cấu hình (mặc định `full`, `one-step`) để chấm hiệu chỉnh |
 | `pharma-lab e2e calibration refresh --run NAME` | Sau khi sửa golden hoặc chạy lại câu trả lời: cập nhật các câu mù đã thay đổi trong mẫu (giữ nguyên mẫu), chuyển điểm cũ của chúng sang `grades.superseded.jsonl` và in danh sách cần chấm lại |
 | `pharma-lab e2e calibration score --run NAME` | Tính κ và ρ giữa judge và `calibration/grades.jsonl` (dừng nếu mẫu còn câu đã đổi mà chưa refresh) |

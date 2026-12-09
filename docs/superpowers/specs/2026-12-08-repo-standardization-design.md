@@ -1,3 +1,5 @@
+> Phần về ranh giới lab và backend được thay bởi 2026-12-09-lab-production-split-design.md.
+
 # Repository standardization (design)
 
 Owner request, 2026-12-08. Decided in conversation; *(my call)* marks decisions made while writing

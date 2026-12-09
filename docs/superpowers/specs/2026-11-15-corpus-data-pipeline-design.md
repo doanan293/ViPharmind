@@ -1,3 +1,5 @@
+> Phần về bundle `knowledge-bundle/v1` (sections) và import corpus được thay bởi 2026-12-09-lab-production-split-design.md.
+
 # Corpus, pipeline dữ liệu và rerank
 
 Ngày: 2026-11-15. Mô tả mã trên nhánh `v2.0.0` (commit `9732e8e`). Spec này gộp và thay cho 12

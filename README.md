@@ -51,7 +51,8 @@ docker compose --project-directory . -f devops/compose/compose.yaml exec backend
 - Lần đầu cần nạp corpus: `uv run --directory services/backend python scripts/corpus.py import ../../lab/pharma-lab/data/corpus/formulary --collection formulary --publish`
   (trong Docker: `docker compose --project-directory . -f devops/compose/compose.yaml cp lab/pharma-lab/data/corpus/formulary backend:/tmp/bundle` rồi
   `docker compose --project-directory . -f devops/compose/compose.yaml exec backend python scripts/corpus.py import /tmp/bundle --collection formulary --publish`).
-  Embedding phải là model đã dùng khi import corpus; `/health` báo `CORPUS_NOT_READY` nếu metadata
+  Import in ra số đoạn cần embed và hỏi `Embed N chunks (~T tokens) with <model>? [y/N]` trước khi gọi
+  endpoint (thêm `--yes` để bỏ qua câu hỏi). Embedding phải là model đã dùng khi import corpus; `/health` báo `CORPUS_NOT_READY` nếu metadata
   collection không khớp.
 
 ### Demo local một lệnh (`lab/pharma-lab/demo/demo_stack.sh`)
