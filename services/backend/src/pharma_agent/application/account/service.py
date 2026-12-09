@@ -660,10 +660,12 @@ class AccountService:
             ):
                 await self.record_login_failure(identifier, client_ip)
                 raise CurrentPasswordInvalid("the current password is wrong")
-        await self._accounts.set_password(
-            user_id, await self._hasher.hash(new_password)
-        )
+        new_hash = await self._hasher.hash(new_password)
+        # Sign the others out first: if this fails the password is unchanged, and if
+        # `set_password` fails afterwards the old password has no other live session.
+        # The current session is kept, so the user is never locked out.
         await self._sessions.delete_all(user_id, keep=current_token)
+        await self._accounts.set_password(user_id, new_hash)
 
     async def unlink_google(self, user_id: uuid.UUID) -> AccountView:
         """Unlink the user's Google sign-in, if linked.

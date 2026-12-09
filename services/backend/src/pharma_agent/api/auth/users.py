@@ -7,6 +7,7 @@ once. PHARMA_AUTH__JWT_SECRET only signs the short-lived OAuth state and the use
 manager's reset and verification tokens; there is no JWT login.
 """
 
+import asyncio
 import logging
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
@@ -14,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Protocol, override
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_users import (
@@ -30,7 +32,9 @@ from fastapi_users.authentication.strategy.db import (
     DatabaseStrategy,
 )
 from fastapi_users.db import BaseUserDatabase
+from fastapi_users.jwt import decode_jwt
 from fastapi_users.models import OAuthAccountProtocol
+from fastapi_users.password import PasswordHelper
 from httpx_oauth.clients.google import GoogleOAuth2
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -103,6 +107,60 @@ def _already_exists() -> HTTPException:
     return HTTPException(status_code=400, detail="OAUTH_USER_ALREADY_EXISTS")
 
 
+class OffloadedPasswordHelper(PasswordHelper):
+    """PasswordHelper whose Argon2 work can be done in a worker thread ahead of the call.
+
+    fastapi-users calls `hash` and `verify_and_update` synchronously from its async
+    methods. The manager awaits `prepare_*` first, which runs the work off the event
+    loop and keeps the result; the library's call then takes that result. A call that
+    was not prepared still computes inline, so behaviour never changes.
+    """
+
+    def __init__(self) -> None:
+        """Start with nothing prepared."""
+        super().__init__()
+        self._hashes: dict[str, str] = {}
+        self._verdicts: dict[tuple[str, str], tuple[bool, str | None]] = {}
+        self._generated: list[str] = []
+
+    async def prepare_hash(self, password: str) -> None:
+        """Hash `password` in a thread; the next `hash(password)` returns that hash."""
+        self._hashes[password] = await asyncio.to_thread(super().hash, password)
+
+    async def prepare_verify(self, password: str, hashed: str) -> None:
+        """Check `password` in a thread; the next identical `verify_and_update` takes it."""
+        self._verdicts[(password, hashed)] = await asyncio.to_thread(
+            super().verify_and_update, password, hashed
+        )
+
+    async def prepare_generated(self) -> None:
+        """Generate a random password and hash it in a thread, for the next `generate`."""
+        password = super().generate()
+        await self.prepare_hash(password)
+        self._generated.append(password)
+
+    @override
+    def hash(self, password: str) -> str:
+        """The prepared hash of `password`, or a fresh one."""
+        prepared = self._hashes.pop(password, None)
+        return prepared if prepared is not None else super().hash(password)
+
+    @override
+    def verify_and_update(
+        self, plain_password: str, hashed_password: str
+    ) -> tuple[bool, str | None]:
+        """The prepared verdict for this pair, or a fresh one."""
+        prepared = self._verdicts.pop((plain_password, hashed_password), None)
+        if prepared is not None:
+            return prepared
+        return super().verify_and_update(plain_password, hashed_password)
+
+    @override
+    def generate(self) -> str:
+        """The prepared random password, or a fresh one."""
+        return self._generated.pop() if self._generated else super().generate()
+
+
 class UserManager(UUIDIDMixin, BaseUserManager[AppUser, uuid.UUID]):
     """User manager with the app's password, login-limit and OAuth linking rules.
 
@@ -123,7 +181,8 @@ class UserManager(UUIDIDMixin, BaseUserManager[AppUser, uuid.UUID]):
         `account` adds login limits and verification emails; `request` supplies the
         client IP and locale.
         """
-        super().__init__(user_db)
+        self._helper = OffloadedPasswordHelper()
+        super().__init__(user_db, self._helper)
         self.reset_password_token_secret = secret
         self.verification_token_secret = secret
         self._account = account
@@ -157,7 +216,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[AppUser, uuid.UUID]):
         ip = _client_ip(self._request)
         if self._account is not None:
             await self._account.check_login_allowed(credentials.username, ip)
-        user = await super().authenticate(credentials)
+        user = await self._check_password(credentials)
         if user is None:
             if self._account is not None:
                 await self._account.record_login_failure(credentials.username, ip)
@@ -165,6 +224,79 @@ class UserManager(UUIDIDMixin, BaseUserManager[AppUser, uuid.UUID]):
         if user.email_verified_at is None:
             raise HTTPException(status_code=403, detail="EMAIL_NOT_VERIFIED")
         return user
+
+    async def _check_password(
+        self, credentials: OAuth2PasswordRequestForm
+    ) -> AppUser | None:
+        """fastapi-users' `authenticate`, with its Argon2 work off the event loop.
+
+        An unknown email still hashes a dummy password, so timing does not tell whether
+        the account exists.
+        """
+        try:
+            user = await self.get_by_email(credentials.username)
+        except exceptions.UserNotExists:
+            await self._helper.prepare_hash(credentials.password)
+            self._helper.hash(credentials.password)
+            return None
+        await self._helper.prepare_verify(credentials.password, user.hashed_password)
+        verified, upgraded_hash = self._helper.verify_and_update(
+            credentials.password, user.hashed_password
+        )
+        if not verified:
+            return None
+        if upgraded_hash is not None:
+            await self.user_db.update(user, {"hashed_password": upgraded_hash})
+        return user
+
+    @override
+    async def create(
+        self,
+        user_create: schemas.UC,
+        safe: bool = False,
+        request: Request | None = None,
+    ) -> AppUser:
+        """Register a user, hashing the password off the event loop."""
+        await self.validate_password(user_create.password, user_create)
+        await self._helper.prepare_hash(user_create.password)
+        return await super().create(user_create, safe, request)
+
+    @override
+    async def forgot_password(
+        self, user: AppUser, request: Request | None = None
+    ) -> None:
+        """Start a reset, hashing the password fingerprint off the event loop."""
+        await self._helper.prepare_hash(user.hashed_password)
+        await super().forgot_password(user, request)
+
+    @override
+    async def reset_password(
+        self, token: str, password: str, request: Request | None = None
+    ) -> AppUser:
+        """Reset a password, checking the token's fingerprint off the event loop."""
+        try:
+            data = decode_jwt(
+                token,
+                self.reset_password_token_secret,
+                [self.reset_password_token_audience],
+            )
+            user = await self.get(self.parse_id(data["sub"]))
+            await self._helper.prepare_verify(
+                user.hashed_password, data["password_fgpt"]
+            )
+        except (jwt.PyJWTError, KeyError, exceptions.FastAPIUsersException):
+            # super() rejects the token with the right error.
+            pass
+        return await super().reset_password(token, password, request)
+
+    @override
+    async def _update(self, user: AppUser, update_dict: dict[str, Any]) -> AppUser:
+        """Apply an update, hashing a new password off the event loop."""
+        new_password = update_dict.get("password")
+        if new_password is not None:
+            await self.validate_password(new_password, user)
+            await self._helper.prepare_hash(new_password)
+        return await super()._update(user, update_dict)
 
     @override
     async def on_after_register(
@@ -219,6 +351,8 @@ class UserManager(UUIDIDMixin, BaseUserManager[AppUser, uuid.UUID]):
                 # with Google, so the registration's creator would keep its password.
                 raise _already_exists() from None
             created = existing is None
+        if created:
+            await self._helper.prepare_generated()
         user = await super().oauth_callback(
             oauth_name,
             access_token,

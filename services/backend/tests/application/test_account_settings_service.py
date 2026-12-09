@@ -156,6 +156,66 @@ async def test_change_password_rate_limits_wrong_current_passwords() -> None:
         )
 
 
+async def test_change_password_login_failures_share_the_login_limit() -> None:
+    policy = AccountPolicy(otp_secret=OTP_SECRET, login_failures_per_window=3)
+    service, fakes = build_account_service(policy=policy)
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    for _ in range(3):
+        with pytest.raises(CurrentPasswordInvalid):
+            await service.change_password(
+                user.id,
+                current_password="wrong",
+                new_password="new-password",
+                current_token=None,
+            )
+    with pytest.raises(RateLimited):
+        await service.check_login_allowed("an@example.com", None)
+
+
+async def test_failed_logins_rate_limit_change_password() -> None:
+    policy = AccountPolicy(otp_secret=OTP_SECRET, login_failures_per_window=3)
+    service, fakes = build_account_service(policy=policy)
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    for _ in range(3):
+        await service.record_login_failure("an@example.com", None)
+    with pytest.raises(RateLimited):
+        await service.change_password(
+            user.id,
+            current_password="old-password",
+            new_password="new-password",
+            current_token=None,
+        )
+    assert fakes.accounts.passwords[user.id] == "hashed:old-password"
+
+
+async def test_change_password_never_changes_it_while_old_sessions_survive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, fakes = build_account_service()
+    user = fakes.accounts.add(
+        email="an@example.com", email_verified=True, password="old-password"
+    )
+    fakes.sessions.add(user.id, "current-token")
+    fakes.sessions.add(user.id, "other-token")
+
+    async def failing_delete_all(*_: object, **__: object) -> int:
+        raise RuntimeError("store down")
+
+    monkeypatch.setattr(fakes.sessions, "delete_all", failing_delete_all)
+    with pytest.raises(RuntimeError):
+        await service.change_password(
+            user.id,
+            current_password="old-password",
+            new_password="new-password",
+            current_token="current-token",
+        )
+    assert fakes.accounts.passwords[user.id] == "hashed:old-password"
+
+
 async def test_phone_accounts_set_a_first_password_without_the_current_one() -> None:
     service, fakes = build_account_service()
     user = fakes.accounts.add(
