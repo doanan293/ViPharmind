@@ -11,15 +11,17 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from pharma_agent.application.corpus.indexing import IndexWriter
+from pharma_agent.application.corpus.indexing import IndexWriter, split_items
 from pharma_agent.domain.corpus.bundle import KnowledgeBundle, model_slug
 from pharma_agent.domain.corpus.models import (
     CorpusImportError,
     CorpusSnapshot,
+    IndexItem,
     Release,
     ReleaseNotFound,
     ReleaseStatus,
     build_snapshot,
+    estimate_tokens,
 )
 from pharma_agent.domain.corpus.ports import (
     CorpusRepository,
@@ -71,6 +73,23 @@ def bundle_vectors(
             f"{dimension} dims, first {wrong[0]}"
         )
     return vectors
+
+
+class ImportPlan(BaseModel):
+    """What an import would write to the vector index, counted before it starts.
+
+    `chunks` is every chunk of the bundle; `in_index` already have a point, `from_bundle`
+    take a vector shipped with the bundle, and `to_embed` go to the embedding model, which
+    costs about `to_embed_tokens` tokens.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    chunks: int
+    from_bundle: int
+    in_index: int
+    to_embed: int
+    to_embed_tokens: int
 
 
 class ImportKnowledgeBundle:
@@ -167,6 +186,47 @@ class ImportKnowledgeBundle:
             raise ReleaseNotFound(str(release.id))
         return ImportReport(
             outcome=outcome, collection_key=key, release=stored, published=publish
+        )
+
+    async def plan(
+        self, bundle: KnowledgeBundle, *, embeddings: BundleEmbeddings
+    ) -> ImportPlan:
+        """Count the chunks of `bundle` by where their vectors come from, writing nothing.
+
+        Uses the same decision as the import, so `to_embed` is what the embedding model
+        then receives.
+
+        Raises:
+            CorpusImportError: A chunk or a bundle vector is invalid.
+        """
+        snapshot = build_snapshot(bundle)
+        vectors = bundle_vectors(
+            embeddings, self._embedder.model, self._embedder.dimension
+        )
+        items = [
+            IndexItem(
+                chunk_version_id=chunk.id,
+                collection_id=snapshot.collection.id,
+                document_id=chunk.document_id,
+                embedding_text=chunk.embedding_text,
+                embedding_text_sha256=chunk.embedding_text_sha256,
+                release_ids=[],
+            )
+            for chunk in snapshot.chunks
+        ]
+        await self._index.ensure_collection()
+        present = await self._index.existing_ids(
+            [item.chunk_version_id for item in items]
+        )
+        split = split_items(items, present, vectors)
+        return ImportPlan(
+            chunks=len(items),
+            from_bundle=split.from_bundle,
+            in_index=len(split.existing),
+            to_embed=len(split.to_embed),
+            to_embed_tokens=sum(
+                estimate_tokens(item.embedding_text) for item in split.to_embed
+            ),
         )
 
     async def _restore_points(

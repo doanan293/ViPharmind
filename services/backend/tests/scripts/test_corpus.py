@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 import shutil
 import uuid
@@ -6,6 +7,7 @@ from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import override
 
 import pytest
 from tests.collection_fakes import build_collection_service
@@ -22,11 +24,11 @@ from tests.corpus_memory import (
     build_importer,
     build_release_service,
 )
-from tests.fakes import FakeEmbedder
+from tests.fakes import FAKE_EMBEDDING_MODEL, FakeEmbedder
 
 import corpus as corpus_script
 from pharma_agent.api.composition.corpus import CorpusServices
-from pharma_agent.domain.corpus.models import build_snapshot
+from pharma_agent.domain.corpus.models import build_snapshot, estimate_tokens
 from pharma_agent.shared.settings import Settings
 
 
@@ -80,7 +82,14 @@ def invoke(capsys: pytest.CaptureFixture[str]) -> Callable[..., Result]:
 def test_import_publishes_then_reports_no_change(
     corpus: FakeCorpus, invoke: Callable[..., Result]
 ) -> None:
-    args = ("import", str(FIXTURE_DIR), "--collection", "formulary", "--publish")
+    args = (
+        "import",
+        str(FIXTURE_DIR),
+        "--collection",
+        "formulary",
+        "--publish",
+        "--yes",
+    )
 
     first = invoke(*args)
     assert first.exit_code == 0, first.output
@@ -135,7 +144,7 @@ def test_release_commands(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     imported = invoke(
-        "import", str(FIXTURE_DIR), "--collection", "formulary", "--publish"
+        "import", str(FIXTURE_DIR), "--collection", "formulary", "--publish", "--yes"
     )
     assert imported.exit_code == 0, imported.output
     edited = with_section_text(small_bundle(), DOSAGE_SECTION, "Ghi chú từ script.")
@@ -186,3 +195,92 @@ def test_purge_deleted_reports_how_many_collections_it_cleaned(
     result = invoke("purge-deleted")
     assert result.exit_code == 0, result.output
     assert "purged 0 deleted collections" in result.output
+
+
+class Terminal(io.StringIO):
+    """A stdin that answers like a person typing at a terminal."""
+
+    @override
+    def isatty(self) -> bool:
+        return True
+
+
+def _without_vectors(tmp_path: Path) -> Path:
+    """The fixture bundle without the vectors it ships, so every chunk needs embedding."""
+    bundle = tmp_path / "bundle"
+    shutil.copytree(FIXTURE_DIR, bundle)
+    shutil.rmtree(bundle / "embeddings")
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    del manifest["files"]["embeddings/fake_embedding_4d.jsonl"]
+    manifest["embeddings"] = []
+    (bundle / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return bundle
+
+
+def _import_args(bundle: Path, *extra: str) -> tuple[str, ...]:
+    return ("import", str(bundle), "--collection", "formulary", *extra)
+
+
+def test_script_asks_before_embedding_and_aborts_on_no(
+    corpus: FakeCorpus,
+    invoke: Callable[..., Result],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    bundle = _without_vectors(tmp_path)
+    chunks = len(build_snapshot(small_bundle()).chunks)
+    monkeypatch.setattr("sys.stdin", Terminal("n\n"))
+
+    declined = invoke(*_import_args(bundle))
+
+    assert declined.exit_code == 1
+    tokens = sum(
+        estimate_tokens(chunk.embedding_text)
+        for chunk in build_snapshot(small_bundle()).chunks
+    )
+    assert (
+        f"Embed {chunks} chunks (~{tokens} tokens) with {FAKE_EMBEDDING_MODEL}? [y/N]"
+        in declined.output
+    )
+    assert corpus.embedder.batches == []
+
+    monkeypatch.setattr("sys.stdin", Terminal("y\n"))
+    accepted = invoke(*_import_args(bundle))
+    assert accepted.exit_code == 0, accepted.output
+    assert sum(len(batch) for batch in corpus.embedder.batches) == chunks
+
+
+def test_script_yes_skips_prompt(
+    corpus: FakeCorpus, invoke: Callable[..., Result], tmp_path: Path
+) -> None:
+    result = invoke(*_import_args(_without_vectors(tmp_path), "--yes"))
+
+    assert result.exit_code == 0, result.output
+    assert "[y/N]" not in result.output
+    assert corpus.embedder.batches != []
+
+
+def test_script_no_prompt_when_nothing_to_embed(
+    corpus: FakeCorpus, invoke: Callable[..., Result]
+) -> None:
+    result = invoke(*_import_args(FIXTURE_DIR))
+
+    assert result.exit_code == 0, result.output
+    assert "to embed 0" in result.output
+    assert "[y/N]" not in result.output
+    assert corpus.embedder.batches == []
+
+
+def test_script_aborts_without_a_terminal_and_without_yes(
+    corpus: FakeCorpus,
+    invoke: Callable[..., Result],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+
+    result = invoke(*_import_args(_without_vectors(tmp_path)))
+
+    assert result.exit_code == 2
+    assert "--yes" in result.output
+    assert corpus.embedder.batches == []

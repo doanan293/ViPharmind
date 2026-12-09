@@ -254,6 +254,11 @@ class PurgeResult(_Frozen):
     documents_deleted: int = 0
 
 
+def estimate_tokens(text: str) -> int:
+    """Estimated tokens of `text`: its length over `CHARS_PER_TOKEN_ESTIMATE`, rounded up."""
+    return -(-len(text) // CHARS_PER_TOKEN_ESTIMATE)
+
+
 def collection_id_for(key: str) -> uuid.UUID:
     """Stable id of the collection with `key`."""
     return uuid.uuid5(CORPUS_NAMESPACE, f"collection\x1f{key}")
@@ -266,6 +271,9 @@ def document_id_for(collection_id: uuid.UUID, key: str) -> uuid.UUID:
 
 # A refused import names this many offending chunks, then counts the rest.
 MAX_CHUNKS_NAMED = 10
+# A rough token count for a text: characters divided by this, rounded up. Only used to show
+# an import's embedding cost before it starts; the embedding provider counts for itself.
+CHARS_PER_TOKEN_ESTIMATE = 3
 
 
 def bundle_digest(bundle: KnowledgeBundle) -> str:

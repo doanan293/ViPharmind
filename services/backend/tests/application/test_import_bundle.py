@@ -9,8 +9,10 @@ from pharma_agent.application.corpus.import_bundle import ImportOutcome
 from pharma_agent.application.corpus.indexing import IndexCounts, IndexWriter
 from pharma_agent.domain.corpus.models import (
     CorpusImportError,
+    IndexItem,
     ReleaseStatus,
     build_snapshot,
+    estimate_tokens,
 )
 from pharma_agent.domain.retrieval.ports import RetrievalError
 from pharma_agent.infra.corpus.bundle_files import read_bundle_embeddings
@@ -353,3 +355,83 @@ async def test_a_hand_edited_chunk_is_refused_and_nothing_is_stored() -> None:
     assert adapters.repository.stage_calls == 0
     assert adapters.repository.chunks == {}
     assert adapters.index.ensure_calls == 0
+
+
+async def test_plan_counts_bundle_index_and_missing() -> None:
+    adapters = CorpusAdapters()
+    bundle = small_bundle()
+    snapshot = build_snapshot(bundle)
+    shipped = small_bundle_embeddings(FAKE_EMBEDDING_MODEL, FAKE_EMBEDDING_DIMENSION)
+    chunks = sorted(snapshot.chunks, key=lambda chunk: chunk.embedding_text_sha256)
+    in_bundle, in_index, missing = chunks[:1], chunks[1:2], chunks[2:3]
+    only = chunks[:3]
+    bundle = bundle.model_copy(
+        update={
+            "chunks": [
+                record
+                for record in bundle.chunks
+                if record.chunk_version_id in {chunk.id for chunk in only}
+            ]
+        }
+    )
+    snapshot = build_snapshot(bundle)
+    await adapters.index.upsert(
+        [
+            IndexItem(
+                chunk_version_id=chunk.id,
+                collection_id=snapshot.collection.id,
+                document_id=chunk.document_id,
+                embedding_text=chunk.embedding_text,
+                embedding_text_sha256=chunk.embedding_text_sha256,
+                release_ids=[],
+            )
+            for chunk in in_index
+        ],
+        {
+            chunk.embedding_text_sha256: shipped[chunk.embedding_text_sha256]
+            for chunk in in_index
+        },
+    )
+    embedder = FakeEmbedder()
+    importer = build_importer(adapters, embedder)
+
+    def embeddings(_model: str, _dims: int) -> dict[str, list[float]]:
+        return {
+            chunk.embedding_text_sha256: shipped[chunk.embedding_text_sha256]
+            for chunk in in_bundle
+        }
+
+    plan = await importer.plan(bundle, embeddings=embeddings)
+
+    assert (plan.chunks, plan.from_bundle, plan.in_index, plan.to_embed) == (3, 1, 1, 1)
+    assert plan.to_embed_tokens == estimate_tokens(missing[0].embedding_text)
+    assert embedder.batches == []
+
+    await importer(bundle, embeddings=embeddings, publish=False)
+
+    assert embedder.batches == [[missing[0].embedding_text]]
+
+
+async def test_plan_matches_what_the_import_embeds_when_nothing_is_shipped() -> None:
+    adapters = CorpusAdapters()
+    bundle = small_bundle()
+    embedder = FakeEmbedder()
+    importer = build_importer(adapters, embedder)
+
+    plan = await importer.plan(bundle, embeddings=no_bundle_embeddings)
+    await importer(bundle, embeddings=no_bundle_embeddings, publish=False)
+
+    embedded = [text for batch in embedder.batches for text in batch]
+    assert plan.to_embed == len(embedded)
+    assert plan.to_embed_tokens == sum(estimate_tokens(text) for text in embedded)
+
+
+async def test_plan_rejects_a_vector_with_the_wrong_length() -> None:
+    importer = build_importer(CorpusAdapters(), FakeEmbedder())
+
+    with pytest.raises(CorpusImportError):
+        await importer.plan(small_bundle(), embeddings=lambda _m, _d: {"sha": [1.0]})
+
+
+def test_tokens_are_estimated_at_three_characters_each_rounded_up() -> None:
+    assert [estimate_tokens(text) for text in ("", "a", "abc", "abcd")] == [0, 1, 1, 2]

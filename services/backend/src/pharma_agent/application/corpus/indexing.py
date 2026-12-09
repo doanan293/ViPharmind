@@ -7,6 +7,7 @@ points Qdrant already holds, so it resumes where the last run stopped.
 
 import asyncio
 import itertools
+import uuid
 from collections.abc import Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
@@ -24,6 +25,51 @@ class IndexCounts(BaseModel):
     updated: int
     embeddings_from_bundle: int
     embeddings_computed: int
+
+
+class IndexSplit(BaseModel):
+    """Where each item of an index run gets its point.
+
+    `existing` items already have a point. `new` items need one, and `to_embed` is the part
+    of `new` whose vector is not in the bundle, so it goes to the embedder. Each list keeps
+    the order of the items given.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    existing: list[IndexItem]
+    new: list[IndexItem]
+    to_embed: list[IndexItem]
+
+    @property
+    def from_bundle(self) -> int:
+        """How many new items take their vector from the bundle."""
+        return len(self.new) - len(self.to_embed)
+
+
+def split_items(
+    items: Sequence[IndexItem],
+    present: set[uuid.UUID],
+    bundled: Mapping[str, Sequence[float]],
+    *,
+    overwrite: bool = False,
+) -> IndexSplit:
+    """Decide for each item whether it is kept, taken from the bundle, or embedded.
+
+    The one rule behind both the import plan and the writer, so the counts shown before
+    an import match what it then embeds. With `overwrite` every item is written anew.
+    """
+    existing: list[IndexItem] = []
+    new: list[IndexItem] = []
+    to_embed: list[IndexItem] = []
+    for item in items:
+        if not overwrite and item.chunk_version_id in present:
+            existing.append(item)
+            continue
+        new.append(item)
+        if item.embedding_text_sha256 not in bundled:
+            to_embed.append(item)
+    return IndexSplit(existing=existing, new=new, to_embed=to_embed)
 
 
 class IndexWriter:
@@ -62,17 +108,15 @@ class IndexWriter:
 
         With `overwrite` every point is upserted. Counts are per point.
         """
-        new: list[IndexItem]
-        existing: list[IndexItem]
-        if overwrite:
-            new = list(items)
-            existing = []
-        else:
-            present = await self._index.existing_ids(
+        present = (
+            set()
+            if overwrite
+            else await self._index.existing_ids(
                 [item.chunk_version_id for item in items]
             )
-            new = [item for item in items if item.chunk_version_id not in present]
-            existing = [item for item in items if item.chunk_version_id in present]
+        )
+        split = split_items(items, present, bundled, overwrite=overwrite)
+        new, existing = split.new, split.existing
         batches = itertools.batched(new, self._batch_size)
         counts = {"bundle": 0, "computed": 0}
 

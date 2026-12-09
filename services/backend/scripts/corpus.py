@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import sys
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from _env import build_parser, load_settings, say
 from pharma_agent.api.composition.corpus import CorpusServices, open_corpus_services
-from pharma_agent.application.corpus.import_bundle import ImportReport
+from pharma_agent.application.corpus.import_bundle import ImportPlan, ImportReport
 from pharma_agent.domain.corpus.bundle import BundleValidationError
 from pharma_agent.domain.corpus.models import ReleaseSummary
 from pharma_agent.domain.shared.errors import DomainError
@@ -18,6 +19,7 @@ from pharma_agent.shared.settings import Settings
 
 CorpusAction = Callable[[CorpusServices], Awaitable[None]]
 INVALID_USAGE = 2
+DECLINED = 1
 
 
 def _run(action: CorpusAction, settings: Settings) -> int:
@@ -47,6 +49,34 @@ def _echo_import(report: ImportReport) -> None:
             f"computed {stats.embeddings_computed} "
             f"| points new {stats.points_upserted} updated {stats.points_updated}"
         )
+
+
+def _confirm_embedding(plan: ImportPlan, model: str, *, assume_yes: bool) -> int | None:
+    """Show the plan and ask before anything is embedded; an exit code means stop.
+
+    Nothing is asked when no chunk needs embedding or `assume_yes` is set. Without a
+    terminal there is nobody to ask, so the import stops instead of waiting or embedding.
+    """
+    say(
+        f"plan: chunks {plan.chunks} | vectors from bundle {plan.from_bundle} "
+        f"in index {plan.in_index} to embed {plan.to_embed} (~{plan.to_embed_tokens} tokens)"
+    )
+    if plan.to_embed == 0 or assume_yes:
+        return None
+    if not sys.stdin.isatty():
+        say(
+            f"!! {plan.to_embed} chunks need embedding with {model} and there is no "
+            "terminal to ask; run again with --yes to embed them",
+            err=True,
+        )
+        return INVALID_USAGE
+    answer = input(
+        f"Embed {plan.to_embed} chunks (~{plan.to_embed_tokens} tokens) with {model}? [y/N] "
+    )
+    if answer != "y":
+        say("stopped, nothing embedded")
+        return DECLINED
+    return None
 
 
 def _release_line(summary: ReleaseSummary) -> str:
@@ -82,14 +112,22 @@ def _import(args: argparse.Namespace, settings: Settings) -> int:
         )
         return INVALID_USAGE
 
+    stopped: list[int] = []
+
     async def action(services: CorpusServices) -> None:
         embeddings = partial(read_bundle_embeddings, bundle_dir, bundle.manifest)
+        plan = await services.importer.plan(bundle, embeddings=embeddings)
+        code = _confirm_embedding(plan, services.embedder.model, assume_yes=args.yes)
+        if code is not None:
+            stopped.append(code)
+            return
         report = await services.importer(
             bundle, embeddings=embeddings, publish=args.publish
         )
         _echo_import(report)
 
-    return _run(action, settings)
+    code = _run(action, settings)
+    return stopped[0] if code == 0 and stopped else code
 
 
 def _releases(args: argparse.Namespace, settings: Settings) -> int:
@@ -164,6 +202,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     importer.add_argument(
         "--publish", action="store_true", help="Make the new release current"
+    )
+    importer.add_argument(
+        "--yes", action="store_true", help="Embed without asking first"
     )
     importer.set_defaults(run=_import)
     releases = commands.add_parser(
