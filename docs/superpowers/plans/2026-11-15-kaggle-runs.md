@@ -17,7 +17,7 @@
 - Cổng kiểm tra (chạy trong `pharma-lab/`): `uv run ruff check src tests && uv run ruff format --check src tests && uv run pyrefly check && uv run lint-imports && uv run pytest -q`.
 - `integrations/kaggle` không import `e2e`, `evaluation`, `embeddings`.
 - Test không gọi Kaggle thật, không đọc `pharma-lab/.env`; dùng fake trong `tests/integrations/kaggle/factories.py` và `QuotaBook` của `test_sessions.py`.
-- Không tunnel, không cổng nghe ngoài `127.0.0.1` (`tests/kaggle/test_kaggle_guard.py` phải xanh).
+- Không tunnel, không cổng nghe ngoài `127.0.0.1` (`tests/kaggle/test_no_external_exposure.py` phải xanh).
 - Credential proxy chỉ đi khi có `--with-proxy-credentials`; dataset `pipeline-cred-*` phải bị xóa khi lệnh kết thúc.
 - Job Kaggle thật chạy trong tmux, mỗi job một cửa sổ.
 - Commit: `git add` đúng đường dẫn của task, không thêm dòng ghi công AI.
