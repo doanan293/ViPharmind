@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 from typing import Any, Literal, override
@@ -9,6 +10,7 @@ from pydantic import (
     SecretStr,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 from pydantic_settings import (
     BaseSettings,
@@ -27,6 +29,13 @@ MIN_SECRET_LENGTH = 32
 ReasoningEffort = (
     Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
 )
+
+logger = logging.getLogger(__name__)
+
+# Role names of removed steps (the ReAct `agent`): a deployment may still set them.
+REMOVED_ROLES = frozenset({"agent"})
+# Model ids of the removed SystemOne decision models (Jev); chat completions cannot call them.
+DECISION_MODEL_PREFIX = "~typesafe/"
 
 SETTINGS_FILE_VARIABLE = "PHARMA_SETTINGS_FILE"
 ENV_PREFIX = "PHARMA_"
@@ -107,14 +116,34 @@ class LlmSettings(BaseModel):
     @field_validator("roles", mode="before")
     @classmethod
     def _drop_removed_roles(cls, roles: Any) -> Any:
-        """Ignore roles of the same name as a removed step (the ReAct `agent`).
+        """Ignore the roles in `REMOVED_ROLES`; any other unknown role is still an error.
 
-        A deployment may still set `PHARMA_LLM__ROLES__AGENT__*`; it must not stop startup.
+        A deployment may still set `PHARMA_LLM__ROLES__AGENT__*`; it must not stop startup,
+        while a typo of a live role must.
         """
         if not isinstance(roles, dict):
             return roles
-        known = {role.value for role in LlmRole}
-        return {key: value for key, value in roles.items() if str(key).lower() in known}
+        return {
+            key: value
+            for key, value in roles.items()
+            if str(key).lower() not in REMOVED_ROLES
+        }
+
+    @model_validator(mode="after")
+    def _warn_about_decision_models(self) -> "LlmSettings":
+        """Log a warning for a role still set to a removed SystemOne decision model."""
+        endpoints = {"default": self.default} | {
+            role.value: endpoint for role, endpoint in self.roles.items()
+        }
+        for name, endpoint in endpoints.items():
+            if endpoint.model and endpoint.model.startswith(DECISION_MODEL_PREFIX):
+                logger.warning(
+                    "LLM %s uses the removed decision model %s, which chat completions "
+                    "cannot call; set a chat model instead",
+                    name,
+                    endpoint.model,
+                )
+        return self
 
     @property
     def configured(self) -> bool:

@@ -109,7 +109,6 @@ forbidden_modules = [
     "alembic",
     "starlette",
     "fastapi_users",
-    "langchain_openai",
     "uvicorn",
     "pydantic_settings",
 ]
@@ -124,9 +123,7 @@ forbidden_modules = [
     "fastapi_users",
     "fastembed",
     "httpx",
-    "langchain",
     "langchain_core",
-    "langchain_openai",
     "langfuse",
     "langgraph",
     "openai",

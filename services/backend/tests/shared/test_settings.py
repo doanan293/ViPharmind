@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import pytest
@@ -349,3 +350,35 @@ def test_a_removed_variable_in_the_env_file_is_ignored(tmp_path: Path) -> None:
     env_file.write_text("PHARMA_RETRIEVAL__MODE=bm25\n", encoding="utf-8")
     settings = Settings(_env_file=env_file)
     assert "mode" not in settings.retrieval.model_dump()
+
+
+def test_a_typo_of_a_live_role_still_stops_startup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PHARMA_LLM__ROLES__GUARDRIAL__MODEL", "typo")
+    with pytest.raises(ValidationError, match="guardrial"):
+        Settings(_env_file=None)
+
+
+def test_a_removed_decision_model_is_reported_at_startup(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__API_KEY", "sk-test")
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__MODEL", "m")
+    monkeypatch.setenv(
+        "PHARMA_LLM__ROLES__GUARDRAIL__BASE_URL", "https://openrouter.ai/api"
+    )
+    monkeypatch.setenv("PHARMA_LLM__ROLES__GUARDRAIL__MODEL", "~typesafe/jev-latest")
+    with caplog.at_level(logging.WARNING, logger="pharma_agent.shared.settings"):
+        settings = Settings(_env_file=None)
+    assert settings.llm.resolve(LlmRole.GUARDRAIL).model == "~typesafe/jev-latest"
+    assert "guardrail" in caplog.text and "~typesafe/jev-latest" in caplog.text
+
+
+def test_a_chat_model_logs_no_warning(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__MODEL", "qwen/qwen3.5-9b")
+    with caplog.at_level(logging.WARNING, logger="pharma_agent.shared.settings"):
+        Settings(_env_file=None)
+    assert caplog.text == ""
