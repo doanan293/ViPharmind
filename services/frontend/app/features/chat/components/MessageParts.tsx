@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from "react"
+import { memo, type ReactNode, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Bubble, BubbleContent } from "~/components/ui/bubble"
@@ -130,9 +130,10 @@ function useCitations(
 
 /**
  * Renders one thread message: a user bubble, or an assistant answer with its agent status,
- * evidence, cited Markdown, sources, stop marker and footer actions.
+ * evidence, cited Markdown, sources, stop marker and footer actions. Memoised, so while an
+ * answer streams only the message that changed renders again.
  */
-export function MessageParts({
+export const MessageParts = memo(function MessageParts({
   message,
   streaming,
   stopped,
@@ -191,4 +192,4 @@ export function MessageParts({
       </MessageContent>
     </Message>
   )
-}
+})

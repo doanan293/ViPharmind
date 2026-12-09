@@ -7,6 +7,7 @@ import type { ApiError } from "~/api/problem"
 import { toast } from "~/components/ui/toast"
 import {
   invalidateConversations,
+  touchConversation,
   updateConversationTitle,
 } from "~/features/conversations/lib/conversation-cache"
 
@@ -96,7 +97,10 @@ export function usePharmaChat({
       if (message.metadata?.persisted === false) {
         toast.add({ title: t("notPersisted"), type: "warning" })
       }
-      void invalidateConversations(queryClient)
+      // A known conversation only moves to the top; the list is refetched for a new one.
+      if (!touchConversation(queryClient, conversationId)) {
+        void invalidateConversations(queryClient)
+      }
     },
     onError: (streamError) => {
       const problem = readStreamProblem(streamError)

@@ -53,6 +53,39 @@ export function updateConversationTitle(
   return found
 }
 
+/**
+ * Moves a conversation to the top of the first cached list page and stamps it as just
+ * updated, as the server orders the list by last activity. Returns false when no cached
+ * page holds it, so the caller can refetch.
+ */
+export function touchConversation(
+  queryClient: QueryClient,
+  conversationId: string
+): boolean {
+  let found = false
+  queryClient.setQueriesData<InfiniteData<ConversationPage, Cursor>>(
+    { queryKey: getListConversationsInfiniteQueryKey() },
+    (data) => {
+      const current = data?.pages
+        .flatMap((page) => page.items)
+        .find((item) => item.id === conversationId)
+      if (data === undefined || current === undefined) {
+        return data
+      }
+      found = true
+      const touched = { ...current, updated_at: new Date().toISOString() }
+      return {
+        ...data,
+        pages: data.pages.map((page, index) => {
+          const rest = page.items.filter((item) => item.id !== conversationId)
+          return { ...page, items: index === 0 ? [touched, ...rest] : rest }
+        }),
+      }
+    }
+  )
+  return found
+}
+
 /** Replaces a conversation in every cached list page with the server's view of it. */
 export function replaceConversationInCache(
   queryClient: QueryClient,

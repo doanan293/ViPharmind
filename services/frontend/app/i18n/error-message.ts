@@ -1,14 +1,14 @@
 import type { TFunction } from "i18next"
 
 import { isApiError } from "~/api/problem"
-import { resources } from "~/i18n/config"
+import viErrors from "~/i18n/resources/vi/errors.json"
 
 /** A problem `code` that has a translated message in the `errors` namespace. */
-export type ErrorCode = keyof (typeof resources)["vi"]["errors"]
+export type ErrorCode = keyof typeof viErrors
 
 /** True when `code` has a translation in `errors`, so `t(code)` is safe. */
 export function isErrorCode(code: string): code is ErrorCode {
-  return Object.hasOwn(resources.vi.errors, code)
+  return Object.hasOwn(viErrors, code)
 }
 
 /** Message for a failed request: translated by problem code, else the problem title. */

@@ -1,5 +1,7 @@
 import { useMemo } from "react"
 import { type Components, Streamdown } from "streamdown"
+import "streamdown/styles.css"
+import "katex/dist/katex.min.css"
 
 import { CitationMarker } from "~/features/chat/components/CitationMarker"
 

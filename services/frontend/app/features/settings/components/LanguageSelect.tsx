@@ -15,6 +15,7 @@ import {
   type Language,
   SUPPORTED_LANGUAGES,
 } from "~/i18n/config"
+import { switchLanguage } from "~/i18n/load-language"
 
 /** Endonyms: each language is named in itself, so these labels are not translated. */
 const LANGUAGE_NAMES: Record<Language, string> = {
@@ -50,7 +51,7 @@ export function LanguageSelect() {
             { locale: value },
             { method: "post", action: "/actions/locale" }
           )
-          void i18n.changeLanguage(value)
+          void switchLanguage(i18n, value)
         }}
       >
         <SelectTrigger id="settings-language" className="w-48">

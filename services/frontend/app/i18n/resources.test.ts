@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 
-import { NAMESPACES, resources } from "~/i18n/config"
+import { NAMESPACES } from "~/i18n/config"
+import { resources } from "~/i18n/resources"
 
 function keysOf(value: unknown, prefix = ""): string[] {
   if (typeof value !== "object" || value === null) {

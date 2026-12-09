@@ -9,6 +9,7 @@ import {
   SUPPORTED_LANGUAGES,
 } from "~/i18n/config"
 import { localeCookie } from "~/i18n/locale.server"
+import { resources } from "~/i18n/resources"
 
 export const [i18nextMiddleware, getLocale, getInstance] =
   createI18nextMiddleware({
@@ -23,6 +24,6 @@ export const [i18nextMiddleware, getLocale, getInstance] =
           publicPageLocale(documentPathname(new URL(request.url).pathname))
         ),
     },
-    i18next: i18nextOptions,
+    i18next: { ...i18nextOptions, resources },
     plugins: [initReactI18next],
   })

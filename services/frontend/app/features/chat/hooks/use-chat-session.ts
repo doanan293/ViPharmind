@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { MessageFeedback, MessagePage } from "~/api/gen/schemas"
 
@@ -49,28 +49,35 @@ type Chat = ReturnType<typeof usePharmaChat>
 
 function useRetryActions(chat: Chat, ask: (question: string) => void) {
   const { messages, failedIds, setMessages, setRetryingId } = chat
+  // Callbacks read the latest thread through a ref so their identity does not change on every
+  // streamed chunk; a new `retry` would render every message again.
+  const latest = useRef({ messages, failedIds })
+  useEffect(() => {
+    latest.current = { messages, failedIds }
+  })
   const retry = useCallback(
     (messageId: string) => {
-      const question = questionBefore(messages, messageId)
+      const { messages: thread, failedIds: failed } = latest.current
+      const question = questionBefore(thread, messageId)
       if (question === undefined) {
         return
       }
       setRetryingId(messageId)
-      if (failedIds.has(messageId) && messages.at(-1)?.id === messageId) {
-        setMessages(dropTrailingTurn(messages))
+      if (failed.has(messageId) && thread.at(-1)?.id === messageId) {
+        setMessages(dropTrailingTurn(thread))
       }
       ask(question)
     },
-    [messages, failedIds, setMessages, setRetryingId, ask]
+    [setMessages, setRetryingId, ask]
   )
   const retryLastQuestion = useCallback(() => {
-    const last = messages.at(-1)
+    const last = latest.current.messages.at(-1)
     if (last?.role !== "user") {
       return
     }
-    setMessages(messages.slice(0, -1))
+    setMessages(latest.current.messages.slice(0, -1))
     ask(textOf(last))
-  }, [messages, setMessages, ask])
+  }, [setMessages, ask])
   return { retry, retryLastQuestion }
 }
 

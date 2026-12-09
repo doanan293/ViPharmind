@@ -16,7 +16,10 @@ import { getQueryClient } from "~/api/query-client"
 import { Document } from "~/components/document"
 import { Toaster } from "~/components/ui/toast"
 import { TooltipProvider } from "~/components/ui/tooltip"
+import { isLanguage } from "~/i18n/config"
+import { switchLanguage } from "~/i18n/load-language"
 import { getLocale, i18nextMiddleware } from "~/i18n/middleware.server"
+import { exceptApiRequests } from "~/i18n/skip-api.server"
 import { themeSessionResolver } from "~/lib/theme.server"
 import { readMirroredTheme, THEME_BOOT_SCRIPT } from "~/lib/theme-cookie"
 
@@ -31,8 +34,8 @@ export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
 ]
 
-/** Detects the request's locale and gives every loader an i18n instance for it. */
-export const middleware = [i18nextMiddleware]
+/** Detects the request's locale and gives every page loader an i18n instance for it; `/api/*` is skipped. */
+export const middleware = [exceptApiRequests(i18nextMiddleware)]
 
 /**
  * The request's locale and the theme stored in the theme cookie, read by `Layout` and
@@ -91,8 +94,8 @@ export default function App({ loaderData }: Route.ComponentProps) {
   const [queryClient] = useState(getQueryClient)
 
   useEffect(() => {
-    if (i18n.language !== loaderData.locale) {
-      void i18n.changeLanguage(loaderData.locale)
+    if (isLanguage(loaderData.locale) && i18n.language !== loaderData.locale) {
+      void switchLanguage(i18n, loaderData.locale)
     }
   }, [i18n, loaderData.locale])
 

@@ -1,26 +1,4 @@
-import type { InitOptions, Resource } from "i18next"
-import enAdmin from "./resources/en/admin.json"
-import enAudit from "./resources/en/audit.json"
-import enAuth from "./resources/en/auth.json"
-import enChat from "./resources/en/chat.json"
-import enCitations from "./resources/en/citations.json"
-import enCollections from "./resources/en/collections.json"
-import enCommon from "./resources/en/common.json"
-import enErrors from "./resources/en/errors.json"
-import enLanding from "./resources/en/landing.json"
-import enOrganizations from "./resources/en/organizations.json"
-import enSettings from "./resources/en/settings.json"
-import viAdmin from "./resources/vi/admin.json"
-import viAudit from "./resources/vi/audit.json"
-import viAuth from "./resources/vi/auth.json"
-import viChat from "./resources/vi/chat.json"
-import viCitations from "./resources/vi/citations.json"
-import viCollections from "./resources/vi/collections.json"
-import viCommon from "./resources/vi/common.json"
-import viErrors from "./resources/vi/errors.json"
-import viLanding from "./resources/vi/landing.json"
-import viOrganizations from "./resources/vi/organizations.json"
-import viSettings from "./resources/vi/settings.json"
+import type { InitOptions } from "i18next"
 
 /** UI languages, Vietnamese first; every namespace has a resource file for each. */
 export const SUPPORTED_LANGUAGES = ["vi", "en"] as const
@@ -44,43 +22,16 @@ export const NAMESPACES = [
   "admin",
 ] as const
 
-/** Every translation bundled, by language then namespace; `vi` is the reference for keys. */
-export const resources = {
-  vi: {
-    common: viCommon,
-    auth: viAuth,
-    chat: viChat,
-    citations: viCitations,
-    settings: viSettings,
-    landing: viLanding,
-    errors: viErrors,
-    admin: viAdmin,
-    collections: viCollections,
-    organizations: viOrganizations,
-    audit: viAudit,
-  },
-  en: {
-    common: enCommon,
-    auth: enAuth,
-    chat: enChat,
-    citations: enCitations,
-    settings: enSettings,
-    landing: enLanding,
-    errors: enErrors,
-    admin: enAdmin,
-    collections: enCollections,
-    organizations: enOrganizations,
-    audit: enAudit,
-  },
-} satisfies Resource
-
-/** The i18next init options shared by the server, the client and tests; set `lng` per request. */
+/**
+ * The i18next init options shared by the server, the client and tests; set `lng` and
+ * `resources` per use (the server and tests take `resources` from `resources.ts`, the client
+ * loads one language through `load-language.ts`).
+ */
 export const i18nextOptions = {
   fallbackLng: FALLBACK_LANGUAGE,
   supportedLngs: SUPPORTED_LANGUAGES,
   ns: [...NAMESPACES],
   defaultNS: "common",
-  resources,
   interpolation: { escapeValue: false },
 } satisfies InitOptions
 

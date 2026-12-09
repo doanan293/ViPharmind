@@ -1,11 +1,13 @@
+import { useState } from "react"
 import { describe, expect, test, vi } from "vitest"
-
+import { Button } from "~/components/ui/button"
 import {
   apiAssistantMessage,
   apiUserMessage,
   pharmaSource,
 } from "../../../../tests/chat/fixtures"
 import { renderWithProviders } from "../../../../tests/chat/render"
+
 import { toPharmaMessage } from "../lib/chat-messages"
 import type { PharmaUIMessage } from "../lib/message-schema"
 
@@ -154,5 +156,70 @@ describe("MessageParts notices and actions", () => {
       message: toPharmaMessage(apiUserMessage("u1", "Liều paracetamol?")),
     })
     await expect.element(screen.getByText("Liều paracetamol?")).toBeVisible()
+  })
+})
+
+type ThreadProps = Pick<
+  MessagePartsProps,
+  "onRetry" | "onOpenCitation" | "renderActions"
+> & { first: PharmaUIMessage; initial: PharmaUIMessage }
+
+/** Two messages; the button replaces the last one with a copy, as a streamed chunk does. */
+function Thread({ first, initial, ...handlers }: ThreadProps) {
+  const [answer, setAnswer] = useState(initial)
+  return (
+    <>
+      <Button
+        onClick={() =>
+          setAnswer((current) => ({
+            ...current,
+            parts: [...current.parts],
+          }))
+        }
+      >
+        chunk
+      </Button>
+      {[first, answer].map((message) => (
+        <MessageParts
+          key={message.id}
+          message={message}
+          streaming={false}
+          stopped={false}
+          failed={false}
+          retrying={false}
+          {...handlers}
+        />
+      ))}
+    </>
+  )
+}
+
+describe("MessageParts rendering cost", () => {
+  test("a message whose props did not change does not render again when the thread does", async () => {
+    const first = toPharmaMessage(apiAssistantMessage("a0", "Câu trả lời cũ"))
+    const second = toPharmaMessage(apiAssistantMessage("a1", "Câu trả lời mới"))
+    const onRetry = vi.fn<(messageId: string) => void>()
+    const onOpenCitation = vi.fn<(messageId: string, index: number) => void>()
+    // `renderActions` runs while a finished answer renders, so its calls count renders.
+    const rendered: string[] = []
+    const renderActions = (message: PharmaUIMessage) => {
+      rendered.push(message.id)
+      return null
+    }
+
+    const screen = await renderWithProviders(
+      <Thread
+        first={first}
+        initial={second}
+        onRetry={onRetry}
+        onOpenCitation={onOpenCitation}
+        renderActions={renderActions}
+      />
+    )
+    rendered.length = 0
+    // One streamed chunk: the last message is a new object, the others are the same.
+    await screen.getByRole("button", { name: "chunk" }).click()
+
+    expect(rendered).toEqual(["a1"])
   })
 })
