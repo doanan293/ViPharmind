@@ -15,6 +15,12 @@ pharma-lab = "pharma_lab.cli.app:main"
 dev = [
     "beautifulsoup4==4.15.0",
     "kaggle==2.2.3",
+    # The LLM clients and settings the lab owns; same specifiers as the backend.
+    "langchain-core>=1.4,<2",
+    "langchain-openai>=1.6,<2",
+    "langfuse>=4.0,<5",
+    "openai>=3.0,<4",
+    "pydantic-settings[yaml]>=2.6,<3",
     "numpy==2.5.3",
     "PyMuPDF==1.27.2.3",
     "ragas==0.4.3",
@@ -23,6 +29,7 @@ dev = [
     "scipy-stubs==1.18.1.0",
     # Same specifier as the backend: a pin would hold the backend CLI back in the shared lock.
     "typer==0.26.8",
+    "typesafe-sdk>=0.7,<1",
     "zstandard==0.25.0",
 ]
 
@@ -67,6 +74,8 @@ layers = [
     "artifacts",
     "cache",
     "runtime",
+    "models",
+    "common",
     "config | hashing",
 ]
 

@@ -9,12 +9,12 @@ from typing import Protocol
 
 from openai import AsyncOpenAI
 from openai.types import ReasoningEffort
-from pharma_agent.shared.settings import Settings
 from ragas._analytics import get_userid
 from ragas.embeddings import OpenAIEmbeddings
 from ragas.llms import llm_factory
 from ragas.metrics.collections import AnswerRelevancy, FactualCorrectness, Faithfulness
 
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.judging.structured import (
     DEFAULT_JUDGE_REASONING,
     JUDGE_MODEL,
@@ -111,7 +111,7 @@ def _resolve_ragas_user_id() -> None:
 
 
 def build_ragas_scorer(
-    settings: Settings,
+    settings: LabSettings,
     model: str = JUDGE_MODEL,
     reasoning: ReasoningEffort = DEFAULT_JUDGE_REASONING,
 ) -> RagasScorer:

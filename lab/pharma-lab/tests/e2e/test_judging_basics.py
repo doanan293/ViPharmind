@@ -1,10 +1,9 @@
 from collections.abc import Sequence
 
 import pytest
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.shared.settings import Settings
-from tests.e2e.factories import ScriptedLlm
+from tests.e2e.llm_fakes import ScriptedLlm
 
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.golden import GoldenItem
 from pharma_lab.e2e.judging.code_metrics import (
     alce_citation_recall,
@@ -26,6 +25,7 @@ from pharma_lab.e2e.judging.structured import (
     judge_llm_settings,
 )
 from pharma_lab.e2e.records import AnswerRecord, CitedSection
+from pharma_lab.models.llm.models import LlmRole
 
 SECTION = "drug:paracetamol:lieu-dung"
 
@@ -169,7 +169,7 @@ async def test_injection_judge_returns_the_verdict() -> None:
 
 
 def test_judge_uses_gpt5_mini_on_the_backend_endpoint() -> None:
-    settings = Settings(
+    settings = LabSettings(
         _env_file=None,
         llm={"default": {"api_key": "sk-x", "base_url": "http://proxy/v1"}},
     )

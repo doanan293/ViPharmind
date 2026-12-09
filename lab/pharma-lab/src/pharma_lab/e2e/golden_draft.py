@@ -22,8 +22,6 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from pharma_agent.domain.llm.models import ChatMessage, LlmRole, system, user
-from pharma_agent.domain.llm.port import LlmError, LlmPort
 from pydantic import BaseModel, Field
 
 from pharma_lab.bundle.corpus_text import CorpusText
@@ -43,6 +41,8 @@ from pharma_lab.e2e.golden import (
     Turn,
     validate_items,
 )
+from pharma_lab.models.llm.models import ChatMessage, LlmRole, system, user
+from pharma_lab.models.llm.port import LlmError, LlmPort
 
 # The model the plan names for drafts (phase D Task 7b), on the backend LLM endpoint.
 DRAFT_MODEL = "gemini-3.1-flash-lite"

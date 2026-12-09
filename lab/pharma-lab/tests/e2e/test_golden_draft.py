@@ -1,8 +1,6 @@
 import json
 
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.domain.llm.port import LlmError
-from tests.e2e.factories import ScriptedLlm
+from tests.e2e.llm_fakes import ScriptedLlm
 
 from pharma_lab.bundle.corpus_text import CorpusText
 from pharma_lab.e2e.golden import Category, ExpectedBehavior
@@ -24,6 +22,8 @@ from pharma_lab.e2e.golden_draft import (
     used_query_ids,
     write_drafts,
 )
+from pharma_lab.models.llm.models import LlmRole
+from pharma_lab.models.llm.port import LlmError
 
 A = "drug:paracetamol:lieu-dung"
 B = "drug:paracetamol:chong-chi-dinh"

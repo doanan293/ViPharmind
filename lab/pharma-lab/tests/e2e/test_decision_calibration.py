@@ -6,12 +6,10 @@ from typing import Any
 
 import pytest
 from pharma_agent.domain.agent.decisions import judge_state
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.domain.llm.port import LlmError
 from pharma_agent.domain.retrieval.evidence import Evidence
 from pharma_agent.domain.retrieval.models import Hit
 from pydantic import BaseModel
-from tests.e2e.factories import ScriptedLlm
+from tests.e2e.llm_fakes import ScriptedLlm
 
 from pharma_lab.artifacts.bundle import load_bundle
 from pharma_lab.artifacts.manifest import sha256_file
@@ -38,6 +36,8 @@ from pharma_lab.evaluation.retrieval_candidate_artifact import (
 from pharma_lab.evaluation.retrieval_types import RetrievalCandidate
 from pharma_lab.evaluation.run_workspace import RunIdentity, RunWorkspace
 from pharma_lab.evaluation.variant_identity import RerankVariantIdentity
+from pharma_lab.models.llm.models import LlmRole
+from pharma_lab.models.llm.port import LlmError
 from pharma_lab.runtime.catalog import require_model
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "rag_final_small"

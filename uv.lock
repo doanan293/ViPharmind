@@ -2711,13 +2711,19 @@ dependencies = [
 dev = [
     { name = "beautifulsoup4" },
     { name = "kaggle" },
+    { name = "langchain-core" },
+    { name = "langchain-openai" },
+    { name = "langfuse" },
     { name = "numpy" },
+    { name = "openai" },
+    { name = "pydantic-settings", extra = ["yaml"] },
     { name = "pymupdf" },
     { name = "ragas" },
     { name = "requests" },
     { name = "scipy" },
     { name = "scipy-stubs" },
     { name = "typer" },
+    { name = "typesafe-sdk" },
     { name = "zstandard" },
 ]
 
@@ -2728,13 +2734,19 @@ requires-dist = [{ name = "pharma-agent", editable = "services/backend" }]
 dev = [
     { name = "beautifulsoup4", specifier = "==4.15.0" },
     { name = "kaggle", specifier = "==2.2.3" },
+    { name = "langchain-core", specifier = ">=1.4,<2" },
+    { name = "langchain-openai", specifier = ">=1.6,<2" },
+    { name = "langfuse", specifier = ">=4.0,<5" },
     { name = "numpy", specifier = "==2.5.3" },
+    { name = "openai", specifier = ">=3.0,<4" },
+    { name = "pydantic-settings", extras = ["yaml"], specifier = ">=2.6,<3" },
     { name = "pymupdf", specifier = "==1.27.2.3" },
     { name = "ragas", specifier = "==0.4.3" },
     { name = "requests", specifier = "==2.34.2" },
     { name = "scipy", specifier = "==1.18.1" },
     { name = "scipy-stubs", specifier = "==1.18.1.0" },
     { name = "typer", specifier = "==0.26.8" },
+    { name = "typesafe-sdk", specifier = ">=0.7,<1" },
     { name = "zstandard", specifier = "==0.25.0" },
 ]
 

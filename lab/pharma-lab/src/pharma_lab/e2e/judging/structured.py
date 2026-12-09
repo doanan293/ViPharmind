@@ -5,14 +5,14 @@ from __future__ import annotations
 from typing import Literal
 
 from openai.types import ReasoningEffort
-from pharma_agent.domain.llm.models import LlmRole, system, user
-from pharma_agent.domain.llm.port import LlmPort
-from pharma_agent.infra.llm.openai_adapter import OpenAiLlmAdapter
-from pharma_agent.shared.settings import LlmEndpoint, LlmSettings, Settings
 from pydantic import BaseModel
 
+from pharma_lab.common.settings import LabSettings, LlmEndpoint, LlmSettings
 from pharma_lab.e2e.golden import GoldenItem
 from pharma_lab.e2e.judging.code_metrics import cited_sentences, context_blocks
+from pharma_lab.models.llm.models import LlmRole, system, user
+from pharma_lab.models.llm.openai_adapter import OpenAiLlmAdapter
+from pharma_lab.models.llm.port import LlmPort
 
 JUDGE_MODEL = "gpt-5-mini"
 # v1 judged at medium; v2 judges at none, and the pharmacist calibration of the v2
@@ -209,7 +209,7 @@ class StructuredJudge:
 
 
 def judge_llm_settings(
-    settings: Settings,
+    settings: LabSettings,
     model: str = JUDGE_MODEL,
     reasoning: ReasoningEffort = DEFAULT_JUDGE_REASONING,
 ) -> LlmSettings:
@@ -228,7 +228,7 @@ def judge_llm_settings(
 
 
 def judge_llm(
-    settings: Settings,
+    settings: LabSettings,
     model: str = JUDGE_MODEL,
     reasoning: ReasoningEffort = DEFAULT_JUDGE_REASONING,
 ) -> OpenAiLlmAdapter:

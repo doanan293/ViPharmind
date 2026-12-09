@@ -3,10 +3,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from pharma_agent.domain.llm.models import LlmRole
-from pharma_agent.shared.settings import Settings
-from tests.e2e.factories import ScriptedLlm
+from tests.e2e.llm_fakes import ScriptedLlm
 
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.golden import Category, GoldenItem
 from pharma_lab.e2e.judging.ragas_scorer import (
     RagasScorer,
@@ -31,6 +30,7 @@ from pharma_lab.e2e.judging.structured import (
     judge_llm_settings,
 )
 from pharma_lab.e2e.records import AnswerRecord, CitedSection, JsonlStore, Judgement
+from pharma_lab.models.llm.models import LlmRole
 
 SECTION = "drug:paracetamol:lieu-dung"
 CONTEXT = "[1] Paracetamol > Liều\nNgười lớn tối đa 4 g/ngày."
@@ -151,7 +151,7 @@ async def test_ragas_scorer_passes_contexts_and_skips_factual_without_reference(
 
 
 def test_build_ragas_scorer_needs_no_network() -> None:
-    settings = Settings(
+    settings = LabSettings(
         _env_file=None,
         llm={"default": {"api_key": "sk-x", "base_url": "http://proxy/v1"}},
     )
@@ -296,7 +296,9 @@ def test_pin_judge_records_reasoning_and_endpoint(tmp_path: Path) -> None:
 
 
 def test_judge_settings_carry_the_chosen_reasoning() -> None:
-    settings = Settings(_env_file=None, llm={"default": {"api_key": "k", "model": "m"}})
+    settings = LabSettings(
+        _env_file=None, llm={"default": {"api_key": "k", "model": "m"}}
+    )
     judge = judge_llm_settings(settings, "gemini-3.1-flash-lite", "none")
     assert judge.default.reasoning_effort == "none"
     assert judge_llm_settings(settings).default.reasoning_effort == "none"

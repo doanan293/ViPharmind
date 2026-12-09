@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Protocol
 
 from openai.types import ReasoningEffort
-from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import write_json
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.golden import Category, ExpectedBehavior, GoldenItem, load_golden
 from pharma_lab.e2e.golden_changes import reconcile_golden
 from pharma_lab.e2e.harness import config_dir
@@ -284,7 +284,7 @@ async def rejudge_citations(
 def run_citation_rejudge(request: JudgeRequest) -> JudgeSummary:
     """Re-run only the citation-support judgement of one configuration."""
     directory = config_dir(request.run_root, request.config)
-    settings = Settings(_env_file=request.backend_env_file)
+    settings = LabSettings(_env_file=request.backend_env_file)
     pin_judge(
         directory,
         model=request.judge_model,
@@ -311,7 +311,7 @@ def run_judge(request: JudgeRequest) -> JudgeSummary:
     answers_path = directory / ANSWERS_FILE
     if not answers_path.is_file():
         raise ValueError(f"no answers to judge: {answers_path}")
-    settings = Settings(_env_file=request.backend_env_file)
+    settings = LabSettings(_env_file=request.backend_env_file)
     golden = load_golden(request.golden_path)
     reconcile_golden(directory, request.golden_path, golden)
     items = {item.item_id: item for item in golden}

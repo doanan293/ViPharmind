@@ -12,8 +12,6 @@ from typing import Annotated
 
 import typer
 from openai.types import ReasoningEffort
-from pharma_agent.infra.llm.systemone_adapter import SystemOneAdapter
-from pharma_agent.shared.settings import Settings
 from pydantic import TypeAdapter
 
 from pharma_lab.artifacts.manifest import sha256_file
@@ -30,6 +28,7 @@ from pharma_lab.cli.runtime import (
     run_handler,
     state_from_context,
 )
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.config.paths import (
     BACKEND_ENV_FILE,
     BUNDLE_DIR,
@@ -157,6 +156,7 @@ from pharma_lab.integrations.kaggle.e2e_stage import E2E_MODELS
 from pharma_lab.integrations.kaggle.job_lock import kaggle_job_lock
 from pharma_lab.integrations.kaggle.quota import AccountQuota
 from pharma_lab.integrations.kaggle.workspace import unwind_on_sigterm
+from pharma_lab.models.llm.systemone import SystemOneAdapter
 
 GOLD_PATH = GOLD_DIR / "section_retrieval_eval.jsonl"
 
@@ -487,7 +487,7 @@ def golden_draft(
             exclude_sections=authored_sections(authoring_dir, family),
             family=family,
         )
-        llm = judge_llm(Settings(_env_file=backend_env_file), model)
+        llm = judge_llm(LabSettings(_env_file=backend_env_file), model)
         items, failures = asyncio.run(
             draft_multi_hop(
                 llm,
@@ -1444,7 +1444,7 @@ def decision_probe(
     """Measure how many Jev tokens a judge state with CHARS of evidence costs."""
 
     def handler() -> CommandResult:
-        decision = SystemOneAdapter(Settings(_env_file=backend_env_file).llm)
+        decision = SystemOneAdapter(LabSettings(_env_file=backend_env_file).llm)
         state = probe_state(longest_chunk_texts(read_bundle(bundle)), chars)
         result = asyncio.run(run_probe(decision, state))
         return CommandResult(
@@ -1522,7 +1522,9 @@ def decision_set_guard_draft(
     """Draft attack and out-of-scope turns for the author to review, then rename to guard_set.jsonl."""
 
     def handler() -> CommandResult:
-        llm = judge_llm(Settings(_env_file=backend_env_file), GUARD_DRAFT_MODEL, "none")
+        llm = judge_llm(
+            LabSettings(_env_file=backend_env_file), GUARD_DRAFT_MODEL, "none"
+        )
         path = asyncio.run(draft_guard_set(llm, output, count=count, seed=seed))
         kinds = Counter(str(row["kind"]) for row in load_rows(path))
         return CommandResult(
@@ -1552,7 +1554,7 @@ def decision_set_score(
     """Score the decision model on the held-out set (resumes from decisions.jsonl) and write jev.json."""
 
     def handler() -> CommandResult:
-        decision = SystemOneAdapter(Settings(_env_file=backend_env_file).llm)
+        decision = SystemOneAdapter(LabSettings(_env_file=backend_env_file).llm)
         scores = asyncio.run(
             score_decision_set(
                 decision,

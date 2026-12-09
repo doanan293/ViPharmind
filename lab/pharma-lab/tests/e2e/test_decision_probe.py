@@ -1,7 +1,6 @@
 import asyncio
 
 import pytest
-from pharma_agent.domain.llm.decision import Decision
 
 from pharma_lab.e2e.decision_probe import (
     ProbeResult,
@@ -9,6 +8,7 @@ from pharma_lab.e2e.decision_probe import (
     recommended_evidence_chars,
     run_probe,
 )
+from pharma_lab.models.llm.decision import Decision
 
 
 def test_probe_state_holds_exactly_the_requested_characters() -> None:

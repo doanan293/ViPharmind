@@ -5,8 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pharma_agent.domain.llm.decision import Decision
-from pharma_agent.domain.llm.models import LlmRole
 
 from pharma_lab.e2e import decision_scoring as scoring
 from pharma_lab.e2e.decision_scoring import (
@@ -17,6 +15,8 @@ from pharma_lab.e2e.decision_scoring import (
     score_inputs,
     write_scores,
 )
+from pharma_lab.models.llm.decision import Decision
+from pharma_lab.models.llm.models import LlmRole
 
 
 def judge_row(index: int, hit: bool, question: str | None = None) -> dict[str, Any]:
