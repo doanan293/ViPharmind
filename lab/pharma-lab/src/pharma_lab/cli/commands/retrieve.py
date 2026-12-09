@@ -18,8 +18,8 @@ from pharma_lab.config.defaults import (
     DEFAULT_RETRIEVER,
     DEFAULT_RRF_K,
 )
-from pharma_lab.config.paths import BACKEND_ENV_FILE, GOLD_DIR, run_dir
-from pharma_lab.evaluation.backend_retrieval import RetrieveRequest, run_retrieval
+from pharma_lab.config.paths import BUNDLE_DIR, GOLD_DIR, run_dir
+from pharma_lab.retrieval.runs.retrieve import RetrieveRequest, run_retrieval
 
 
 def retrieve(
@@ -72,9 +72,22 @@ def retrieve(
             help="Query embedding cache from `pharma-lab embed queries` (dense and hybrid)",
         ),
     ] = None,
-    backend_env_file: Annotated[
-        Path, typer.Option("--backend-env-file", dir_okay=False)
-    ] = BACKEND_ENV_FILE,
+    env_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--env-file",
+            dir_okay=False,
+            help="Env file for LAB_* settings (default: the repository .env)",
+        ),
+    ] = None,
+    bundle: Annotated[
+        Path,
+        typer.Option(
+            "--bundle",
+            file_okay=False,
+            help="Knowledge bundle the chunk text is read from",
+        ),
+    ] = BUNDLE_DIR,
     force: Annotated[bool, typer.Option("--force")] = False,
 ) -> None:
     if limit is not None and sample is not None:
@@ -89,7 +102,8 @@ def retrieve(
         limit=limit,
         force=force,
         collection=collection,
-        backend_env_file=backend_env_file,
+        env_file=env_file,
+        bundle=bundle,
         query_embeddings=query_embeddings,
         sample=sample,
         sample_seed=sample_seed,

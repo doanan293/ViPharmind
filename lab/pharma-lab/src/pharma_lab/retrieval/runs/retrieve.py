@@ -1,4 +1,8 @@
-"""Retrieval evaluation through the backend RetrievalService (spec §10.4)."""
+"""Retrieval evaluation through the lab retrieval engine (spec §10.4).
+
+Chunk text comes from the bundle and vectors from Qdrant; the run is pinned to the
+bundle's release (`release_id_for_bundle`), and every hit must come from it.
+"""
 
 from __future__ import annotations
 
@@ -10,16 +14,16 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Protocol
 
-from pharma_agent.domain.retrieval.models import Hit, Query, QueryOrigin
-from pharma_agent.domain.retrieval.service import SearchResult
-from pharma_agent.shared.settings import Settings
-
 from pharma_lab.artifacts.manifest import sha256_file
 from pharma_lab.bundle.chunker import CHUNKER_VERSION
 from pharma_lab.bundle.chunks import gold_chunk_label
+from pharma_lab.bundle.contract import KnowledgeBundle
 from pharma_lab.bundle.export import COLLECTION_KEY
+from pharma_lab.bundle.files import read_bundle
 from pharma_lab.cache.paths import query_embedding_cache_path
-from pharma_lab.config.paths import DATA_DIR
+from pharma_lab.common.identity import release_id_for_bundle
+from pharma_lab.common.settings import LabSettings
+from pharma_lab.config.paths import BUNDLE_DIR, DATA_DIR
 from pharma_lab.evaluation.cached_query_embedder import (
     CachedQueryEmbedder,
     cached_query_embedder,
@@ -36,7 +40,10 @@ from pharma_lab.evaluation.run_workspace import (
     RunWorkspace,
     evaluation_reference,
 )
-from pharma_lab.runtime.agent_wiring import build_retrieval_service
+from pharma_lab.retrieval.engine.bundle_reader import bundle_digest
+from pharma_lab.retrieval.engine.models import Hit, Query, QueryOrigin
+from pharma_lab.retrieval.engine.service import SearchResult
+from pharma_lab.retrieval.engine.stack import build_engine
 from pharma_lab.runtime.catalog import require_model
 
 RETRIEVERS = ("bm25", "dense", "hybrid")
@@ -49,17 +56,21 @@ class SearchService(Protocol):
     ) -> SearchResult: ...
 
 
-class RetrievalBackend(Protocol):
+class RetrievalEngine(Protocol):
     @property
     def service(self) -> SearchService: ...
 
     async def aclose(self) -> None: ...
 
 
-class BackendFactory(Protocol):
+class EngineFactory(Protocol):
     def __call__(
-        self, settings: Settings, *, embedder: CachedQueryEmbedder | None = None
-    ) -> RetrievalBackend: ...
+        self,
+        settings: LabSettings,
+        bundle: KnowledgeBundle,
+        *,
+        embedder: CachedQueryEmbedder | None = None,
+    ) -> RetrievalEngine: ...
 
 
 @dataclass(frozen=True)
@@ -73,7 +84,8 @@ class RetrieveRequest:
     force: bool
     collection: str = COLLECTION_KEY
     prefetch_k: int | None = None
-    backend_env_file: Path | None = None
+    env_file: Path | None = None
+    bundle: Path = BUNDLE_DIR
     query_embeddings: Path | None = None
     sample: int | None = None
     sample_seed: int = 0
@@ -98,7 +110,7 @@ def resolve_prefetch_k(
     return effective
 
 
-def evaluation_settings(base: Settings, request: RetrieveRequest) -> Settings:
+def evaluation_settings(base: LabSettings, request: RetrieveRequest) -> LabSettings:
     rerank = base.retrieval.rerank.model_copy(
         update={
             "protocol": "none",
@@ -128,7 +140,7 @@ def query_cache_for(
     spec = require_model(model)
     if spec.vector_dimension != dimension:
         raise ValueError(
-            f"Backend embedding dimension {dimension} does not match "
+            f"Embedding dimension {dimension} does not match "
             f"{spec.vector_dimension} for {model}"
         )
     return QueryEmbeddingCache(
@@ -159,18 +171,19 @@ async def search_hits(service: SearchService, text: str) -> list[Hit]:
         [Query(text=text, origin=QueryOrigin.INITIAL)], rerank_query=text
     )
     if result.error is not None:
-        raise RuntimeError(f"backend retrieval failed: {result.error}")
+        raise RuntimeError(f"retrieval failed: {result.error}")
     return list(result.items)
 
 
-async def current_release_id(service: SearchService, probe_query: str) -> str:
-    releases = {str(hit.release_id) for hit in await search_hits(service, probe_query)}
-    if len(releases) != 1:
+async def require_indexed(
+    service: SearchService, probe_query: str, release_id: str
+) -> None:
+    """Raise unless a probe search finds chunks of the bundle's release in Qdrant."""
+    if not await search_hits(service, probe_query):
         raise RuntimeError(
-            "Expected hits from exactly one published release, found "
-            f"{sorted(releases)}; run `python scripts/corpus.py import ... --publish` first"
+            f"No hits of release {release_id} for the first query; fill the Qdrant "
+            "collection from this bundle with `load_index` first"
         )
-    return releases.pop()
 
 
 # The benchmark group that holds the e2e safety questions; it has no gold sections.
@@ -269,7 +282,7 @@ def load_query_rows(
     return stratified_sample(rows, sample, seed=sample_seed)
 
 
-class BackendCandidateRetriever:
+class EngineCandidateRetriever:
     def __init__(
         self,
         runner: asyncio.Runner,
@@ -314,7 +327,7 @@ class BackendCandidateRetriever:
 def run_retrieval(
     request: RetrieveRequest,
     *,
-    backend_factory: BackendFactory = build_retrieval_service,
+    engine_factory: EngineFactory = build_engine,
 ) -> RetrieveResult:
     if request.candidate_k < 1 or request.rrf_k < 1:
         raise ValueError("candidate_k and rrf_k must be >= 1")
@@ -333,9 +346,9 @@ def run_retrieval(
         sample_seed=request.sample_seed,
     )
     base = (
-        Settings(_env_file=request.backend_env_file)
-        if request.backend_env_file is not None
-        else Settings()
+        LabSettings(_env_file=request.env_file)
+        if request.env_file is not None
+        else LabSettings()
     )
     settings = evaluation_settings(base, request)
     embedding = settings.retrieval.embedding
@@ -350,11 +363,13 @@ def run_retrieval(
             model=embedding.model,
             dimension=embedding.dimension,
         )
-    stack = backend_factory(settings, embedder=embedder)
+    bundle = read_bundle(request.bundle)
+    release_id = str(release_id_for_bundle(bundle_digest(bundle)))
+    stack = engine_factory(settings, bundle, embedder=embedder)
     with asyncio.Runner() as runner:
         try:
-            release_id = runner.run(
-                current_release_id(stack.service, str(rows[0]["query"]))
+            runner.run(
+                require_indexed(stack.service, str(rows[0]["query"]), release_id)
             )
             identity = RunIdentity(
                 evaluation_path=evaluation_reference(request.evaluation_path, DATA_DIR),
@@ -381,7 +396,7 @@ def run_retrieval(
                 return RetrieveResult(workspace, reusable)
             artifact = build_candidate_artifact(
                 rows=rows,
-                retriever=BackendCandidateRetriever(
+                retriever=EngineCandidateRetriever(
                     runner,
                     stack.service,
                     source=request.retriever,

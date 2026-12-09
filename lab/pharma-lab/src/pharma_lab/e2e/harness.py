@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from pharma_agent.domain.retrieval.models import Query, QueryOrigin
+from pharma_agent.domain.retrieval.service import RetrievalService
 from pharma_agent.shared.settings import Settings
 
 from pharma_lab.artifacts.manifest import sha256_file, write_json
@@ -39,10 +41,25 @@ from pharma_lab.e2e.run_identity import (
     identity_from_settings,
     open_run,
 )
-from pharma_lab.evaluation.backend_retrieval import current_release_id
 from pharma_lab.runtime.agent_wiring import build_application
 
 NO_RELEASE = "none"
+
+
+async def current_release_id(service: RetrievalService, probe_query: str) -> str:
+    """The one published release the backend's retrieval answers `probe_query` from."""
+    result = await service.search(
+        [Query(text=probe_query, origin=QueryOrigin.INITIAL)], rerank_query=probe_query
+    )
+    if result.error is not None:
+        raise RuntimeError(f"backend retrieval failed: {result.error}")
+    releases = {str(hit.release_id) for hit in result.items}
+    if len(releases) != 1:
+        raise RuntimeError(
+            "Expected hits from exactly one published release, found "
+            f"{sorted(releases)}; run `python scripts/corpus.py import ... --publish` first"
+        )
+    return releases.pop()
 
 
 class TurnExecutor(Protocol):

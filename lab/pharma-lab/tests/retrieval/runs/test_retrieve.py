@@ -7,29 +7,33 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
-from pharma_agent.domain.retrieval.models import (
-    Hit,
-    Query,
-)
-from pharma_agent.domain.retrieval.service import SearchResult
-from pharma_agent.shared.settings import Settings
 
 from pharma_lab.bundle.chunker import CHUNKER_VERSION
-from pharma_lab.evaluation.backend_retrieval import (
-    RetrieveRequest,
-    load_query_rows,
-    run_retrieval,
-    sample_quotas,
-)
+from pharma_lab.bundle.contract import KnowledgeBundle
+from pharma_lab.bundle.files import read_bundle
+from pharma_lab.common.identity import release_id_for_bundle
+from pharma_lab.common.settings import LabSettings
 from pharma_lab.evaluation.cached_query_embedder import (
     CachedQueryEmbedder,
     QueryEmbeddingMissing,
 )
 from pharma_lab.evaluation.query_embedding_cache import QueryEmbeddingCache
 from pharma_lab.evaluation.run_workspace import load_run_record
+from pharma_lab.retrieval.engine.bundle_reader import bundle_digest
+from pharma_lab.retrieval.engine.models import Hit, Query
+from pharma_lab.retrieval.engine.service import SearchResult
+from pharma_lab.retrieval.runs.retrieve import (
+    RetrieveRequest,
+    load_query_rows,
+    run_retrieval,
+    sample_quotas,
+)
 
 MODEL = "fake-embedding-4d"
-RELEASE = uuid.UUID("11111111-1111-5111-8111-111111111111")
+BUNDLE = (
+    Path(__file__).resolve().parents[2] / "fixtures" / "bundles" / "formulary-sample"
+)
+RELEASE = release_id_for_bundle(bundle_digest(read_bundle(BUNDLE)))
 OTHER_RELEASE = uuid.UUID("22222222-2222-5222-8222-222222222222")
 COLLECTION = uuid.UUID("33333333-3333-5333-8333-333333333333")
 DOSAGE = "drug:paracetamol:lieu-luong-va-cach-dung"
@@ -82,7 +86,8 @@ class FakeSearchService:
 @dataclass
 class FakeStack:
     service: FakeSearchService
-    settings: list[Settings] = field(default_factory=list)
+    settings: list[LabSettings] = field(default_factory=list)
+    bundles: list[KnowledgeBundle] = field(default_factory=list)
     closed: bool = False
 
     async def aclose(self) -> None:
@@ -94,9 +99,14 @@ class FakeFactory:
         self.stack = stack
 
     def __call__(
-        self, settings: Settings, *, embedder: CachedQueryEmbedder | None = None
+        self,
+        settings: LabSettings,
+        bundle: KnowledgeBundle,
+        *,
+        embedder: CachedQueryEmbedder | None = None,
     ) -> FakeStack:
         self.stack.settings.append(settings)
+        self.stack.bundles.append(bundle)
         self.stack.service.embedder = embedder
         return self.stack
 
@@ -134,11 +144,11 @@ def _request(
     sample: int | None = None,
     sample_seed: int = 0,
 ) -> RetrieveRequest:
-    env_file = tmp_path / "backend.env"
+    env_file = tmp_path / "lab.env"
     env_file.write_text(
-        f"PHARMA_RETRIEVAL__EMBEDDING__MODEL={MODEL}\n"
-        "PHARMA_RETRIEVAL__EMBEDDING__DIMENSION=4\n"
-        "PHARMA_LANGFUSE__PUBLIC_KEY=pk\nPHARMA_LANGFUSE__SECRET_KEY=sk\n",
+        f"LAB_RETRIEVAL__EMBEDDING__MODEL={MODEL}\n"
+        "LAB_RETRIEVAL__EMBEDDING__DIMENSION=4\n"
+        "LAB_LANGFUSE__PUBLIC_KEY=pk\nLAB_LANGFUSE__SECRET_KEY=sk\n",
         encoding="utf-8",
     )
     rows = {"q1": ADULT, "q2": CHILD} if cache_rows is None else cache_rows
@@ -151,7 +161,8 @@ def _request(
         rrf_k=2,
         limit=None,
         force=False,
-        backend_env_file=env_file,
+        env_file=env_file,
+        bundle=BUNDLE,
         query_embeddings=_query_cache(tmp_path, rows),
         sample=sample,
         sample_seed=sample_seed,
@@ -168,7 +179,7 @@ def _hits(child_release: uuid.UUID = RELEASE) -> dict[str, list[Hit]]:
 def test_hybrid_retrieval_uses_cached_query_vectors(tmp_path: Path) -> None:
     stack = FakeStack(service=FakeSearchService(_hits()))
 
-    result = run_retrieval(_request(tmp_path), backend_factory=FakeFactory(stack))
+    result = run_retrieval(_request(tmp_path), engine_factory=FakeFactory(stack))
 
     assert stack.closed
     settings = stack.settings[0]
@@ -208,10 +219,10 @@ def test_hybrid_retrieval_uses_cached_query_vectors(tmp_path: Path) -> None:
 
 def test_existing_complete_candidates_are_reused(tmp_path: Path) -> None:
     stack = FakeStack(service=FakeSearchService(_hits()))
-    run_retrieval(_request(tmp_path), backend_factory=FakeFactory(stack))
+    run_retrieval(_request(tmp_path), engine_factory=FakeFactory(stack))
     assert len(stack.service.calls) == 3
 
-    run_retrieval(_request(tmp_path), backend_factory=FakeFactory(stack))
+    run_retrieval(_request(tmp_path), engine_factory=FakeFactory(stack))
 
     assert len(stack.service.calls) == 4
 
@@ -220,7 +231,7 @@ def test_hits_from_another_release_stop_the_run(tmp_path: Path) -> None:
     stack = FakeStack(service=FakeSearchService(_hits(child_release=OTHER_RELEASE)))
 
     with pytest.raises(RuntimeError, match="pinned to release"):
-        run_retrieval(_request(tmp_path), backend_factory=FakeFactory(stack))
+        run_retrieval(_request(tmp_path), engine_factory=FakeFactory(stack))
     assert stack.closed
 
 
@@ -229,7 +240,7 @@ def test_bm25_needs_no_query_vectors(tmp_path: Path) -> None:
 
     run_retrieval(
         _request(tmp_path, retriever="bm25", prefetch_k=None, cache_rows={}),
-        backend_factory=FakeFactory(stack),
+        engine_factory=FakeFactory(stack),
     )
 
     assert stack.settings[0].retrieval.mode == "bm25"
@@ -244,7 +255,7 @@ def test_missing_query_vectors_stop_before_the_backend_starts(tmp_path: Path) ->
     with pytest.raises(QueryEmbeddingMissing, match="missing 1 of 2"):
         run_retrieval(
             _request(tmp_path, cache_rows={"q1": ADULT}),
-            backend_factory=FakeFactory(stack),
+            engine_factory=FakeFactory(stack),
         )
     assert stack.settings == []
 
@@ -266,12 +277,12 @@ def test_unknown_retriever_and_dense_prefetch_are_rejected(tmp_path: Path) -> No
 
     with pytest.raises(ValueError, match="bm25, dense or hybrid"):
         run_retrieval(
-            _request(tmp_path, retriever="sparse"), backend_factory=FakeFactory(stack)
+            _request(tmp_path, retriever="sparse"), engine_factory=FakeFactory(stack)
         )
     with pytest.raises(ValueError, match="--prefetch-k"):
         run_retrieval(
             _request(tmp_path, retriever="dense", prefetch_k=10),
-            backend_factory=FakeFactory(stack),
+            engine_factory=FakeFactory(stack),
         )
 
 
@@ -378,9 +389,18 @@ def test_sampled_run_records_the_sample_in_its_identity(tmp_path: Path) -> None:
     stack = FakeStack(service=FakeSearchService(_hits()))
 
     result = run_retrieval(
-        _request(tmp_path, sample=1, sample_seed=7), backend_factory=FakeFactory(stack)
+        _request(tmp_path, sample=1, sample_seed=7), engine_factory=FakeFactory(stack)
     )
 
     assert result.artifact.query_count == 1
     identity = load_run_record(tmp_path / "run" / "run.json").identity
     assert (identity.limit, identity.sample, identity.sample_seed) == (None, 1, 7)
+
+
+def test_a_collection_without_the_bundle_release_stops_the_run(tmp_path: Path) -> None:
+    stack = FakeStack(service=FakeSearchService({ADULT: [], CHILD: []}))
+
+    with pytest.raises(RuntimeError, match="load_index"):
+        run_retrieval(_request(tmp_path), engine_factory=FakeFactory(stack))
+    assert stack.closed
+    assert [bundle.manifest.collection.key for bundle in stack.bundles] == ["formulary"]

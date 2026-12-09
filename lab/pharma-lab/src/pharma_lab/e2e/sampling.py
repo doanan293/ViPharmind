@@ -11,7 +11,7 @@ from typing import Any
 
 from pharma_lab.bundle.corpus_text import CorpusText
 from pharma_lab.e2e.golden import ID_PREFIX, Category
-from pharma_lab.evaluation.backend_retrieval import sample_quotas
+from pharma_lab.retrieval.runs.retrieve import sample_quotas
 
 Row = dict[str, Any]
 

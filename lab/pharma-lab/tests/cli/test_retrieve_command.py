@@ -5,7 +5,7 @@ from typer.testing import CliRunner
 
 import pharma_lab.cli.commands.retrieve as retrieve_command
 from pharma_lab.cli.app import app
-from pharma_lab.config.paths import BACKEND_ENV_FILE, run_dir
+from pharma_lab.config.paths import BUNDLE_DIR, run_dir
 
 runner = CliRunner()
 
@@ -26,7 +26,7 @@ def _fake_run(captured: dict):
     return fake_run
 
 
-def test_retrieve_passes_the_run_tree_and_backend_defaults(monkeypatch):
+def test_retrieve_passes_the_run_tree_and_lab_defaults(monkeypatch):
     captured: dict = {}
     monkeypatch.setattr(retrieve_command, "run_retrieval", _fake_run(captured))
 
@@ -39,7 +39,8 @@ def test_retrieve_passes_the_run_tree_and_backend_defaults(monkeypatch):
     assert request.retriever == "hybrid"
     assert request.rrf_k == 2
     assert request.collection == "formulary"
-    assert request.backend_env_file == BACKEND_ENV_FILE
+    assert request.env_file is None
+    assert request.bundle == BUNDLE_DIR
     assert request.query_embeddings is None
     assert (request.limit, request.sample, request.sample_seed) == (None, None, 0)
 
@@ -112,3 +113,41 @@ def test_retrieve_rejects_limit_together_with_sample(monkeypatch):
     assert result.exit_code == 2
     assert "mutually exclusive" in result.output
     assert captured == {}
+
+
+def test_retrieve_forwards_the_env_file_and_bundle(monkeypatch, tmp_path):
+    captured: dict = {}
+    monkeypatch.setattr(retrieve_command, "run_retrieval", _fake_run(captured))
+
+    result = runner.invoke(
+        app,
+        [
+            "retrieve",
+            "--run",
+            "experiment",
+            "--env-file",
+            str(tmp_path / "lab.env"),
+            "--bundle",
+            str(tmp_path / "bundle"),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    request = captured["request"]
+    assert request.env_file == tmp_path / "lab.env"
+    assert request.bundle == tmp_path / "bundle"
+
+
+def test_retrieve_no_longer_accepts_a_backend_env_file(tmp_path):
+    result = runner.invoke(
+        app,
+        [
+            "retrieve",
+            "--run",
+            "experiment",
+            "--backend-env-file",
+            str(tmp_path / "backend.env"),
+        ],
+    )
+
+    assert result.exit_code == 2

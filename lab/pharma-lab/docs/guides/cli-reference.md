@@ -60,12 +60,12 @@ Global `--json` in envelope máy đọc được, `--debug` bật traceback. `uv
 
 `--run NAME` là thư mục `data/evaluation/runs/NAME/`: `run.json` (identity và `origin`), `candidates/`, `rerank/<model>/`, `reports/`. Retrieve, rerank và metrics mở lại cùng thư mục; input khác identity thì lệnh dừng và nêu các trường khác nhau, `--force` thay thế cả run.
 
-`pharma-lab retrieve` dựng retrieval stack của backend bằng `build_retrieval_service(settings, embedder=...)`:
+`pharma-lab retrieve` dựng retrieval engine của lab (`pharma_lab.retrieval.engine.stack.build_engine`), không dùng Postgres: text chunk đọc từ bundle `--bundle` (mặc định `data/corpus/formulary`), vector và payload lọc đọc từ Qdrant:
 
-- Settings đọc từ `--backend-env-file` (mặc định `../../.env`), gồm Postgres, Qdrant, tên và số chiều của model embedding.
+- Settings là `LabSettings` (biến `LAB_*`), đọc từ `--env-file` (mặc định `.env` gốc repo): Qdrant (`LAB_QDRANT__URL`), alias collection (`LAB_RETRIEVAL__QDRANT_COLLECTION`), tên và số chiều của model embedding.
 - Lệnh ghi đè `retrieval.mode`, `candidate_k`, `prefetch_k`, `rrf_k`, `collections = [--collection]` (mặc định `formulary`), tắt rerank (`protocol = none`) và Langfuse.
-- `dense` và `hybrid` dùng vector query có sẵn trong cache của `pharma-lab embed queries` (`--query-embeddings`, mặc định `data/cache/query_embeddings/<model-slug>.jsonl` theo `PHARMA_RETRIEVAL__EMBEDDING__MODEL`). Thiếu vector của query nào thì lệnh dừng trước khi retrieve; evaluation không bao giờ embed query qua endpoint. `bm25` không cần vector query.
-- Phải có release đã import và publish; release lấy từ query đầu tiên và mọi hit sau phải cùng release.
+- `dense` và `hybrid` dùng vector query có sẵn trong cache của `pharma-lab embed queries` (`--query-embeddings`, mặc định `data/cache/query_embeddings/<model-slug>.jsonl` theo `LAB_RETRIEVAL__EMBEDDING__MODEL`). Thiếu vector của query nào thì lệnh dừng trước khi retrieve; evaluation không bao giờ embed query qua endpoint. `bm25` không cần vector query.
+- Release là `release_id_for_bundle(digest của bundle)`. Collection Qdrant phải được nạp từ đúng bundle bằng `load_index` (`pharma_lab.retrieval.engine.load_index`); query đầu tiên không có hit nào của release đó thì lệnh dừng, và mọi hit phải cùng release.
 - Run identity: evaluation path/sha256, collection Qdrant, `embedding_model`, `query_embeddings_sha256`, `retriever`, K, `limit`, `sample`, `sample_seed`, `release_id`, `chunker_version`.
 
 | Retriever | Query embeddings | Qdrant | Candidate semantics |

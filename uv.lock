@@ -2710,6 +2710,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "beautifulsoup4" },
+    { name = "httpx" },
     { name = "kaggle" },
     { name = "langchain-core" },
     { name = "langchain-openai" },
@@ -2718,6 +2719,7 @@ dev = [
     { name = "openai" },
     { name = "pydantic-settings", extra = ["yaml"] },
     { name = "pymupdf" },
+    { name = "qdrant-client" },
     { name = "ragas" },
     { name = "requests" },
     { name = "scipy" },
@@ -2733,6 +2735,7 @@ requires-dist = [{ name = "pharma-agent", editable = "services/backend" }]
 [package.metadata.requires-dev]
 dev = [
     { name = "beautifulsoup4", specifier = "==4.15.0" },
+    { name = "httpx", specifier = ">=0.27,<1" },
     { name = "kaggle", specifier = "==2.2.3" },
     { name = "langchain-core", specifier = ">=1.4,<2" },
     { name = "langchain-openai", specifier = ">=1.6,<2" },
@@ -2741,6 +2744,7 @@ dev = [
     { name = "openai", specifier = ">=3.0,<4" },
     { name = "pydantic-settings", extras = ["yaml"], specifier = ">=2.6,<3" },
     { name = "pymupdf", specifier = "==1.27.2.3" },
+    { name = "qdrant-client", specifier = ">=1.19,<2" },
     { name = "ragas", specifier = "==0.4.3" },
     { name = "requests", specifier = "==2.34.2" },
     { name = "scipy", specifier = "==1.18.1" },

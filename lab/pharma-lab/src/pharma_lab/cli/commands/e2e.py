@@ -150,13 +150,13 @@ from pharma_lab.e2e.sampling import (
     write_authoring_batches,
     write_replacement_batch,
 )
-from pharma_lab.evaluation.backend_retrieval import load_query_rows
 from pharma_lab.evaluation.relevance_judgments import judgments_path, load_judgments
 from pharma_lab.integrations.kaggle.e2e_stage import E2E_MODELS
 from pharma_lab.integrations.kaggle.job_lock import kaggle_job_lock
 from pharma_lab.integrations.kaggle.quota import AccountQuota
 from pharma_lab.integrations.kaggle.workspace import unwind_on_sigterm
 from pharma_lab.models.llm.systemone import SystemOneAdapter
+from pharma_lab.retrieval.runs.retrieve import load_query_rows
 
 GOLD_PATH = GOLD_DIR / "section_retrieval_eval.jsonl"
 
