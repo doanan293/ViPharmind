@@ -607,3 +607,21 @@ async def test_the_claude_code_usage_is_written_next_to_the_judgments(
         "seconds": 3.0,
         "models": ["claude-x"],
     }
+
+
+def test_the_claude_token_falls_back_to_the_default_token_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pharma_lab.e2e.judging.service import claude_token
+
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+    directory = tmp_path / "claude"
+    directory.mkdir()
+    (directory / "default").write_text("sun\n")
+    (directory / "oauth-token-sun").write_text("sk-sun\n")
+    env_file = tmp_path / ".env"
+
+    assert claude_token(env_file, directory) == "sk-sun"
+    env_file.write_text("CLAUDE_CODE_OAUTH_TOKEN=sk-env\n")
+    assert claude_token(env_file, directory) == "sk-env"
+    assert claude_token(tmp_path / "none.env", tmp_path / "missing") is None

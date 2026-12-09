@@ -276,11 +276,25 @@ class NoRagasScorer:
         return RagasScores(None, None, None)
 
 
-def claude_token(env_file: Path) -> str | None:
-    """`CLAUDE_CODE_OAUTH_TOKEN` from the process environment, else from the env file."""
-    return os.environ.get(OAUTH_TOKEN_ENV) or dotenv_values(env_file).get(
+CLAUDE_TOKEN_DIR = Path.home() / ".config" / "claude"
+
+
+def claude_token(env_file: Path, token_dir: Path = CLAUDE_TOKEN_DIR) -> str | None:
+    """The Claude Code token: process environment, then the env file, then the default token.
+
+    The default token is the one `claude-token` uses: `<token_dir>/default` names it and
+    `<token_dir>/oauth-token-<name>` holds it.
+    """
+    token = os.environ.get(OAUTH_TOKEN_ENV) or dotenv_values(env_file).get(
         OAUTH_TOKEN_ENV
     )
+    if token:
+        return token
+    default = token_dir / "default"
+    if not default.is_file():
+        return None
+    file = token_dir / f"oauth-token-{default.read_text(encoding='utf-8').strip()}"
+    return file.read_text(encoding="utf-8").strip() if file.is_file() else None
 
 
 def judge_llm_for(settings: LabSettings, request: JudgeRequest) -> LlmPort:
