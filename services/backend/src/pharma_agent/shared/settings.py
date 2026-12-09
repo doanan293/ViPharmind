@@ -112,6 +112,18 @@ class LlmSettings(BaseModel):
     decision_timeout_seconds: float = 10.0
     decision_total_seconds: float = 30.0
 
+    @field_validator("roles", mode="before")
+    @classmethod
+    def _drop_removed_roles(cls, roles: Any) -> Any:
+        """Ignore roles of the same name as a removed step (the ReAct `agent`).
+
+        A deployment may still set `PHARMA_LLM__ROLES__AGENT__*`; it must not stop startup.
+        """
+        if not isinstance(roles, dict):
+            return roles
+        known = {role.value for role in LlmRole}
+        return {key: value for key, value in roles.items() if str(key).lower() in known}
+
     @property
     def configured(self) -> bool:
         """Whether every role has an API key, from the default or its own override."""

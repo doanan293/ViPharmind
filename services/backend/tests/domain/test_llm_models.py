@@ -28,7 +28,6 @@ def test_llm_roles_cover_every_pipeline_step() -> None:
         "refine",
         "answer",
         "summarizer",
-        "agent",
     }
 
 

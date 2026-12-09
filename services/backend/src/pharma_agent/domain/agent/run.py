@@ -18,7 +18,7 @@ from pharma_agent.domain.guardrail.models import Verdict
 from pharma_agent.domain.llm.decision import Decision
 from pharma_agent.domain.llm.models import LlmUsage
 from pharma_agent.domain.retrieval.evidence import EvidenceSet
-from pharma_agent.domain.retrieval.models import Hit, Query, QueryOrigin
+from pharma_agent.domain.retrieval.models import Query, QueryOrigin
 from pharma_agent.domain.retrieval.service import SearchResult
 from pharma_agent.domain.shared.errors import DomainError
 from pharma_agent.domain.shared.ids import new_id
@@ -103,35 +103,6 @@ _FINAL_STATUS = {
 }
 
 
-class ReactStats(BaseModel):
-    """What a ReAct turn did with its tool (spec v2 §2.4)."""
-
-    rounds: int = 0  # model responses that requested tools
-    tool_calls: int = 0
-    malformed_calls: int = 0
-    duplicate_calls: int = 0
-    # The model was made to answer without tools: after MAX_TOOL_ROUNDS rounds, or
-    # earlier because the LLM-call or token budget ran out.
-    round_cap_hit: bool = False
-    budget_forced: bool = False
-    budget_hits: int = 0  # results cut by the evidence budget
-    answered_without_search: bool = False
-    # The agent model's calls: they bypass LlmPort, so the turn reports their usage.
-    model_calls: int = 0
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    reasoning_tokens: int = 0
-    model_seconds: float = 0.0
-
-    def record_model_call(self, usage: LlmUsage, seconds: float) -> None:
-        """Add one agent-model call's tokens and duration."""
-        self.model_calls += 1
-        self.prompt_tokens += usage.prompt_tokens
-        self.completion_tokens += usage.completion_tokens
-        self.reasoning_tokens += usage.reasoning_tokens
-        self.model_seconds = round(self.model_seconds + seconds, 3)
-
-
 class AgentRun(BaseModel):
     """One chat turn. Owns the budget, the evidence, the action log and the loop rules."""
 
@@ -157,8 +128,6 @@ class AgentRun(BaseModel):
     used_queries: list[str] = Field(default_factory=list)
     last_judge: JudgeOutcome | None = None
     partial_reason: str | None = None
-    # Set only on a ReAct turn.
-    react: ReactStats | None = None
     started_at: datetime
 
     @classmethod
@@ -362,82 +331,6 @@ class AgentRun(BaseModel):
                 "rerank_reused": result.rerank_reused,
                 "retrieval_seconds": result.retrieval_seconds,
                 "rerank_seconds": result.rerank_seconds,
-            },
-        )
-
-    def record_tool_searches(
-        self,
-        queries: Sequence[Query],
-        results: Sequence[SearchResult],
-        shown_hits: Sequence[Hit],
-        *,
-        now: datetime,
-    ) -> None:
-        """The searches of one ReAct round, run at the same time, as one search round.
-
-        Unlike `record_search`, evidence accumulates: every chunk shown to the model
-        stays citable. The round's seconds are the slowest search's, since they overlap.
-        """
-        self.evidence.merge(list(shown_hits))
-        self.usage = self.usage.with_search()
-        for query in queries:
-            if query.normalized not in self.used_queries:
-                self.used_queries.append(query.normalized)
-        errors = [r.error for r in results if r.error is not None]
-        self._log(
-            ActionKind.SEARCH,
-            now,
-            outcome="error" if errors else "ok",
-            reason="; ".join(errors),
-            payload={
-                "queries": [q.text for q in queries],
-                "hits": sum(len(r.items) for r in results),
-                "active_evidence": len(self.evidence.active()),
-                # Every chunk shown so far, as `record_search` logs what the evidence
-                # holds after the round; a ReAct turn's evidence only grows.
-                "evidence": [
-                    {
-                        "document": e.hit.document_key,
-                        "ordinal": e.hit.ordinal,
-                        "sections": list(e.hit.section_keys),
-                    }
-                    for e in self.evidence.items
-                ],
-                "new_evidence": len(shown_hits),
-                "evidence_chars": sum(e.char_count() for e in self.evidence.items),
-                "rerank_failed": any(r.rerank_failed for r in results),
-                "rerank_scored": sum(r.rerank_scored for r in results),
-                "rerank_reused": sum(r.rerank_reused for r in results),
-                "retrieval_seconds": max(
-                    (r.retrieval_seconds for r in results), default=0.0
-                ),
-                "rerank_seconds": max((r.rerank_seconds for r in results), default=0.0),
-            },
-        )
-
-    def record_tool_round(
-        self,
-        names: Sequence[str],
-        arguments: Sequence[str],
-        *,
-        now: datetime,
-        malformed: Sequence[bool] = (),
-        finish_reason: str = "",
-    ) -> None:
-        """Log one response of the ReAct model.
-
-        The response is the tools it called with their JSON arguments, or its answer
-        when it called none.
-        """
-        self._log(
-            ActionKind.AGENT,
-            now,
-            outcome="tools" if names else "answer",
-            payload={
-                "calls": list(names),
-                "arguments": list(arguments),
-                "malformed": list(malformed),
-                "finish_reason": finish_reason,
             },
         )
 

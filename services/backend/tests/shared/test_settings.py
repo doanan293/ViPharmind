@@ -323,3 +323,14 @@ def test_provider_is_per_role_and_defaults_to_openai() -> None:
     assert settings.resolve(LlmRole.ANSWER).provider == "openai"
     assert settings.resolve(LlmRole.JUDGE).provider == "systemone"
     assert settings.decision_roles() == frozenset({LlmRole.JUDGE})
+
+
+def test_a_removed_role_in_the_environment_is_ignored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__API_KEY", "sk-test")
+    monkeypatch.setenv("PHARMA_LLM__DEFAULT__MODEL", "m")
+    monkeypatch.setenv("PHARMA_LLM__ROLES__AGENT__MODEL", "old-react-model")
+    settings = Settings(_env_file=None)
+    assert settings.llm.resolve(LlmRole.ANSWER).model == "m"
+    assert "agent" not in {str(key) for key in settings.llm.roles}

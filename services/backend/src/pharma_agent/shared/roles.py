@@ -12,5 +12,3 @@ class LlmRole(StrEnum):
     REFINE = "refine"
     ANSWER = "answer"
     SUMMARIZER = "summarizer"
-    # The ReAct agent's model calls (spec v2 §2.4).
-    AGENT = "agent"

@@ -131,3 +131,15 @@ def test_module_state_check_catches_clients_hidden_behind_an_upper_case_name(
         "ENGINE",
         "SESSION_CACHE",
     ]
+
+
+def test_no_react_modules() -> None:
+    for module in (
+        "application/chat/react_graph.py",
+        "application/chat/react_agent.py",
+        "domain/agent/react.py",
+        "infra/llm/agent_model.py",
+    ):
+        assert not (PACKAGE / module).exists(), module
+    pyproject = (PACKAGE.parents[1] / "pyproject.toml").read_text()
+    assert "langchain-openai" not in pyproject
