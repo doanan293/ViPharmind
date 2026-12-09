@@ -1,3 +1,11 @@
+"""The lab chunker gives the ids the backend chunker gave.
+
+The ids in ``fixtures/chunk_ids/formulary-sample.json`` were frozen from the backend
+chunker. The sample bundle is not a pure subset of the real formulary bundle: mapping keys
+are renamed to ``mapping-N`` (gitleaks flags the slugs), ``section_keys`` are trimmed to
+the kept sections, and counts and digests are recomputed.
+"""
+
 import json
 from pathlib import Path
 
