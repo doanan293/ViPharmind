@@ -528,3 +528,46 @@ async def test_a_failed_citation_rejudge_keeps_the_previous_judgement(
 
     assert summary.errors == 1
     assert judgments.latest()["e2e-ans-0001"] == graded("e2e-ans-0001", 0.5)
+
+
+async def test_the_claude_code_backend_judges_without_ragas(tmp_path: Path) -> None:
+    from pharma_lab.e2e.judging.service import (
+        JudgeRequest,
+        NoRagasScorer,
+        ragas_scorer,
+        structured_judge,
+    )
+
+    request = JudgeRequest(
+        run_root=tmp_path,
+        config="full",
+        golden_path=tmp_path / "golden.jsonl",
+        env_file=tmp_path / ".env",
+        backend="claude-code",
+    )
+    settings = LabSettings(_env_file=None)
+
+    assert isinstance(ragas_scorer(settings, request), NoRagasScorer)
+    assert isinstance(structured_judge(settings, request), StructuredJudge)
+    scores = await NoRagasScorer().score(
+        question="q", answer="a", contexts=[], reference=None
+    )
+    assert scores == RagasScores(None, None, None)
+
+
+def test_the_judge_pin_records_a_non_default_backend(tmp_path: Path) -> None:
+    pin_judge(tmp_path, model="m", reasoning="none", base_url="", force=False)
+    assert "backend" not in (tmp_path / "judge.json").read_text()
+    other = tmp_path / "other"
+    other.mkdir()
+
+    pin_judge(
+        other,
+        model="m",
+        reasoning="none",
+        base_url="",
+        force=False,
+        backend="claude-code",
+    )
+
+    assert '"backend": "claude-code"' in (other / "judge.json").read_text()

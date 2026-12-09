@@ -108,6 +108,7 @@ from pharma_lab.e2e.golden.sampling import (
 from pharma_lab.e2e.judging.citation_analysis import REPORT_FILE, write_citation_report
 from pharma_lab.e2e.judging.judge_follower import JudgeFollower
 from pharma_lab.e2e.judging.service import (
+    JudgeBackendName,
     JudgeRequest,
     run_citation_rejudge,
     run_judge,
@@ -1234,6 +1235,14 @@ def judge(
         Category | None,
         typer.Option("--category", help="Only the items of one golden category"),
     ] = None,
+    judge_backend: Annotated[
+        JudgeBackendName,
+        typer.Option(
+            "--judge-backend",
+            help="openai: the backend LLM endpoint, with RAGAS; claude-code: `claude -p` "
+            "on your login, structured judges only (no RAGAS scores)",
+        ),
+    ] = "openai",
     env_file: Annotated[Path, typer.Option("--env-file", dir_okay=False)] = ENV_FILE,
 ) -> None:
     """Score one configuration's answers with RAGAS and the structured judges."""
@@ -1248,6 +1257,7 @@ def judge(
         judge_reasoning=TypeAdapter(ReasoningEffort).validate_python(judge_reasoning),
         only=frozenset(key.strip() for key in items.split(",") if key.strip()),
         category=category,
+        backend=judge_backend,
     )
 
     def handler() -> CommandResult:

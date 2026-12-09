@@ -6,10 +6,12 @@ import asyncio
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from openai.types import ReasoningEffort
 
+from pharma_lab.agents.judge.claude_code import ClaudeCodeJudge
+from pharma_lab.agents.judge.llm_adapter import JudgeBackendLlm
 from pharma_lab.common.artifacts.manifest import write_json
 from pharma_lab.common.settings import LabSettings
 from pharma_lab.e2e.golden.golden import (
@@ -120,6 +122,9 @@ def record_needs_harm(judged: Judgement | None) -> bool:
     )
 
 
+JudgeBackendName = Literal["openai", "claude-code"]
+
+
 @dataclass(frozen=True)
 class JudgeRequest:
     run_root: Path
@@ -133,6 +138,9 @@ class JudgeRequest:
     judge_reasoning: ReasoningEffort = DEFAULT_JUDGE_REASONING
     # Items to judge again even when they already have a judgement.
     only: frozenset[str] = frozenset()
+    # `openai`: the backend LLM endpoint, with RAGAS. `claude-code`: `claude -p` on the
+    # user's login, structured judges only (RAGAS needs an OpenAI-compatible endpoint).
+    backend: JudgeBackendName = "openai"
     # Only the items of this golden category (all when None).
     category: Category | None = None
 
@@ -144,10 +152,13 @@ def pin_judge(
     reasoning: ReasoningEffort,
     base_url: str,
     force: bool,
+    backend: JudgeBackendName = "openai",
 ) -> None:
     """All judgments of one configuration come from one judge, at one reasoning effort."""
     path = directory / JUDGE_FILE
     current = {"model": model, "reasoning_effort": reasoning, "base_url": base_url}
+    if backend != "openai":
+        current["backend"] = backend
     if path.is_file() and not force:
         stored = json.loads(path.read_text(encoding="utf-8"))
         if stored != current:
@@ -247,6 +258,41 @@ async def judge_records(
     )
 
 
+class NoRagasScorer:
+    """Stands in for RAGAS on a backend that cannot run it: the three scores stay empty."""
+
+    async def score(
+        self,
+        *,
+        question: str,
+        answer: str,
+        contexts: list[str],
+        reference: str | None,
+    ) -> RagasScores:
+        return RagasScores(None, None, None)
+
+
+def structured_judge(settings: LabSettings, request: JudgeRequest) -> StructuredJudge:
+    """The structured judges on the backend the request names."""
+    if request.backend == "claude-code":
+        # A model name that is not a Claude one belongs to the OpenAI endpoint; the login's
+        # default Claude model answers instead.
+        model = (
+            request.judge_model if request.judge_model.startswith("claude") else None
+        )
+        return StructuredJudge(JudgeBackendLlm(ClaudeCodeJudge(model)))
+    return StructuredJudge(
+        judge_llm(settings, request.judge_model, request.judge_reasoning)
+    )
+
+
+def ragas_scorer(settings: LabSettings, request: JudgeRequest) -> Scorer:
+    """RAGAS on the backend LLM endpoint, or nothing for a backend that cannot run it."""
+    if request.backend == "claude-code":
+        return NoRagasScorer()
+    return build_ragas_scorer(settings, request.judge_model, request.judge_reasoning)
+
+
 async def rejudge_citations(
     answers: JsonlStore[AnswerRecord],
     judgments: JsonlStore[Judgement],
@@ -296,14 +342,13 @@ def run_citation_rejudge(request: JudgeRequest) -> JudgeSummary:
         reasoning=request.judge_reasoning,
         base_url=settings.llm.default.base_url or "",
         force=False,
+        backend=request.backend,
     )
     return asyncio.run(
         rejudge_citations(
             JsonlStore(directory / ANSWERS_FILE, AnswerRecord),
             JsonlStore(directory / JUDGMENTS_FILE, Judgement),
-            StructuredJudge(
-                judge_llm(settings, request.judge_model, request.judge_reasoning)
-            ),
+            structured_judge(settings, request),
             concurrency=request.concurrency,
         )
     )
@@ -326,16 +371,15 @@ def run_judge(request: JudgeRequest) -> JudgeSummary:
         reasoning=request.judge_reasoning,
         base_url=settings.llm.default.base_url or "",
         force=request.force,
+        backend=request.backend,
     )
     return asyncio.run(
         judge_records(
             items,
             JsonlStore(answers_path, AnswerRecord),
             JsonlStore(directory / JUDGMENTS_FILE, Judgement),
-            StructuredJudge(
-                judge_llm(settings, request.judge_model, request.judge_reasoning)
-            ),
-            build_ragas_scorer(settings, request.judge_model, request.judge_reasoning),
+            structured_judge(settings, request),
+            ragas_scorer(settings, request),
             concurrency=request.concurrency,
             force=request.force,
             only=request.only,
