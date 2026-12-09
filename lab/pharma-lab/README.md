@@ -17,6 +17,8 @@ cd lab/pharma-lab
 | Đánh giá retrieval (dựng lại số liệu luận văn) | [Evaluation](docs/guides/evaluation.md) |
 | Đánh giá end-to-end agent trên bộ golden | [E2E evaluation](docs/guides/e2e-evaluation.md) |
 
+Kiểm máy đã đủ dữ liệu, model và khoá chưa: `uv run python tools/check_readiness.py` (từ `lab/pharma-lab/`).
+
 ## Luồng dữ liệu
 
 ```text
