@@ -24,7 +24,7 @@ Phần sau thuộc spec khác, ở đây chỉ nhắc một câu:
   [corpus-data-pipeline](2026-11-15-corpus-data-pipeline-design.md);
 - tài khoản, phiên đăng nhập, Google OAuth, tổ chức, collection, phân quyền, quota, triển khai:
   [product-accounts-orgs](2026-11-15-product-accounts-orgs-design.md);
-- quy tắc phân tầng, import-linter, vị trí test: [architecture-rules](2026-11-15-architecture-rules-design.md);
+- quy tắc phân tầng, import-linter, vị trí test: [engineering-guide](../../engineering-guide.md);
 - giao diện web: [frontend](2026-11-15-frontend-design.md);
 - benchmark, golden, harness đánh giá e2e: [evaluation](2026-11-15-evaluation-design.md);
 - lý do nghiên cứu của decision model, refine theo độ tin cậy và ReAct (bài mở rộng):
@@ -71,7 +71,7 @@ backend/tests/   domain/ application/ api/ contract/ e2e/ infrastructure/ ...
 
 Chiều phụ thuộc `api → infrastructure → application → domain`, domain không import framework.
 Luật này do import-linter cưỡng chế (khai báo trong `backend/pyproject.toml`), chi tiết ở
-[architecture-rules](2026-11-15-architecture-rules-design.md). Node của graph là hàm mỏng: đọc
+[engineering-guide](../../engineering-guide.md). Node của graph là hàm mỏng: đọc
 `AgentRun` từ state, gọi domain, phát sự kiện tiến độ.
 
 `infrastructure/composition.py::build_application(settings, *, tracer, database, llm, embedder,
@@ -428,7 +428,7 @@ commit `1b73f5b`, tệp specs ngày 2026-10-14 (bài mở rộng).
 
 - [corpus-data-pipeline](2026-11-15-corpus-data-pipeline-design.md): corpus, chunker, release, embedding, reranker.
 - [product-accounts-orgs](2026-11-15-product-accounts-orgs-design.md): tài khoản, phiên, CSRF, tổ chức, collection, triển khai.
-- [architecture-rules](2026-11-15-architecture-rules-design.md): phân tầng, import-linter.
+- [engineering-guide](../../engineering-guide.md): phân tầng, import-linter.
 - [frontend](2026-11-15-frontend-design.md): giao diện chat dùng stream và lịch sử ở mục 7.
 - [evaluation](2026-11-15-evaluation-design.md): harness e2e dùng `PipelineOptions` và graph ReAct.
 - [soict-paper](2026-11-15-soict-paper-design.md): lý do nghiên cứu của decision model và ReAct.

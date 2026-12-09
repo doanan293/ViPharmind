@@ -386,7 +386,7 @@ Bản gốc đọc bằng `git -C <repo> show <sha>:<path>`. Plan triển khai c
 - `2026-11-15-backend-agent-api-design.md`: vòng agent, evidence, citation API.
 - `2026-11-15-product-accounts-orgs-design.md`: chủ sở hữu, quyền và quota của collection, xuất bản
   trong app, ra mắt production (nạp corpus lên Neon và Qdrant).
-- `2026-11-15-architecture-rules-design.md`: quy tắc tầng và import-linter.
+- `docs/engineering-guide.md`: quy tắc tầng và import-linter.
 - `2026-11-15-kaggle-runs-design.md`: embed bundle và chấm rerank trên Kaggle, quota, checkpoint.
 - `2026-11-15-evaluation-design.md`: benchmark, gold, run retrieval và rerank, số liệu.
 - `2026-11-15-soict-paper-design.md`: thí nghiệm D2, D7 và số liệu trong bài.

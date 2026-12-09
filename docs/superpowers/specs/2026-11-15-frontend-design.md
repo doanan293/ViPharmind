@@ -310,4 +310,4 @@ Ba plan cũ của frontend (`frontend-foundation`, `frontend-chat`, `frontend-sk
 - `2026-11-15-corpus-data-pipeline-design.md`: corpus, collection, chunk và citation.
 - `2026-11-15-product-accounts-orgs-design.md`: tài khoản, OTP, tổ chức, quyền, hạn mức, xuất bản,
   deploy Vercel.
-- `2026-11-15-architecture-rules-design.md`: quy tắc bố cục và ranh giới import của các project.
+- `docs/engineering-guide.md`: quy tắc bố cục và ranh giới import của các project.

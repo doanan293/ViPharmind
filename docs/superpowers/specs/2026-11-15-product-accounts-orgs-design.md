@@ -29,7 +29,7 @@ Thuộc mảng khác, chỉ liên kết:
 - Pipeline nạp corpus (`import_bundle`, release, chunk, embedding, Qdrant, chuẩn hoá dữ liệu corpus ở
   migration 0016 và 0021): `2026-11-15-corpus-data-pipeline-design.md`.
 - Quy tắc giao diện shadcn, cấu trúc feature của frontend: `2026-11-15-frontend-design.md`.
-- Luật import một chiều backend và frontend: `2026-11-15-architecture-rules-design.md`.
+- Luật import một chiều backend và frontend: `docs/engineering-guide.md`.
 
 ## 2. Tài khoản
 
@@ -351,5 +351,5 @@ cha `d71e192`.
 - `2026-11-15-corpus-data-pipeline-design.md`: `import_bundle`, release, chunk, embedding, migration
   0016 và 0021.
 - `2026-11-15-frontend-design.md`: quy tắc shadcn, i18n, cấu trúc feature.
-- `2026-11-15-architecture-rules-design.md`: luật import một chiều.
+- `docs/engineering-guide.md`: luật import một chiều.
 - `docs/launch-checklist.md`: việc chủ tài khoản làm và trạng thái production.

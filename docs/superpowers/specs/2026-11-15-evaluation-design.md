@@ -253,7 +253,7 @@ Trên `v2.0.0` chưa có run e2e nào trên golden v4. Các run v2 trước đó
 - Chạy trên Kaggle (shard, quota, proxy trong kernel, `e2e run --backend kaggle`): spec `kaggle-runs`.
 - Corpus, bundle, chunk và rerank serving: spec `corpus-data-pipeline`.
 - `PipelineOptions`, decision model Jev, graph ReAct trong backend: spec `backend-agent-api`.
-- Quy tắc tầng của `pharma-lab` (import-linter, vị trí test): spec `architecture-rules`.
+- Quy tắc tầng của `pharma-lab` (import-linter, vị trí test): `docs/engineering-guide.md`.
 
 ## 5. Lịch sử quyết định
 
@@ -296,7 +296,7 @@ Spec: `2026-09-15-facet-aware-retrieval-evaluation-design`, `2026-09-16-e2e-gold
 - `2026-11-15-corpus-data-pipeline-design.md`: bundle `formulary`, `formulary-plain`,
   `formulary-sections`, chunk là đơn vị đọc.
 - `2026-11-15-backend-agent-api-design.md`: pipeline agent, `PipelineOptions`, decision model.
-- `2026-11-15-architecture-rules-design.md`: tầng của `pharma-lab`.
+- `docs/engineering-guide.md`: tầng của `pharma-lab`.
 - Plan còn mở: `docs/superpowers/plans/2026-11-15-evaluation-remaining.md`.
 
 ## 8. Dữ liệu và model trên máy (2026-12-04)
@@ -321,7 +321,7 @@ git, code, tài liệu, report và file nhỏ. Không thí nghiệm nào phải 
   `evaluation/e2e/golden_e2e.jsonl` sha256 `1dae2820…` (đúng bản v4) và `calibration/judge_set.jsonl`; `data pull`
   trả lại cả hai. `authoring/` còn ở máy (file trên 1 MB trong archive được tải lại cùng lúc).
 - **Volume `vipharmind-demo`** còn nguyên Postgres và Qdrant đã nạp corpus, nên không phải index lại.
-- **Việc còn dở cần tải trước:** Task đo hiệu năng của plan `2026-11-26-clean-and-optimize` (golden e2e, gold
+- **Việc còn dở cần tải trước:** tải dữ liệu `lab/pharma-lab/data` (golden e2e, gold
   retrieval, `corpus/formulary`, GGUF embedding 4B và reranker 0.6B/4B), plan `2026-11-15-rerank-cpu-defaults`
   (reranker 4B `-vimed`, `candidates.jsonl`), e2e `e2e-accept-judge` của plan `kaggle-runs-followups` (chạy trên
   Kaggle, cần golden). Không thí nghiệm nào đã xong phải chạy lại; `work/retired-runs` là các run đã bỏ (mục 5),
