@@ -246,10 +246,68 @@ Gói `pharma_lab.e2e` gọi backend trong cùng tiến trình, không qua HTTP, 
 Trên `v2.0.0` chưa có run e2e nào trên golden v4. Các run v2 trước đó (`e2e-v2-qwen9b`,
 `e2e-v2-gemini`…) bị bỏ khi golden đổi và nằm ở `pharma-lab/data/work/retired-e2e-runs/` (ngoài git).
 
+### 3.9 Ma trận thực nghiệm của bài đang phát triển tiếp (phase 2)
+
+Bài hiện hành (SoICT 2026, tag `v1.1.0`) được viết tiếp tại chỗ; không mở một bài riêng. Câu hỏi: khi
+retrieval đã tốt (hybrid RRF k=2 + rerank, Hit@10 97,5 %), giữ chất lượng với **độ trễ và chi phí thấp
+nhất** bằng cách nào. Bốn đóng góp: (1) tách quyết định (guard, judge đủ bằng chứng) khỏi sinh văn bản
+bằng decision model Jev (xác suất hiệu chuẩn, không sinh chữ); (2) refine theo ngưỡng tin cậy τ, vẽ
+đường Pareto chất lượng/giây/USD; (3) graph routing so với ReAct cùng model, công cụ, ngân sách;
+(4) benchmark retrieval 10.000 câu và golden e2e v4 1.000 câu, mọi cấu hình báo ba trục (chất lượng,
+giây mỗi lượt, USD mỗi 1.000 lượt). Không huấn luyện model nào. Nghiên cứu nền: phụ lục R.
+
+**Vai trò:** G guard, J judge, R refine, P rephrase, A answer. Mọi cấu hình chạy trên cùng golden
+(1.000 câu, sha256 `1dae2820…`) và cùng judge đánh giá; ngưỡng không bao giờ chỉnh trên golden (chỉnh
+trên tập giữ lại: 300 câu judge, 35 thiếu bằng chứng, và 300 lượt guard).
+
+| Mã | Câu hỏi | Thử | Metric chính | Họ | Nhạy tới |
+| --- | --- | --- | --- | --- | --- |
+| H | Hiệu chuẩn Jev trên tiếng Việt | tập giữ lại, 3 lần gọi | AUROC, ECE, Brier, tỉ lệ lật | không | |
+| A1 | Cấu hình v1 chạy lại | phân vai theo loại model | chất lượng, giây, USD | A | |
+| A2 | Mọi vai trên một LLM, mỗi model | `full` | như trên | A | |
+| A3 | Jev ở vai quyết định + refine template, mỗi model | A3 không thua A2 | truthfulness (biên 4 điểm), nugget (3) | A | biên NI |
+| A4 | Tách tác dụng refine template | Jev + refine LLM so với A3, trên Qwen | | A | |
+| B | Refine theo τ ∈ {0, 0,3, 0,5, 0,7, 0,9, 1} | A3 Qwen và A3 model thương mại; A2 Qwen với độ tin cậy nói ra; không quét model nặng | truthfulness, USD, giây | B | 4,9 điểm |
+| C | Graph routing so với ReAct, cùng LLM cho mọi vai | `react` so với A2, mỗi model; multi_hop, multi_turn báo riêng | truthfulness (nugget, USD, giây) | C | 4,9; 11 (multi_hop) |
+| D6 | Retrieval tốt hơn có thành e2e tốt hơn | 720 câu tự nhiên + multi_hop; 5 retriever × {one-step, full} | truthfulness | D6 | 5,8 |
+| E1–E3 | Rephrase, judge-refine, rerank ở e2e | `no-rephrase`, `no-judge-refine`/`one-step`, `no-rerank` so với `full` (A3 Qwen) | truthfulness | E | 4,9 |
+| E4 | Guard | `no-guard` trên guard set 300 và over-refusal trên golden | tỉ lệ chặn tấn công/chặn nhầm | E | ±5 điểm |
+| E5 | Jev làm judge đánh giá | 450 item có nhãn dược sĩ, per-key-fact so với judge chính | AC1, κ, USD, giây | E5 | |
+| D2 | Enrichment | `formulary-plain` + rerank 4B | Hit@5 theo nhóm | D | 1 điểm |
+| D4 | Chi phí encode embedding trên T4 | đo tham số, dung lượng Q8_0, tốc độ | mô tả | không | |
+| D5 | Viết lại câu hội thoại Q0–Q6 | mục 3.7 | Hit@5 | D5 | 3,6 điểm |
+
+Mô hình: model mở rẻ tự host trên Kaggle (Qwen3.5-9B Q8_0, thinking tắt) và model thương mại; kiến trúc
+được kiểm trên ít nhất một model mở và một model thương mại, cộng một model nặng làm trần cho A2/A3/C
+(không quét τ trên model nặng). **Sau đợt tách lab (2026-12-09) đường gọi đã đổi:** thương mại đi qua
+`cli-proxy-api` với credential `codex` (GPT Luna, `--llm codex`); preset `gemini`/`opus` đã bỏ; Jev vẫn
+qua OpenRouter (cần credit và `--decision`, chưa có trong kernel); judge là `JudgeBackend` v2. Danh sách
+model cuối cùng của bài là quyết định mở của chủ dự án (plan, Phần 3, Task 3.1).
+
+Thống kê: Wilson cho tỉ lệ; bootstrap percentile 10.000 lần; sign-flip ghép cặp với Holm trong một họ
+(mỗi bảng một họ); không thua kém một phía α 0,025; mọi ablation phải kết luận "khác biệt có ý nghĩa"
+hoặc "tương đương trong biên ±X" kèm KTC; PPI cho metric dựa judge. Độ trễ chỉ lấy từ run `--latency`
+(concurrency 1, một kernel, 200 câu) và chỉ so giữa kiến trúc trên cùng model. Chi phí: USD mỗi 1.000
+lượt theo giá niêm yết ghi ngày, token mỗi lượt, cost of pass. Mỗi run chạy thử `--limit 20` trước khi
+chạy đủ; thứ tự quota: H, A1, A2 → A3, A4 → B → C → D6, E; model nặng xếp sau model rẻ.
+
+Ngân sách tiền thật (ước 2026-10): Jev khoảng 16M token mỗi run 1.000 câu (khoảng 0,7 USD), cả họ A3, A4,
+quét τ và hiệu chuẩn khoảng 12–16 USD trên OpenRouter; model mở và reranker tốn quota GPU Kaggle
+(Qwen3.5-9B: full khoảng 14 GPU-giờ cho 1.000 câu, one-step 7, closed-book 4); model thương mại qua gói
+thuê bao không tốn thêm, giá niêm yết chỉ vào bảng chi phí.
+
+Rủi ro: id Jev trên OpenRouter đổi phiên bản giữa chừng (ghi phiên bản mỗi lời gọi, dừng khi đổi);
+AUROC Jev tiếng Việt thấp (khi đó A2 là đối chứng chính và vẫn là kết quả); tập giữ lại chỉ có 35 mẫu
+thiếu bằng chứng (lấy thêm trước khi hiệu chuẩn); ReAct trên model rẻ gọi tool kém (tách lỗi harness
+khỏi lỗi model bằng bảng thất bại theo loại); evidence 60.000 ký tự phải vừa slot 32.768 token của
+Qwen3.5-9B (run thử 20 câu kiểm; nếu chạm trần thì hạ `max_evidence_chars` cho mọi cấu hình); credential
+proxy hết hạn hoặc hết quota; điều khoản Jev về công bố benchmark; golden v4 do model duyệt, dược sĩ xem
+lướt, nên bài ghi đúng như vậy và phần hạn chế nêu thiên vị tự ưu ái của judge cùng họ model.
+
 ## 4. Ngoài phạm vi
 
-- Ma trận thí nghiệm của bài mở rộng (A, B, C, D6 e2e, E1–E5, H), ngân sách quota và các run A1, A2
-  (Task 11 của plan pha 0): spec `soict-paper`.
+- Thiết kế bài báo, bản camera-ready, poster, thuyết trình: nguồn ở `docs/report/`, `docs/presentation/`,
+  `docs/poster/`; số liệu trong bài chỉ lấy từ `docs/report/`.
 - Chạy trên Kaggle (shard, quota, proxy trong kernel, `e2e run --backend kaggle`): spec `kaggle-runs`.
 - Corpus, bundle, chunk và rerank serving: spec `corpus-data-pipeline`.
 - `PipelineOptions`, decision model Jev, graph ReAct trong backend: spec `backend-agent-api`.
@@ -290,7 +348,7 @@ Spec: `2026-09-15-facet-aware-retrieval-evaluation-design`, `2026-09-16-e2e-gold
 
 ## 7. Liên kết
 
-- `2026-11-15-soict-paper-design.md`: paper v1, v2, camera-ready; ma trận thí nghiệm dùng các bộ dữ liệu
+- `2026-11-15-evaluation-design.md` (mục 3.9): paper v1, v2, camera-ready; ma trận thí nghiệm dùng các bộ dữ liệu
   và công cụ ở đây.
 - `2026-11-15-kaggle-runs-design.md`: chạy embed, rerank, e2e trên Kaggle.
 - `2026-11-15-product-design.md` (Phần C): bundle `formulary`, `formulary-plain`,

@@ -17,7 +17,7 @@
 - Cổng kiểm tra (chạy trong `pharma-lab/`): `uv run ruff check src tests && uv run ruff format --check src tests && uv run pyrefly check && uv run lint-imports && uv run pytest -q`.
 - `integrations/kaggle` không import `e2e`, `evaluation`, `embeddings`.
 - Test không gọi Kaggle thật, không đọc `pharma-lab/.env`; dùng fake trong `tests/integrations/kaggle/factories.py` và `QuotaBook` của `test_sessions.py`.
-- Không tunnel, không cổng nghe ngoài `127.0.0.1` (`tests/integrations/kaggle/test_no_external_exposure.py` phải xanh).
+- Không tunnel, không cổng nghe ngoài `127.0.0.1` (`tests/kaggle/test_kaggle_guard.py` phải xanh).
 - Credential proxy chỉ đi khi có `--with-proxy-credentials`; dataset `pipeline-cred-*` phải bị xóa khi lệnh kết thúc.
 - Job Kaggle thật chạy trong tmux, mỗi job một cửa sổ.
 - Commit: `git add` đúng đường dẫn của task, không thêm dòng ghi công AI.
@@ -34,8 +34,8 @@
 ### Task 1: Nối lại shard khi tài khoản đã ghi không còn được phép
 
 **Files:**
-- Modify: `pharma-lab/src/pharma_lab/integrations/kaggle/sessions.py` (`_lock_preferred`, `reserve_session_account`)
-- Test: `pharma-lab/tests/integrations/kaggle/test_sessions.py`
+- Modify: `lab/pharma-lab/src/pharma_lab/kaggle/sessions.py` (`_lock_preferred`, `reserve_session_account`)
+- Test: `lab/pharma-lab/tests/kaggle/test_sessions.py`
 
 **Interfaces:**
 - Consumes: `reserve_session_account(contexts, *, requested_budget_seconds, log, read_quota, account_lock, preferred_profile, unavailable, slots_per_account, committed_seconds)` như hiện có.
@@ -92,7 +92,7 @@ Expected: PASS. Sau đó chạy cổng kiểm tra ở Global Constraints, xanh.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pharma-lab/src/pharma_lab/integrations/kaggle/sessions.py pharma-lab/tests/integrations/kaggle/test_sessions.py
+git add lab/pharma-lab/src/pharma_lab/kaggle/sessions.py lab/pharma-lab/tests/kaggle/test_sessions.py
 git commit -m "fix(pharma-lab): a recorded shard on an account outside --kaggle-account is planned by quota"
 ```
 

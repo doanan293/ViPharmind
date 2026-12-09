@@ -18,19 +18,19 @@ Luật kiến trúc chung: `docs/engineering-guide.md`. Spec/plan đã xong và 
 
 ## Đã xong (code)
 
-27 task, mọi check xanh ở lần chạy cuối (backend 954 test/97,35%; lab 1542; frontend 526/93,76%;
+27 task, mọi check xanh ở lần chạy cuối (backend 954 test/97,35%; lab 1543; frontend 526/93,76%;
 `pytest devops` 13; `pre-commit run --all-files`). Một review cuối bằng model mạnh nhất đã sửa xong.
 
-| Giai đoạn | Nội dung | Commit chính |
-|---|---|---|
-| 1. Lab tự chạy | bundle/chunker, LLM client, retrieval không Postgres, agents, kernel Kaggle, run identity v2 + migrate | `a1708700` … `4ebfb2c6` |
-| 2. Bundle v2 | lab xuất v2, `bundle embed --backend openrouter`, backend import v2, preflight ước tính | `bb96cf65` … `956d61c6` |
-| 3. Hợp đồng | lab không import `pharma_agent` | `a911cdc0` |
-| 4. Backend gọn | gỡ ReAct, SystemOne, ablation, mode dense/bm25 | `d2238826` … `0420d908` |
-| 5. Bố cục lab | packages theo luồng, `experiments/`, guides | `3995a706` … `784231fa` |
-| 6. Sửa review | A–D backend (`4626a110` … `e32d089a`), frontend (`eb2b3af9` … `9f9b52e6`) | |
-| 7. Codex + judge v2 | preset `codex`, `JudgeBackend`, token Claude Code | `04de7c56`, `a0c42537`, `476f0f91` |
-| 8. Docs, final | README, runbook, supersede headers, sửa theo review cuối | `0f83add0`, `34ef89a6` |
+- [x] 1. Lab tự chạy: bundle/chunker, LLM client, retrieval không Postgres, agents, kernel Kaggle, run identity v2 + migrate (`a1708700` … `4ebfb2c6`)
+- [x] 2. Bundle v2: lab xuất v2, `bundle embed --backend openrouter`, backend import v2, preflight ước tính (`bb96cf65` … `956d61c6`)
+- [x] 3. Hợp đồng: lab không import `pharma_agent` (`a911cdc0`)
+- [x] 4. Backend gọn: gỡ ReAct, SystemOne, ablation, mode dense/bm25 (`d2238826` … `0420d908`)
+- [x] 5. Bố cục lab: packages theo luồng, `experiments/`, guides (`3995a706` … `784231fa`)
+- [x] 6. Sửa review: A–D backend (`4626a110` … `e32d089a`), frontend (`eb2b3af9` … `9f9b52e6`)
+- [x] 7. Preset `codex`, `JudgeBackend`, token Claude Code (`04de7c56`, `a0c42537`, `476f0f91`)
+- [x] 8. Docs, review cuối và sửa theo review (`0f83add0`, `34ef89a6`)
+- [x] 9. Dữ liệu v2: `formulary` xuất lại bundle v2 (13.412 chunk), 5 vector GGUF từ cache (0 tính lại); bản v1 đã xoá
+- [x] 10. Docs gộp: một thư mục `docs/`, mỗi spec một plan
 
 ## Việc còn lại
 

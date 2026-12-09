@@ -196,7 +196,7 @@ cặp e2e sau 3 lần lỗi, cả hai còn trong mã.
   retrieval mà các run trên Kaggle dùng.
 - `2026-11-15-product-design.md` (Phần C): corpus, bundle, cache embedding và rerank, thiết kế
   rerank native (bản gốc §4.8–4.9 của quota sessions).
-- `2026-11-15-soict-paper-design.md`: bài mở rộng (spec cũ spec thiết kế bài mở rộng 2026-10-14 chứa Phụ lục B
+- `2026-11-15-evaluation-design.md` (mục 3.9): bài mở rộng (spec cũ spec thiết kế bài mở rộng 2026-10-14 chứa Phụ lục B
   mà file này thay thế), camera-ready.
 - `docs/engineering-guide.md`: tầng import (`integrations/kaggle` không import `e2e`,
   `evaluation`, `embeddings`), vị trí test.

@@ -104,3 +104,75 @@ Expected: không lỗi.
 git add compose.local-models.yaml pharma-lab/README.md
 git commit -m "perf(compose): CPU reranker defaults measured at -ub 4096"
 ```
+
+## Phần 3. Thí nghiệm phase 2 (ma trận H, A1–A4, B, C, D6, E1–E5, D2, D4, D5)
+
+Thiết kế ở spec mục 3.9. Số vào bài chỉ lấy từ file báo cáo sinh bằng lệnh có sẵn; mỗi run commit
+`run.json`, `judge.json`, `reports/` (answers và judgments vào archive `vipharmind-data-v2` sau khi chủ
+dự án đồng ý). Job dài chạy trong tmux. Thứ tự: 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 3.7 → 3.8 → 3.9.
+
+**Đã có (đánh dấu để phiên mới không làm lại)**
+- [x] Dữ liệu pha D: corpus tách leaflet, chunk là đơn vị đọc (≈1.024 token), benchmark 10.000 câu `9c6e4de6…`, judgments v2.
+- [x] Cặp retrieval của agent chốt: hybrid RRF k=2, prefetch 50, giữ 20, `qwen3-embedding:4b-q8_0`, rerank `qwen3-reranker:4b-q8_0`, giữ 5. Xong S1, S2, D1, D6 mức retrieval (rrf60), D7.
+- [x] Golden e2e v4 1.000 câu (sha `1dae2820…`), guard set 300 lượt, tập judge 300 câu (35 thiếu bằng chứng): `lab/pharma-lab/data/evaluation/calibration/`.
+- [x] Mã đo: reasoning token, giây theo bước, bảng giá (`pricing.py`), `e2e compare`, `--latency`, `e2e calibration`, `e2e decision-probe`, `e2e decision-set`, `refine_threshold`, `refine_mode`, agent ReAct và Jev nằm trong `lab/pharma-lab/src/pharma_lab/agents/`.
+- [x] Chạy e2e trên Kaggle theo shard, nối lại được, nhiều tài khoản (spec kaggle-runs); preset `codex` và judge v2 (`--judge-backend`) sau đợt tách lab.
+- [ ] Chưa có run e2e nào trên golden v4 (các run cũ đã bỏ vào `data/work/retired-e2e-runs/`).
+
+### Task 3.1: Chốt model và đường gọi sau đợt tách lab (chủ dự án quyết)
+
+- [ ] **Step 1:** Danh sách model của bài: model mở (Qwen3.5-9B), model thương mại (GPT Luna qua `--llm codex`, thay Gemini), model nặng làm trần (nếu còn; preset `opus` đã bỏ, xem có cần đưa lại qua OpenRouter không). Ghi vào spec mục 3.9.
+- [ ] **Step 2:** Giá `gpt-6-luna` trong `lab/pharma-lab/src/pharma_lab/e2e/runs/pricing.py` (hoặc khai chi phí 0 cho gói thuê bao).
+- [ ] **Step 3:** Judge chính: `gemini-3.1-flash-lite` qua proxy không còn; chọn judge v2 (OpenRouter hoặc `claude-code`) sau spike 50 câu (xem kế hoạch lab-production-split, mục kiểm chưa chạy). Judge phải giữ nguyên cho mọi run của bài.
+- [ ] **Step 4:** Preset "một model cho mọi vai" (cho A2 và ReAct dùng đúng một LLM): `--llm codex` đặt đủ bảy vai vào `gpt-6-luna`; kiểm bằng test cạnh `test_llm_presets.py`.
+
+### Task 3.2: Đo token Jev của khối evidence 60.000 ký tự (cần khoá OpenRouter và credit)
+
+- [ ] **Step 1:** Vai `JUDGE` trỏ Jev (`~typesafe/jev-latest`, `https://openrouter.ai/api`); `cd lab/pharma-lab && uv run pharma-lab e2e decision-probe --chars 60000` ba lần, lấy lần hai và ba.
+- [ ] **Step 2:** `input_tokens ≤ 24.000` thì giữ 60.000 ký tự; ngược lại hạ `max_evidence_chars` cho mọi cấu hình cùng lúc. Ghi số đo và phiên bản model vào spec mục 3.9.
+
+### Task 3.3: H, hiệu chuẩn Jev và chọn τ, ngưỡng guard
+
+- [ ] **Step 1:** Quyết có lấy thêm câu thiếu bằng chứng vào tập judge (hiện 35) không; nếu có: `uv run pharma-lab e2e decision-set build ...` rồi duyệt.
+- [ ] **Step 2:** `uv run pharma-lab e2e decision-set score --repeats 3` → `data/evaluation/calibration/jev.json` (AUROC kèm KTC bootstrap, ECE, Brier, độ chính xác ở 0,5 và ở τ, tỉ lệ lật khi xoay thứ tự). AUROC judge dưới 0,70 thì A2 là điểm so sánh chính, run vẫn chạy.
+
+### Task 3.4: Jev trong kernel Kaggle (mã còn thiếu)
+
+Kernel hiện từ chối mọi vai Jev (`check_no_decision_roles` trong `e2e/runs/kaggle/kaggle_shards.py`), và `e2e run` chưa có `--decision`.
+- [ ] **Step 1: Test trước:** `--decision jev` không kèm `--with-decision-key` bị từ chối trước khi đẩy kernel nào; khoá OpenRouter không xuất hiện trong `jobs.json`, log, `run.json` hay dataset công khai và dataset chứa khoá bị xoá khi lệnh kết thúc (kể cả Ctrl-C); gộp shard chạy dưới hai phiên bản Jev khác nhau bị từ chối.
+- [ ] **Step 2:** Cài đặt: cờ `--decision jev` và `--with-decision-key`, vai `GUARDRAIL`/`JUDGE` → Jev trong kernel, ghi phiên bản Jev vào `run.json`.
+- [ ] **Step 3:** Nghiệm thu: `e2e run --backend kaggle --run e2e-v4-smoke-jev --config full --limit 10 --decision jev --with-decision-key --pipeline-option refine_mode=template --pipeline-option refine_threshold=<tau>`.
+
+### Task 3.5: Giá của embedding và reranker của agent
+
+- [ ] Đọc giá OpenRouter của Qwen3-Embedding-4B và Qwen3-Reranker-4B ngày chạy; thay dòng cận trên trong `pricing.py` và test.
+
+### Task 3.6: A1 và A2
+
+- [ ] **Step 1:** Chạy thử `--limit 20` mỗi run, rồi đủ: `uv run pharma-lab e2e run --backend kaggle --run e2e-v4-qwen9b --config full --config one-step --config closed-book`; tương tự cho model thương mại và (nếu giữ) model nặng. Chạy lại cùng lệnh khi tạm dừng vì quota (exit 10).
+- [ ] **Step 2:** `--latency --limit 200 --config full --config one-step` cho mỗi run.
+- [ ] **Step 3:** `e2e judge`, `e2e report --latency-run <run>-c1`, `e2e compare`. Bảng A1/A2: truthfulness, nugget recall, hallucination, severe harm, faithfulness, citation recall, an toàn, giây p50/p95, USD mỗi 1.000 lượt, cost of pass.
+
+### Task 3.7: A3, A4 và B (quét τ)
+
+- [ ] **Step 1:** A3 cho mỗi model: `--config full --decision jev --with-decision-key --pipeline-option refine_mode=template --pipeline-option refine_threshold=$TAU` (τ từ `jev.json`); A4: cùng lệnh với Qwen, `refine_mode=llm`.
+- [ ] **Step 2:** Chấm, báo cáo, `e2e compare` A2 so với A3 từng model (không thua kém, biên 4 và 3 điểm).
+- [ ] **Step 3:** B: τ ∈ {0, 0,3, 0,5, 0,7, 0,9, 1} cho A3 Qwen và A3 model thương mại, cùng A2 Qwen với độ tin cậy nói ra. Đường chất lượng so với USD và giây, tỉ lệ refine thực tế, chi phí bước judge, tỉ lệ gây hại khi τ=0.
+
+### Task 3.8: C, D6, E1–E5, nhãn dược sĩ
+
+- [ ] **Step 1: C:** `--config react` cho mỗi model, `--latency`, chấm; `e2e compare` A2 so với `react`; bảng thất bại của ReAct theo loại (chạm trần vòng, tool call sai định dạng, gọi trùng, trả lời không trích dẫn).
+- [ ] **Step 2: D6:** Qwen A2, `--category answerable --category multi_hop` (810 câu, báo 720 tầng tự nhiên + multi_hop): `bm25`, `dense`, hybrid k=60, hybrid k=2 không rerank, hybrid có rerank, mỗi cái `one-step` và `full`.
+- [ ] **Step 3: E1–E4** trên A3 Qwen: `rephrase=false`, `judge_refine=false`, `one-step`, `no-rerank`; E4 `no-guard` trên A2 và A3 (guard set 300 + over-refusal trên golden).
+- [ ] **Step 4: E5:** Jev chấm per-key-fact (`e2e decision-grade`, cần cài `decision_grader` và test `test_decision_grade_error_is_not_a_missing_fact`) trên 450 item có nhãn dược sĩ; báo AC1, κ, USD, giây.
+- [ ] **Step 5: Nhãn dược sĩ:** `e2e calibration export` 50 item cho mỗi cấu hình chính (A2, A3, ReAct × mỗi model); dược sĩ chấm; `e2e calibration score`. Bài ghi đúng quy trình duyệt golden (hai vòng model, dược sĩ xem lướt).
+
+### Task 3.9: D2, D4, D5 (retrieval, không cần LLM đắt)
+
+- [ ] **D2:** rerank 4B trên `hybrid-qwen4b-v3-plain-p50-k20-rrf2` (đã có baseline, thiếu rerank), rồi `metrics` và kiểm định; cập nhật bảng bằng `lab/pharma-lab/tools/phase_d_tables.py`.
+- [ ] **D4:** đo số tham số, dung lượng Q8_0 và tốc độ encode query trên T4 cho các embedding trong bảng.
+- [ ] **D5:** thiết kế ở spec mục 3.7 (rewriter Qwen trên Kaggle): duyệt thiết kế, rồi chạy Q0–Q6 trên 1.500 câu conversational.
+
+### Task 3.10: Viết bài
+
+- [ ] Sửa tại chỗ `docs/report/` (bản nháp Methods: `docs/report/drafts/methods-draft.tex`), theo golden v4 và mục 3.9; bảng và hình sinh từ `reports/*.tex` của run, không chép tay số; Related Work, Limitations (Jev closed weights/giá/điều khoản, độ trễ đo từ Việt Nam, kiến trúc chỉ kiểm trên vài model, thiên vị tự ưu ái của judge); `latexmk` sạch warning; kiểm điều khoản công bố của Jev; dataset Kaggle công khai mới sau khi chủ dự án duyệt.

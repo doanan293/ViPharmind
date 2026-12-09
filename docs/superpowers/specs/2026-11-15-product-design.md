@@ -392,7 +392,7 @@ Phần sau thuộc spec khác, ở đây chỉ nhắc một câu:
 - giao diện web: [frontend](2026-11-15-product-design.md);
 - benchmark, golden, harness đánh giá e2e: [evaluation](2026-11-15-evaluation-design.md);
 - lý do nghiên cứu của decision model, refine theo độ tin cậy và ReAct (bài mở rộng):
-  [soict-paper](2026-11-15-soict-paper-design.md).
+  [evaluation §3.9](2026-11-15-evaluation-design.md).
 
 ### 2. Ràng buộc đã chốt
 
@@ -795,7 +795,7 @@ commit `1b73f5b`, tệp specs ngày 2026-10-14 (bài mở rộng).
 - [engineering-guide](../../engineering-guide.md): phân tầng, import-linter.
 - [frontend](2026-11-15-product-design.md): giao diện chat dùng stream và lịch sử ở mục 7.
 - [evaluation](2026-11-15-evaluation-design.md): harness e2e dùng `PipelineOptions` và graph ReAct.
-- [soict-paper](2026-11-15-soict-paper-design.md): lý do nghiên cứu của decision model và ReAct.
+- [evaluation §3.9](2026-11-15-evaluation-design.md): lý do nghiên cứu của decision model và ReAct.
 
 ## Phần C. Corpus, pipeline dữ liệu và rerank
 
@@ -1188,7 +1188,7 @@ Bản gốc đọc bằng `git -C <repo> show <sha>:<path>`. Plan triển khai c
 - `docs/engineering-guide.md`: quy tắc tầng và import-linter.
 - `2026-11-15-kaggle-runs-design.md`: embed bundle và chấm rerank trên Kaggle, quota, checkpoint.
 - `2026-11-15-evaluation-design.md`: benchmark, gold, run retrieval và rerank, số liệu.
-- `2026-11-15-soict-paper-design.md`: thí nghiệm D2, D7 và số liệu trong bài.
+- `2026-11-15-evaluation-design.md` (mục 3.9): thí nghiệm D2, D7 và số liệu trong bài.
 - Plan còn mở: `docs/superpowers/plans/2026-11-15-evaluation.md`.
 
 ## Phần D. Thiết kế frontend ViPharmind
