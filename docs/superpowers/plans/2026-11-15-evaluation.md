@@ -31,6 +31,15 @@ D2, D4, D5, rồi viết bài). Bài là SoICT 2026 đang được viết tiếp
 
 **Thứ tự chạy khi mở khoá:** 3.1 → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 (A1, A2) → 3.7 (A3, A4, B) → 3.8 (C, D6, E) → 3.9 (D2, D4, D5, có thể chạy song song 3.6 vì chỉ tốn quota Kaggle) → 3.10. Mỗi run chạy thử `--limit 20` trước.
 
+**Quy ước của bài (đừng vi phạm):**
+- Không đặt tên file, thư mục, mục hay plan nào là "paper v2". Nguồn bài sửa tại chỗ trong `docs/report/` (cũng `docs/presentation/`, `docs/poster/`); ghi chú nghiên cứu và mã chỉ nằm trong `docs/superpowers/`.
+- Số trong bài lấy từ `docs/report/` và file báo cáo của run; không nêu cảnh báo "run lệch bài".
+- Không viết "dược sĩ duyệt toàn bộ golden v4": model duyệt (Claude Sonnet audit, Claude Opus đọc lại 1.000 câu), dược sĩ chỉ xem lướt (nhãn `[model-review]` trong `authoring/pharmacist/verdicts.jsonl`). Vẫn cần nhãn dược sĩ chấm mù (50 câu mỗi cấu hình chính) để hiệu chuẩn judge.
+- Model tự host (Qwen3.5-9B, embedding, reranker) chạy trên Kaggle, kể cả khi phải chờ quota; model thương mại qua `cli-proxy-api` chỉ với credential `codex`; Jev qua OpenRouter. Production dùng OpenRouter cho mọi model. Không dùng OpenRouter cho run thí nghiệm của Qwen hay retrieval.
+- Nghiên cứu đang chạy (D2, D4, D5, Jev, so với ReAct): không mô tả là đã dừng. Lab không import `pharma_agent`; giải pháp thắng được backend viết lại theo chuẩn repo.
+- Làm trực tiếp (test trước, check của project đã đổi), review một lần ở cuối; không dùng luồng subagent-driven-development trừ khi chủ dự án yêu cầu.
+- Công cụ làm slide (`ppt-master`) cài ở `~/.local`; chạy bằng `/usr/bin/python3`, không tạo thêm venv.
+
 **Cách làm:** theo `AGENTS.md` (làm trực tiếp, không subagent-driven; test trước; chạy check của project đã đổi; agent được `git commit`, không `git push`, không dòng ghi công AI). Tick `[x]` vào plan khi xong việc và ghi lại số/đường dẫn run vào spec mục 3.9.
 
 ## Phần 1. Đánh giá: guide theo golden v4 Implementation Plan
