@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, Literal
 
+from pharma_lab.common.identity import IDENTITY_VERSION, require_current_identity
+
 RUN_SCHEMA_VERSION = 3
 RunOrigin = Literal["backend", "imported"]
 
@@ -53,6 +55,7 @@ class RunRecord:
     def to_payload(self) -> dict[str, Any]:
         return {
             "schema_version": RUN_SCHEMA_VERSION,
+            "identity_version": IDENTITY_VERSION,
             "origin": self.origin,
             "identity": asdict(self.identity),
             "candidates_dir": self.candidates_dir,
@@ -122,6 +125,7 @@ def _origin(value: object, path: Path) -> RunOrigin:
 def load_run_record(path: Path) -> RunRecord:
     path = Path(path)
     payload = json.loads(path.read_text(encoding="utf-8"))
+    require_current_identity(path, payload.get("identity_version"))
     schema_version = payload.get("schema_version")
     if schema_version != RUN_SCHEMA_VERSION:
         raise RunConflictError(

@@ -94,7 +94,10 @@ def test_registering_a_variant_keys_it_by_model_slug(tmp_path: Path) -> None:
 
 def test_older_run_schemas_are_rejected(tmp_path: Path) -> None:
     path = tmp_path / "run.json"
-    path.write_text(json.dumps({"schema_version": 2, "identity": {}}), encoding="utf-8")
+    path.write_text(
+        json.dumps({"identity_version": 2, "schema_version": 2, "identity": {}}),
+        encoding="utf-8",
+    )
 
     with pytest.raises(RunConflictError, match="Unsupported run schema 2"):
         load_run_record(path)

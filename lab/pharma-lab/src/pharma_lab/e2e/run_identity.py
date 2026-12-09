@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from pharma_lab.artifacts.manifest import write_json
+from pharma_lab.common.identity import IDENTITY_VERSION, require_current_identity
 from pharma_lab.common.settings import GuardSettings, LabSettings
 from pharma_lab.models.llm.models import LlmRole
 
@@ -29,6 +30,7 @@ class RunIdentity:
     rerank: dict[str, Any]
     role_models: dict[str, dict[str, Any]]
     budget: dict[str, Any]
+    identity_version: int = IDENTITY_VERSION
 
 
 def identity_from_settings(
@@ -108,6 +110,7 @@ def open_run(
     current = asdict(identity)
     if path.is_file():
         stored = json.loads(path.read_text(encoding="utf-8"))
+        require_current_identity(path, stored.get("identity_version"))
         # `software` is a fact about the machine, merged and checked by `merge_shard`.
         recorded = {
             k: v for k, v in stored.items() if k not in (*INFORMATIONAL, "software")

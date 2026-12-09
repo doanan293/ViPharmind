@@ -222,6 +222,7 @@ def test_identity_records_the_agent_budget_under_the_same_key() -> None:
         "rerank",
         "role_models",
         "budget",
+        "identity_version",
     ]
 
 
