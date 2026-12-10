@@ -18,6 +18,8 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         args: [--maxkb=2000]
+        # The deck template is a build input of the talk and the poster.
+        exclude: ^docs/presentation/template\.pptx$
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
