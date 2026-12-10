@@ -12,7 +12,9 @@ for d in "$REPO/.agents/skills/ppt-master/scripts" "$REPO/.claude/skills/ppt-mas
   if [ -f "$d/svg_to_pptx.py" ]; then SK="$d"; break; fi
 done
 if [ -z "$SK" ]; then
-  echo "error: ppt-master skill not found; from the repo root run: npx skills install -a claude-code" >&2
+  echo "error: ppt-master skill not found; from the repo root run:" >&2
+  echo "  SKILLS_CLONE_TIMEOUT_MS=900000 npx skills install -a claude-code" >&2
+  echo "(ppt-master is large: the first install takes about 5 minutes, and the default 5-minute clone timeout can cut it off)" >&2
   exit 1
 fi
 W="$POSTER/projects/poster_a0"

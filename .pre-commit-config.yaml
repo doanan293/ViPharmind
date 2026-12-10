@@ -96,6 +96,18 @@ repos:
         # Dockerfiles are devops/docker/<name>.Dockerfile; their .dockerignore files are not linted.
         files: (^|/)[^/]*Dockerfile$
 
+  - repo: local
+    hooks:
+      # Builds the paper with docs/report/.latexmkrc, which fails on any LaTeX warning
+      # or undefined citation. Needs TeX Live (see docs/report/README.md).
+      - id: report-build
+        name: latexmk (report)
+        entry: bash -c 'cd docs/report && latexmk -quiet'
+        language: system
+        files: ^docs/report/
+        pass_filenames: false
+        require_serial: true
+
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
