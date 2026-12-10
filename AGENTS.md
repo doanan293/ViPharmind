@@ -5,8 +5,9 @@
 Projects: `services/backend/` (Clean Architecture), `services/frontend/` (feature-based),
 `lab/pharma-lab/` (offline data tooling), `devops/` (compose, Dockerfiles, Vercel tooling).
 
-- Agents may run `git commit` (no `Co-Authored-By` or other attribution lines); never run
-  `git push`, and never bypass hooks or CI (`--no-verify`); humans push and open PRs.
+- Agents may run `git commit` (no `Co-Authored-By` or other attribution lines) and run
+  `git push` only when the user asks for it; never bypass hooks or CI (`--no-verify`). The
+  repo has one developer and no pull requests.
 - Before saying a task is done, run the checks of every project you changed; all must pass.
 - Writing or changing an LLM prompt: follow `docs/prompting-instruction.md`.
 
