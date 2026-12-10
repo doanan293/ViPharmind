@@ -64,7 +64,8 @@ jobs:
               - lab/pharma-lab/pyproject.toml
 
   # Every pre-commit hook on the whole repository: ruff, pyrefly, import-linter, biome,
-  # typecheck, orval drift, hadolint, secrets, uv.lock. gitleaks has its own job below.
+  # typecheck, orval drift, hadolint, the paper build, secrets, uv.lock. gitleaks has its own
+  # job below.
   lint:
     runs-on: ubuntu-24.04
     env:
@@ -85,6 +86,13 @@ jobs:
         run: uv sync --locked --all-packages --all-groups
       - name: npm ci (the frontend hooks need it)
         run: npm ci --prefix services/frontend
+      # The report-build hook runs latexmk on the paper; the package list is the one in
+      # docs/report/README.md.
+      - name: TeX Live (the report-build hook builds the paper)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y latexmk texlive-latex-recommended texlive-latex-extra \
+            texlive-pictures texlive-lang-other
       - name: pre-commit run --all-files
         run: uv run pre-commit run --all-files --show-diff-on-failure
       # Repository-level tests: configuration paths, Vercel variable selection, guide rules.
